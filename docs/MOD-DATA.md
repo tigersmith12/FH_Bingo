@@ -14,14 +14,14 @@
 | `%LOCALAPPDATA%\FisherHUB\Mod\outbox\` | Publish queue (empty → all published) | n/a |
 | `%LOCALAPPDATA%\FisherHUB\Mod\auth\` | Account token (`token-*.bin`) — credentials | **Never** commit/share |
 | `%LOCALAPPDATA%\FisherHUB\game-path.txt` | Path to the game install | Input for the asset sync script |
-| `<Game>\theFisher_Data\StreamingAssets\Textures\Fish\<gameId>.png` (+ `_0.._3` variants) | Game's own fish art, keyed by **gameId** (NOT catalog/siteId — see note) | Art source for a local display — copy to a git-ignored local folder, never committed |
+| `<Game>\theFisher_Data\StreamingAssets\Textures\Fish\<gameId>.png` (+ `_0.._3` variants) | Game's own fish art, keyed by **gameId** (NOT catalog/siteId — see note) | Art source for a local display — copied verbatim to a local folder (commit only after `assets:verify` passes — see below) |
 
 > **Id spaces (verified against the real catalog + owner's photos, 2026-12-01):** the game, its textures and `mappings` use the internal **gameId** (e.g. 569), while catalog `fish[].id` equals the FisherHUB **encyclopedia siteId** (e.g. 286 = Blackspot Seabream). Join: `texture <gameId>.png` → `mappings(namespace=fish)[gameId]` → `fish[siteId]`. Verified 284/284 mapped and 284/284 `gameName` matches catalog names. Examples: `1.png` = Whitebait (no FisherHUB page — skip), `5.png` = White-Eye Bream → siteId 1, `569.png` = Blackspot Seabream → siteId 286, `16.png` = Loach → siteId 11.15 game fish have no FisherHUB entry and are skipped; siteIds 337–345 live at gameIds 626–635 (outside 1–625 — the earlier "625" listing was truncated).
 
 ## Derived-data policy
 
 - Raw catalog cache, drafts, captures, auth, caches: **never committed**.
-- Images: `scripts/sync-fish-assets.py` copies the game's own textures into a git-ignored folder (`public/local-assets/fish/`). `scripts/verify-fish-assets.py` (`npm run assets:verify`) is the proof gate — coverage of every catalog fish, exact expected Latin-slug names, full PNG structural/CRC/pixel-data decode, manifest cross-check; exit non-zero on any problem.
+- Images: `scripts/sync-fish-assets.py` copies the game's own textures into a git-ignored folder (`public/local-assets/fish/`). `scripts/verify-fish-assets.py` (`npm run assets:verify`) is the proof gate — coverage of every mapped <gameId>.png, PNG signature/CRC/pixel-data decode of exactly the mapped <gameId>.png set, manifest cross-check; exit non-zero on any problem. Images keep the game's own raw <gameId>.png names — no renaming (owner decision 2026-12-01).
 - A **trimmed factual catalog** (`public/data/catalog.json` + `i18n/*.json`) is committed — facts only, see `public/data/README.md`.
 - **Owner decision (2026-12-01):** the synced fish textures may be committed to this (public) repository **only after `npm run assets:verify` passes**, with a provenance note. The owner knows the repo is public and states the project is a non-commercial fan effort ("im not selling this"). Recorded here so the decision and its risk are explicit. `public/local-assets/fish/manifest.json` (contains local absolute paths) is never committed. Until the verify gate passes, game art stays git-ignored and local.
 

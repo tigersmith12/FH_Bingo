@@ -2,21 +2,24 @@
 """
 Verify fish art synced by scripts/sync-fish-assets.py against public/data/catalog.json.
 
-This is the "proof it's properly synced" gate the owner asked for before the fish
-pictures are committed. It runs fully offline (stdlib only) and checks:
+Images keep the game's own <gameId>.png names; public/data/catalog.json
+maps every siteId -> gameId, which is what the app uses at runtime. This
+verifier is the "proof it's properly synced" gate the owner asked for before
+the fish pictures are committed. It runs fully offline (stdlib only) and checks:
 
   1. COVERAGE  — every fish in catalog.json has exactly one image at
-                 <dir>/<id:03d>-<latin-slug>.png.
-  2. NO EXTRAS — every .png in <dir> is an expected file (no orphans, no wrong
-                 names, no duplicates after case-insensitive comparison).
+                 <dir>/<gameId>.png.
+  2. NO EXTRAS — every .png in <dir> is one of the expected files (no orphans,
+                 no duplicates after case-insensitive comparison); optional
+                 <gameId>_<n>.png variants of a mapped fish are tolerated.
   3. VALID PNG — signature, sequential chunk walk, CRC-32 of every chunk,
                  one IHDR first, IEND last, no trailing garbage, sane IHDR
                  fields, and IDAT zlib data that decompresses to exactly the
                  byte count implied by width/height/bit-depth/color-type
                  (Adam7 interlacing supported).
   4. MANIFEST  — if manifest.json is present (written by sync-fish-assets.py),
-                 every listed file must exist, use its expected name, and
-                 reference ids known to the catalog.
+                 every listed file must exist, be named exactly <gameId>.png,
+                 and reference a siteId/gameId present in the catalog.
   5. WARNINGS  — suspiciously small files/dimensions, "Unknown" latin names,
                  missing manifest. With --strict, warnings fail the run.
 
@@ -31,7 +34,6 @@ Exit codes: 0 = verified, 1 = verification failed, 2 = usage/catalog error.
 from __future__ import annotations
 
 import argparse
-import binascii
 import json
 import math
 import re
@@ -51,22 +53,11 @@ MIN_DIMENSION = 16            # pixels; smaller is suspicious
 PNG_SIG = b"\x89PNG\r\n\x1a\n"
 COLOR_CHANNELS = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}   # grayscale, truecolor, palette, gray+alpha, rgba
 VALID_BIT_DEPTHS = {0: {1, 2, 4, 8, 16}, 2: {8, 16}, 3: {1, 2, 4, 8}, 4: {8, 16}, 6: {8, 16}}
+VARIANT_RE = re.compile(r"^(-?\d+)_(\d+)\.png$", re.IGNORECASE)
 
 
 def fail(msg: str) -> "SystemExit":
     return SystemExit(f"error: {msg}")
-
-
-def slugify(text: str) -> str:
-    """Keep in sync with scripts/sync-fish-assets.py (parity is asserted by tests)."""
-    slug = re.sub(r"[^a-z0-9]+", "-", text.lower())
-    slug = re.sub(r"-{2,}", "-", slug).strip("-")
-    return slug[:60]
-
-
-def expected_name(fish_id: int, latin_name: str | None, fallback: str | None = None) -> str:
-    slug = slugify((latin_name or fallback or "").strip())
-    return f"{fish_id:03d}-{slug or 'unknown'}.png"
 
 
 def load_catalog_fish(path: Path) -> list[dict]:
@@ -84,17 +75,24 @@ def load_catalog_fish(path: Path) -> list[dict]:
         raise fail(f"catalog {path}: top-level object with a 'fish' list is required")
     fish = data["fish"]
     out: list[dict] = []
-    seen: set[int] = set()
+    seen_ids: set[int] = set()
+    seen_game_ids: set[int] = set()
     for i, entry in enumerate(fish):
         if not isinstance(entry, dict) or not isinstance(entry.get("id"), int) or isinstance(entry.get("id"), bool):
             raise fail(f"catalog {path}: fish[{i}] has a missing/invalid 'id'")
         fid = entry["id"]
-        if fid in seen:
+        if fid in seen_ids:
             raise fail(f"catalog {path}: duplicate fish id {fid}")
-        seen.add(fid)
+        seen_ids.add(fid)
+        gid = entry.get("gameId")
+        if not isinstance(gid, int) or isinstance(gid, bool):
+            raise fail(f"catalog {path}: fish[{i}] (id {fid}) has a missing/invalid 'gameId'")
+        if gid in seen_game_ids:
+            raise fail(f"catalog {path}: duplicate gameId {gid} (would collide on disk)")
+        seen_game_ids.add(gid)
         latin = entry.get("latinName")
         latin = latin.strip() if isinstance(latin, str) and latin.strip() else None
-        out.append({"id": fid, "latinName": latin})
+        out.append({"id": fid, "gameId": gid, "latinName": latin})
     if not out:
         raise fail(f"catalog {path}: 'fish' list is empty")
     return sorted(out, key=lambda f: f["id"])
@@ -216,8 +214,10 @@ def verify_png(path: Path) -> dict:
     return result
 
 
-def verify_manifest(out_dir: Path, expected: dict[int, str], catalog_ids: set[int]) -> tuple[list[str], list[str]]:
-    """Returns (errors, warnings). Absent manifest = warning, not error."""
+def verify_manifest(out_dir: Path, catalog_by_game_id: dict[int, int]) -> tuple[list[str], list[str]]:
+    """Returns (errors, warnings). Absent manifest = warning, not error.
+
+    catalog_by_game_id: gameId -> siteId."""
     manifest = out_dir / "manifest.json"
     errors: list[str] = []
     warnings: list[str] = []
@@ -235,29 +235,28 @@ def verify_manifest(out_dir: Path, expected: dict[int, str], catalog_ids: set[in
         if not isinstance(entry, dict):
             errors.append(f"manifest.json: fish[{i}] is not an object")
             continue
-        fid = entry.get("id")
+        gid = entry.get("gameId")
         fname = entry.get("file")
-        if not isinstance(fid, int) or fid not in catalog_ids:
-            errors.append(f"manifest.json: fish[{i}] has unknown/missing id {fid!r}")
+        if not isinstance(gid, int) or gid not in catalog_by_game_id:
+            errors.append(f"manifest.json: fish[{i}] has unknown/missing gameId {gid!r}")
             continue
-        if fid in seen:
-            errors.append(f"manifest.json: duplicate entry for id {fid}")
+        if gid in seen:
+            errors.append(f"manifest.json: duplicate entry for gameId {gid}")
             continue
-        seen.add(fid)
-        want = expected.get(fid)
-        if fname != want:
-            errors.append(f"manifest.json: id {fid} file {fname!r} != expected {want!r}")
+        seen.add(gid)
+        if fname != f"{gid}.png":
+            errors.append(f"manifest.json: gameId {gid} file {fname!r} != expected {f'{gid}.png'!r}")
         elif not (out_dir / fname).is_file():
-            errors.append(f"manifest.json: id {fid} lists {fname} but the file is not on disk")
+            errors.append(f"manifest.json: gameId {gid} lists {fname} but the file is not on disk")
     return errors, warnings
 
 
 def run(directory: Path, catalog: Path, strict: bool = False) -> dict:
     fish = load_catalog_fish(catalog)
-    catalog_ids = {f["id"] for f in fish}
-    expected = {f["id"]: expected_name(f["id"], f["latinName"]) for f in fish}
+    expected = {f["gameId"]: f"{f['gameId']}.png" for f in fish}
     expected_names = set(expected.values())
-    latin_by_id = {f["id"]: f["latinName"] for f in fish}
+    catalog_by_game_id = {f["gameId"]: f["id"] for f in fish}
+    latin_by_game_id = {f["gameId"]: f["latinName"] for f in fish}
 
     report: dict = {"dir": str(directory), "catalog": str(catalog),
                     "catalogFish": len(fish), "expected": len(expected),
@@ -266,7 +265,7 @@ def run(directory: Path, catalog: Path, strict: bool = False) -> dict:
 
     if not directory.is_dir():
         report["warnings"].append(f"image folder {directory} does not exist")
-        report["missing"] = [expected[fid] for fid in sorted(expected)]
+        report["missing"] = [expected[gid] for gid in sorted(expected)]
         return report
 
     try:
@@ -274,24 +273,25 @@ def run(directory: Path, catalog: Path, strict: bool = False) -> dict:
     except OSError as exc:
         raise fail(f"cannot read image folder {directory}: {exc}")
 
-    on_disk = [p.name for p in files]
     on_disk_lower: dict[str, str] = {}
-    for name in on_disk:
-        key = name.lower()
+    for p in files:
+        key = p.name.lower()
         if key in on_disk_lower:
-            report["invalid"].append({"file": name, "error": f"case-insensitive duplicate of {on_disk_lower[key]!r}"})
+            report["invalid"].append({"file": p.name, "error": f"case-insensitive duplicate of {on_disk_lower[key]!r}"})
         else:
-            on_disk_lower[key] = name
-    pngs = [p for p in files if p.suffix.lower() == ".png"]
+            on_disk_lower[key] = p.name
     non_png = [p.name for p in files if p.suffix.lower() != ".png" and p.name != "manifest.json"]
     if non_png:
         report["warnings"].append(f"unexpected non-PNG files: {sorted(non_png)}")
 
-    for name in sorted(n for n in on_disk if n.lower().endswith(".png")):
-        if name not in expected_names:
-            report["extra"].append(name)
-    for fid in sorted(expected):
-        want = expected[fid]
+    for p in files:
+        if p.suffix.lower() != ".png":
+            continue
+        m = VARIANT_RE.match(p.name)
+        if p.name not in expected_names and not (m and int(m.group(1)) in catalog_by_game_id):
+            report["extra"].append(p.name)
+    for gid in sorted(expected):
+        want = expected[gid]
         path = directory / want
         if not path.is_file():
             report["missing"].append(want)
@@ -300,7 +300,7 @@ def run(directory: Path, catalog: Path, strict: bool = False) -> dict:
         if not info["ok"]:
             report["invalid"].append({"file": want, "error": info["error"]})
             continue
-        report["matched"].append(fid)
+        report["matched"].append(gid)
         try:
             size = path.stat().st_size
         except OSError:
@@ -309,10 +309,10 @@ def run(directory: Path, catalog: Path, strict: bool = False) -> dict:
             report["warnings"].append(f"{want}: only {size} bytes")
         if info["width"] < MIN_DIMENSION or info["height"] < MIN_DIMENSION:
             report["warnings"].append(f"{want}: suspiciously small {info['width']}x{info['height']}")
-        if (latin_by_id.get(fid) or "").lower() in ("", "unknown"):
+        if (latin_by_game_id.get(gid) or "").lower() in ("", "unknown"):
             report["warnings"].append(f"{want}: latinName is missing/'Unknown'")
 
-    manifest_errors, manifest_warnings = verify_manifest(directory, expected, catalog_ids)
+    manifest_errors, manifest_warnings = verify_manifest(directory, catalog_by_game_id)
     report["manifestErrors"] = manifest_errors
     report["warnings"].extend(manifest_warnings)
     ok = not (report["missing"] or report["extra"] or report["invalid"] or report["manifestErrors"])

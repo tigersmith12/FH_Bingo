@@ -5,8 +5,9 @@ Sync Fisher Online fish art into the repo's git-ignored public/local-assets/fish
 Reads the FisherHUB mod's catalog cache (the file the mod downloads from
 https://api.fisher-hub.eu) to get the canonical fish list (game fish id ->
 name/latinName), then looks for the game's own texture for each fish at
-<fish-dir>/<id>.png and copies it to
-<out>/<id:03d>-<latin-slug>.png (e.g. public/local-assets/fish/001-ballerus-sapa.png).
+<fish-dir>/<id>.png and copies it to <out>/<gameId>.png — the game's own filename, unchanged
+(e.g. public/local-assets/fish/5.png). The app resolves siteId -> gameId via
+public/data/catalog.json, so no renames are needed.
 
 What it does NOT do:
   * download anything (no network, no FisherHUB CDN),
@@ -18,8 +19,9 @@ Usage:
   python scripts/sync-fish-assets.py --fish-dir "E:\\...\\Textures\\Fish" \
       --catalog "C:\\...\\catalog-cache\\<hash>.json" --out public/local-assets/fish
   python scripts/sync-fish-assets.py --dry-run           # show plan, write nothing
-  python scripts/sync-fish-assets.py --include-variants  # also <id>_0..3.png
+  python scripts/sync-fish-assets.py --include-variants  # also copy <id>_0..3.png as-is
   python scripts/sync-fish-assets.py --force             # overwrite existing files
+  python scripts/verify-fish-assets.py                   # prove the result is complete/intact
 """
 from __future__ import annotations
 
@@ -81,12 +83,6 @@ def detect_catalog() -> Path | None:
     except OSError:
         return None
     return candidates[0] if candidates else None
-
-
-def slugify(text: str) -> str:
-    slug = re.sub(r"[^a-z0-9]+", "-", text.lower())
-    slug = re.sub(r"-{2,}", "-", slug).strip("-")
-    return slug[:60]
 
 
 def load_catalog(path: Path) -> tuple[list[dict], dict, list[dict]]:
@@ -201,8 +197,9 @@ def scan_fish_dir(fish_dir: Path) -> dict[int, dict]:
 
 
 def build_plan(fish: list[dict], mappings: list[dict], textures: dict[int, dict], include_variants: bool) -> dict:
-    """texture(gameId) --mapping--> catalog fish(siteId). Everything is keyed to
-    the catalog id (encyclopedia/siteId) in the output."""
+    """texture(gameId) --mapping--> catalog fish(siteId). Images keep the game's
+    own <gameId>.png names; the siteId is only used to decide which textures
+    to copy. The app joins siteId -> gameId via public/data/catalog.json."""
     by_site = {f["id"]: f for f in fish}
     plan_fish, missing = [], []
     no_catalog_entry, seen_site_ids, used_game_ids = [], set(), set()
@@ -219,15 +216,14 @@ def build_plan(fish: list[dict], mappings: list[dict], textures: dict[int, dict]
         if site_id in seen_site_ids:
             continue  # duplicate mapping for the same siteId; first (lowest gameId) wins
         seen_site_ids.add(site_id)
-        slug = slugify(f["latinName"] or f["name"])
-        dest_base = f"{site_id:03d}-{slug}.png"
+        dest_base = f"{game_id}.png"
         tex = textures.get(game_id, {})
         base = tex.get("base")
         variants = sorted(tex.get("variants", {}).items())
         if base:
             plan_fish.append({**f, "siteId": site_id, "gameId": game_id, "dest": dest_base, "src": str(base),
                               "variantCopies": (
-                                  [{"variant": v, "dest": f"{site_id:03d}-{slug}-{v}.png", "src": str(p)} for v, p in variants]
+                                  [{"variant": v, "dest": f"{game_id}_{v}.png", "src": str(p)} for v, p in variants]
                                   if include_variants else [])})
         else:
             missing.append({"id": site_id, "gameId": game_id, "name": f["name"]})
@@ -241,11 +237,11 @@ def build_plan(fish: list[dict], mappings: list[dict], textures: dict[int, dict]
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Copy/rename fish textures for local use (git-ignored). No network, no commits.")
+    ap = argparse.ArgumentParser(description="Copy fish textures verbatim for local use (git-ignored). No network, no commits.")
     ap.add_argument("--fish-dir", type=Path, default=None, help="Folder with <id>.png textures (default: auto-detect via game-path.txt / known paths)")
     ap.add_argument("--catalog", type=Path, default=None, help="Path to the FisherHUB catalog-cache JSON (default: newest in the mod's catalog-cache)")
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT, help="Output folder (default: <repo>/public/local-assets/fish — git-ignored, local test only)")
-    ap.add_argument("--include-variants", action="store_true", help="Also copy <id>_0..3.png as <id>-<slug>-<n>.png")
+    ap.add_argument("--include-variants", action="store_true", help="Also copy <id>_0..3.png verbatim (e.g. 5_0.png)")
     ap.add_argument("--force", action="store_true", help="Overwrite existing output files")
     ap.add_argument("--dry-run", action="store_true", help="Print the plan without copying anything")
     args = ap.parse_args(argv)
@@ -276,7 +272,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"unreferenced texture ids (first 15): {plan['extraPngs'][:15]}{' ...' if len(plan['extraPngs']) > 15 else ''}")
 
     if args.dry_run:
-        print("\n--dry-run: nothing written. Example renames:")
+        print("\n--dry-run: nothing written. Example copies:")
         for item in plan["fish"][:10]:
             print(f"  siteId {item['siteId']:>3} (gameId {item['gameId']:>3})  {Path(item['src']).name} -> {item['dest']}")
         return 0
@@ -310,7 +306,7 @@ def main(argv: list[str] | None = None) -> int:
     }
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"\ncopied : {copied} file(s) | skipped (unchanged): {skipped} | manifest: {out / 'manifest.json'}")
-    print("public/local-assets/ is git-ignored — game art stays on this PC; do not commit or redistribute it.")
+    print("public/local-assets/ is git-ignored — game art stays local until `npm run assets:verify` passes; see docs/MOD-DATA.md.")
     return 0
 
 

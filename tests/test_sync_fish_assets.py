@@ -87,11 +87,6 @@ class SyncTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             sync.load_catalog(p)
 
-    def test_slugify(self):
-        self.assertEqual(sync.slugify("Ballerus sapa"), "ballerus-sapa")
-        self.assertEqual(sync.slugify("  Some   Weird--Fish!! "), "some-weird-fish")
-        self.assertEqual(sync.slugify(""), "")
-
     def test_plan_joins_texture_gameId_to_siteId(self):
         cat = make_catalog(self.tmp)
         fish_dir = self.make_fish_dir(["5.png", "6.png", "9.png", "14.png", "1.png", "12.png"])
@@ -102,8 +97,8 @@ class SyncTests(unittest.TestCase):
         self.assertEqual([(f["siteId"], f["gameId"]) for f in plan["fish"]],
                          [(1, 5), (2, 6), (5, 9), (9, 14)])
         dest = {f["siteId"]: f["dest"] for f in plan["fish"]}
-        self.assertEqual(dest[1], "001-ballerus-sapa.png")   # texture 5.png, NOT 1.png
-        self.assertEqual(dest[9], "009-rutilus-caspicus.png")  # texture 14.png
+        self.assertEqual(dest[1], "5.png")   # texture 5.png, NOT 1.png
+        self.assertEqual(dest[9], "14.png")  # texture 14.png
         self.assertEqual(plan["missing"], [])
         self.assertEqual(plan["noFisherHubEntry"], [1])
         self.assertEqual(sorted(plan["extraPngs"]), [12])
@@ -125,7 +120,7 @@ class SyncTests(unittest.TestCase):
         textures = sync.scan_fish_dir(fish_dir)
         plan = sync.build_plan(parsed, mappings, textures, include_variants=True)
         we = next(f for f in plan["fish"] if f["siteId"] == 1)
-        self.assertEqual([v["dest"] for v in we["variantCopies"]], ["001-ballerus-sapa-0.png", "001-ballerus-sapa-1.png"])
+        self.assertEqual([v["dest"] for v in we["variantCopies"]], ["5_0.png", "5_1.png"])
 
     def test_dry_run_writes_nothing(self):
         cat = make_catalog(self.tmp)
@@ -141,8 +136,8 @@ class SyncTests(unittest.TestCase):
         out = self.tmp / "out"
         rc = sync.main(["--fish-dir", str(fish_dir), "--catalog", str(cat), "--out", str(out)])
         self.assertEqual(rc, 0)
-        self.assertTrue((out / "001-ballerus-sapa.png").is_file())
-        self.assertTrue((out / "002-huso-huso.png").is_file())
+        self.assertTrue((out / "5.png").is_file())
+        self.assertTrue((out / "6.png").is_file())
         manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
         we = next(f for f in manifest["fish"] if f["id"] == 1)
         self.assertEqual(we["gameId"], 5)   # provenance kept

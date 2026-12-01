@@ -14,12 +14,6 @@ spec = importlib.util.spec_from_file_location(
 verify = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(verify)
 
-sync_spec = importlib.util.spec_from_file_location(
-    "sync_fish", Path(__file__).resolve().parent.parent / "scripts" / "sync-fish-assets.py")
-sync = importlib.util.module_from_spec(sync_spec)
-sync_spec.loader.exec_module(sync)
-
-
 def chunk(tag: bytes, data: bytes) -> bytes:
     return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
 
@@ -66,8 +60,8 @@ FISH = [
 ]
 
 
-def expected_file(fish_id: int, latin: str) -> str:
-    return f"{fish_id:03d}-{latin.lower().replace(' ', '-')}.png"
+def expected_file(game_id: int) -> str:
+    return f"{game_id}.png"
 
 
 class VerifyTests(unittest.TestCase):
@@ -77,7 +71,7 @@ class VerifyTests(unittest.TestCase):
         self.imgdir = self.tmp / "imgs"
         self.imgdir.mkdir()
         for f in FISH:
-            (self.imgdir / expected_file(f["id"], f["latinName"])).write_bytes(make_png(32, 32))
+            (self.imgdir / expected_file(f["gameId"])).write_bytes(make_png(32, 32))
 
     def run_verify(self, imgdir=None, strict=False):
         return verify.run(Path(imgdir) if imgdir else self.imgdir, self.catalog, strict)
@@ -92,20 +86,20 @@ class VerifyTests(unittest.TestCase):
         self.assertEqual(verify.main(["--dir", str(self.imgdir), "--catalog", str(self.catalog)]), 0)
 
     def test_missing_file_fails(self):
-        (self.imgdir / expected_file(2, "Huso huso")).unlink()
+        (self.imgdir / expected_file(6)).unlink()
         report = self.run_verify()
         self.assertFalse(report["ok"])
-        self.assertEqual(report["missing"], ["002-huso-huso.png"])
+        self.assertEqual(report["missing"], ["6.png"])
         self.assertEqual(verify.main(["--dir", str(self.imgdir), "--catalog", str(self.catalog)]), 1)
 
     def test_extra_and_misnamed_file_fails(self):
         (self.imgdir / "999-whatever.png").write_bytes(make_png(8, 8))
-        (self.imgdir / "005-wrong-slug.png").write_bytes(make_png(8, 8))
+        (self.imgdir / "001-old-slug-name.png").write_bytes(make_png(8, 8))  # leftover from slug scheme
         report = self.run_verify()
         self.assertFalse(report["ok"])
         self.assertIn("999-whatever.png", report["extra"])
-        self.assertIn("005-wrong-slug.png", report["extra"])
-        self.assertEqual(report["missing"], [])  # the correctly named file still exists
+        self.assertIn("001-old-slug-name.png", report["extra"])
+        self.assertEqual(report["missing"], [])  # the correctly named files still exist
 
     def test_missing_folder_fails(self):
         report = self.run_verify(imgdir=self.tmp / "nope")
@@ -113,7 +107,7 @@ class VerifyTests(unittest.TestCase):
         self.assertEqual(len(report["missing"]), len(FISH))
 
     def test_corrupt_crc_fails(self):
-        target = self.imgdir / expected_file(1, "Ballerus sapa")
+        target = self.imgdir / expected_file(5)
         data = bytearray(target.read_bytes())
         data[40] ^= 0x01  # flip a bit inside the IHDR/IDAT area
         target.write_bytes(bytes(data))
@@ -123,21 +117,21 @@ class VerifyTests(unittest.TestCase):
         self.assertNotIn(1, report["matched"])
 
     def test_bad_signature_fails(self):
-        target = self.imgdir / expected_file(1, "Ballerus sapa")
+        target = self.imgdir / expected_file(5)
         target.write_bytes(b"not a png at all" + target.read_bytes()[16:])
         report = self.run_verify()
         self.assertFalse(report["ok"])
         self.assertTrue(report["invalid"])
 
     def test_truncated_png_fails(self):
-        target = self.imgdir / expected_file(5, "Micropterus salmoides")
+        target = self.imgdir / expected_file(9)
         target.write_bytes(target.read_bytes()[:-20])
         report = self.run_verify()
         self.assertFalse(report["ok"])
         self.assertTrue(report["invalid"])
 
     def test_pixel_length_mismatch_fails(self):
-        target = self.imgdir / expected_file(9, "Rutilus caspicus")
+        target = self.imgdir / expected_file(14)
         raw = bytearray()
         ihdr = struct.pack(">IIBBBBB", 16, 16, 8, 2, 0, 0, 0)
         target.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr)
@@ -148,20 +142,20 @@ class VerifyTests(unittest.TestCase):
 
     def test_interlaced_png_accepted(self):
         for f in FISH:
-            (self.imgdir / expected_file(f["id"], f["latinName"])).write_bytes(
+            (self.imgdir / expected_file(f["gameId"])).write_bytes(
                 make_png(24, 18, bit_depth=8, color_type=6, interlace=1))
         report = self.run_verify()
         self.assertTrue(report["ok"], report)
 
     def test_bit1_grayscale_accepted(self):
         for f in FISH:
-            (self.imgdir / expected_file(f["id"], f["latinName"])).write_bytes(
+            (self.imgdir / expected_file(f["gameId"])).write_bytes(
                 make_png(40, 40, bit_depth=1, color_type=0, interlace=0))
         report = self.run_verify()
         self.assertTrue(report["ok"], report)
 
     def test_case_insensitive_duplicate_flagged(self):
-        (self.imgdir / expected_file(1, "Ballerus sapa").upper()).write_bytes(make_png(8, 8))
+        (self.imgdir / expected_file(5).upper()).write_bytes(make_png(8, 8))
         report = self.run_verify()
         self.assertFalse(report["ok"])
         self.assertTrue(any("duplicate" in i["error"].lower() for i in report["invalid"]))
@@ -169,17 +163,17 @@ class VerifyTests(unittest.TestCase):
     def test_manifest_cross_check(self):
         # good manifest passes
         good = {"fish": [{"id": f["id"], "gameId": f["gameId"], "name": "x", "latinName": f["latinName"],
-                          "file": expected_file(f["id"], f["latinName"])} for f in FISH]}
+                          "file": f"{f['gameId']}.png"} for f in FISH]}
         (self.imgdir / "manifest.json").write_text(json.dumps(good), encoding="utf-8")
         self.assertTrue(self.run_verify()["ok"])
-        # id not in catalog fails
-        bad = {"fish": [{"id": 4242, "file": "4242-nope.png"}]}
+        # gameId not in catalog fails
+        bad = {"fish": [{"id": 4242, "gameId": 4242, "file": "4242.png"}]}
         (self.imgdir / "manifest.json").write_text(json.dumps(bad), encoding="utf-8")
         report = self.run_verify()
         self.assertFalse(report["ok"])
         self.assertTrue(report["manifestErrors"])
-        # manifest lists a file whose name is not the expected one
-        misnamed = {"fish": [{"id": 1, "file": "001-not-the-slug.png"}]}
+        # manifest file name is not the raw gameId name
+        misnamed = {"fish": [{"id": 1, "gameId": 5, "file": "1.png"}]}
         (self.imgdir / "manifest.json").write_text(json.dumps(misnamed), encoding="utf-8")
         report = self.run_verify()
         self.assertFalse(report["ok"])
@@ -194,13 +188,13 @@ class VerifyTests(unittest.TestCase):
     def test_strict_turns_warnings_into_failure(self):
         self.assertTrue(self.run_verify(strict=True)["ok"] is False)  # missing manifest warning
 
-    def test_slugify_parity_with_sync(self):
-        cases = [f["latinName"] for f in FISH] + [
-            "  Some   Weird--Fish!! ", "", "a" * 200, "Cyprinus carpio (Linnaeus, 1758)",
-            "Esox_lucius", "Tinca / Gobio", "Unknown", "Łosoś atlantycki", "Загадка",
-        ]
-        for case in cases:
-            self.assertEqual(verify.slugify(case), sync.slugify(case))
+    def test_mapped_variant_tolerated_but_not_required(self):
+        (self.imgdir / "5_0.png").write_bytes(make_png(8, 8))   # mapped fish variant
+        self.assertTrue(self.run_verify()["ok"])
+        (self.imgdir / "999_0.png").write_bytes(make_png(8, 8))  # unmapped id variant -> extra
+        report = self.run_verify()
+        self.assertFalse(report["ok"])
+        self.assertIn("999_0.png", report["extra"])
 
     def test_json_cli_output(self):
         import io, contextlib
