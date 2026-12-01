@@ -32,7 +32,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUT = REPO_ROOT / "local-assets" / "fish"
-FALLBACK_FISH_DIR = Path(r"E:\SteamLibrary\steamapps\common\theFisher Online\theFisher_Data\StreamingAssets\Textures\Fish")
+FALLBACK_FISH_DIR = Path(r"E:\SteamLibrary\steamapps\steamapps\common\theFisher Online\theFisher_Data\StreamingAssets\Textures\Fish")
 TEXTURE_TEXTURE_RE = re.compile(r"^(-?\d+)(?:_(\d+))?\.png$", re.IGNORECASE)
 MAX_FISH = 5000          # catalog has ~284; refuse absurd inputs
 MAX_FILE_BYTES = 64 * 1024 * 1024
