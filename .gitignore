@@ -46,3 +46,13 @@ __pycache__/
 *.pem
 *.key
 credentials.json
+
+# FisherHUB / game local data — never commit (credentials, personal catch data, proprietary assets)
+auth/
+outbox/
+drafts/
+captures/
+*.bin
+local-assets/
+game-assets/
+public/game-assets/
