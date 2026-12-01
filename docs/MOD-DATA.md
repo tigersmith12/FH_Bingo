@@ -14,7 +14,9 @@
 | `%LOCALAPPDATA%\FisherHUB\Mod\outbox\` | Publish queue (empty → all published) | n/a |
 | `%LOCALAPPDATA%\FisherHUB\Mod\auth\` | Account token (`token-*.bin`) — credentials | **Never** commit/share |
 | `%LOCALAPPDATA%\FisherHUB\game-path.txt` | Path to the game install | Input for the asset sync script |
-| `<Game>\theFisher_Data\StreamingAssets\Textures\Fish\<id>.png` (+ `_0.._3` variants) | Game's own fish art, keyed by game fish id (id space matches the catalog) | Art source for a local display — copy to a git-ignored local folder, never committed |
+| `<Game>\theFisher_Data\StreamingAssets\Textures\Fish\<gameId>.png` (+ `_0.._3` variants) | Game's own fish art, keyed by **gameId** (NOT catalog/siteId — see note) | Art source for a local display — copy to a git-ignored local folder, never committed |
+
+> **Id spaces (verified against the real catalog + owner's photos, 2026-12-01):** the game, its textures and `mappings` use the internal **gameId** (e.g. 569), while catalog `fish[].id` equals the FisherHUB **encyclopedia siteId** (e.g. 286 = Blackspot Seabream). Join: `texture <gameId>.png` → `mappings(namespace=fish)[gameId]` → `fish[siteId]`. Verified 284/284 mapped and 284/284 `gameName` matches catalog names. Examples: `1.png` = Whitebait (no FisherHUB page — skip), `5.png` = White-Eye Bream → siteId 1, `569.png` = Blackspot Seabream → siteId 286, `16.png` = Loach → siteId 11.15 game fish have no FisherHUB entry and are skipped; siteIds 337–345 live at gameIds 626–635 (outside 1–625 — the earlier "625" listing was truncated).
 
 ## Derived-data policy
 
@@ -26,4 +28,5 @@
 
 - [ ] One `drafts/<uuid>.json` sample inspected by the owner to design the M3 parser (stays out of git)
 - [ ] Confirm whether drafts exist for catches from before mod installation (expected: no)
-- [ ] Read `game-path.txt` handling in the asset sync script
+- [x] Read `game-path.txt` handling in the asset sync script
+- [x] Id-space join for fish art (texture gameId → mapping → catalog siteId) — verified with owner's photos

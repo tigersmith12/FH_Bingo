@@ -89,9 +89,16 @@ def slugify(text: str) -> str:
     return slug[:60]
 
 
-def load_catalog(path: Path) -> tuple[list[dict], dict]:
-    """Return (fish_list, meta). Tolerates the {'document': {...}} wrapper the
-    mod writes, as well as a bare {'fish': [...]} document."""
+def load_catalog(path: Path) -> tuple[list[dict], dict, list[dict]]:
+    """Return (fish_list, meta, mappings). Tolerates the {'document': {...}} wrapper the
+    mod writes, as well as a bare {'fish': [...]} document.
+
+    mappings: raw [{namespace, gameId, gameName, siteId, status}] entries for
+    namespace 'fish'. KEY FACT (verified 2026-12-01): the game's textures and
+    mappings use the game's internal fish id ("gameId"), while catalog fish[].id
+    equals the FisherHUB encyclopedia id ("siteId"). The join is always
+    texture <gameId>.png -> mapping -> catalog fish[siteId].
+    """
     try:
         raw = path.read_bytes()
     except OSError as exc:
@@ -133,6 +140,27 @@ def load_catalog(path: Path) -> tuple[list[dict], dict]:
             "latinName": latin.strip() if isinstance(latin, str) and latin.strip() else None,
         })
     out.sort(key=lambda f: f["id"])
+
+    raw_mappings = doc.get("mappings")
+    mappings: list[dict] = []
+    if isinstance(raw_mappings, list):
+        for i, m in enumerate(raw_mappings):
+            if not isinstance(m, dict):
+                continue
+            if m.get("namespace") != "fish":
+                continue
+            gid = m.get("gameId")
+            sid = m.get("siteId")
+            try:
+                gid = int(str(gid).strip())
+            except (TypeError, ValueError):
+                continue
+            if sid is not None:
+                try:
+                    sid = int(sid)
+                except (TypeError, ValueError):
+                    sid = None
+            mappings.append({"gameId": gid, "siteId": sid, "gameName": m.get("gameName")})
     meta = {
         "schemaVersion": doc.get("schemaVersion"),
         "locale": doc.get("locale"),
@@ -141,7 +169,7 @@ def load_catalog(path: Path) -> tuple[list[dict], dict]:
         "catalogSavedAt": data.get("savedAtUtc") if isinstance(data, dict) else None,
         "catalogOrigin": data.get("origin") if isinstance(data, dict) else None,
     }
-    return out, meta
+    return out, meta, mappings
 
 
 def scan_fish_dir(fish_dir: Path) -> dict[int, dict]:
@@ -172,24 +200,44 @@ def scan_fish_dir(fish_dir: Path) -> dict[int, dict]:
     return found
 
 
-def build_plan(fish: list[dict], textures: dict[int, dict], include_variants: bool) -> dict:
+def build_plan(fish: list[dict], mappings: list[dict], textures: dict[int, dict], include_variants: bool) -> dict:
+    """texture(gameId) --mapping--> catalog fish(siteId). Everything is keyed to
+    the catalog id (encyclopedia/siteId) in the output."""
+    by_site = {f["id"]: f for f in fish}
     plan_fish, missing = [], []
-    for f in fish:
+    no_catalog_entry, seen_site_ids, used_game_ids = [], set(), set()
+
+    for m in sorted(mappings, key=lambda m: (m["siteId"] is None, m["siteId"] or 0, m["gameId"])):
+        game_id, site_id = m["gameId"], m["siteId"]
+        used_game_ids.add(game_id)  # mapped either way; not "unreferenced"
+        if site_id is None:
+            continue  # game fish without a FisherHUB entry; nothing to target
+        f = by_site.get(site_id)
+        if f is None:
+            no_catalog_entry.append({"gameId": game_id, "siteId": site_id})
+            continue
+        if site_id in seen_site_ids:
+            continue  # duplicate mapping for the same siteId; first (lowest gameId) wins
+        seen_site_ids.add(site_id)
         slug = slugify(f["latinName"] or f["name"])
-        dest_base = f"{f['id']:03d}-{slug}.png"
-        tex = textures.get(f["id"], {})
+        dest_base = f"{site_id:03d}-{slug}.png"
+        tex = textures.get(game_id, {})
         base = tex.get("base")
         variants = sorted(tex.get("variants", {}).items())
         if base:
-            plan_fish.append({**f, "dest": dest_base, "src": str(base),
+            plan_fish.append({**f, "siteId": site_id, "gameId": game_id, "dest": dest_base, "src": str(base),
                               "variantCopies": (
-                                  [{"variant": v, "dest": f"{f['id']:03d}-{slug}-{v}.png", "src": str(p)} for v, p in variants]
+                                  [{"variant": v, "dest": f"{site_id:03d}-{slug}-{v}.png", "src": str(p)} for v, p in variants]
                                   if include_variants else [])})
         else:
-            missing.append(f["id"])
-    catalog_ids = {f["id"] for f in fish}
-    extra = sorted(i for i in textures if i not in catalog_ids)
-    return {"fish": plan_fish, "missing": missing, "extraPngs": extra}
+            missing.append({"id": site_id, "gameId": game_id, "name": f["name"]})
+
+    plan_fish.sort(key=lambda f: f["siteId"])
+    missing.sort(key=lambda f: f["id"])
+    unmapped_catalog = sorted(fid for fid in by_site if fid not in seen_site_ids)
+    extra = sorted(i for i in textures if i not in used_game_ids)
+    return {"fish": plan_fish, "missing": missing, "noFisherHubEntry": [m["gameId"] for m in mappings if m["siteId"] is None],
+            "siteIdsNotInCatalog": no_catalog_entry, "unmappedCatalogFish": unmapped_catalog, "extraPngs": extra}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -210,21 +258,27 @@ def main(argv: list[str] | None = None) -> int:
     if catalog_path is None or not catalog_path.is_file():
         raise fail("catalog cache JSON not found; pass --catalog \"C:\\...\\catalog-cache\\<hash>.json\"")
 
-    fish, meta = load_catalog(catalog_path)
+    fish, meta, mappings = load_catalog(catalog_path)
     textures = scan_fish_dir(fish_dir)
-    plan = build_plan(fish, textures, args.include_variants)
+    plan = build_plan(fish, mappings, textures, args.include_variants)
 
     print(f"catalog : {catalog_path}")
     print(f"fish dir: {fish_dir}")
     print(f"meta    : schemaVersion={meta['schemaVersion']} locale={meta['locale']} maps={meta['maps']} fish={meta['catalogFishCount']}")
-    print(f"match   : {len(plan['fish'])} fish have local art | missing: {len(plan['missing'])} | pngs without catalog entry: {plan['extraPngs']}")
-    if plan["missing"]:
-        print("missing ids:", ", ".join(map(str, plan["missing"])))
+    print(f"match   : {len(plan['fish'])}/{meta['catalogFishCount']} catalog fish mapped to local art")
+    print(f"missing : {len(plan['missing'])} catalog fish without texture: {[m['id'] for m in plan['missing']]}")
+    print(f"skipped : {len(plan['noFisherHubEntry'])} game fish with no FisherHUB entry; {len(plan['extraPngs'])} textures unreferenced")
+    if plan["siteIdsNotInCatalog"]:
+        print(f"warning : {len(plan['siteIdsNotInCatalog'])} siteIds in mappings not found in catalog: {plan['siteIdsNotInCatalog']}")
+    if plan["unmappedCatalogFish"]:
+        print(f"warning : {len(plan['unmappedCatalogFish'])} catalog fish have no game mapping: {plan['unmappedCatalogFish']}")
+    if plan["extraPngs"]:
+        print(f"unreferenced texture ids (first 15): {plan['extraPngs'][:15]}{' ...' if len(plan['extraPngs']) > 15 else ''}")
 
     if args.dry_run:
         print("\n--dry-run: nothing written. Example renames:")
         for item in plan["fish"][:10]:
-            print(f"  {item['id']:>3}  {Path(item['src']).name} -> {item['dest']}")
+            print(f"  siteId {item['siteId']:>3} (gameId {item['gameId']:>3})  {Path(item['src']).name} -> {item['dest']}")
         return 0
 
     out = args.out
@@ -245,10 +299,13 @@ def main(argv: list[str] | None = None) -> int:
         "source": {"catalogSavedAt": meta["catalogSavedAt"], "catalogOrigin": meta["catalogOrigin"],
                    "catalogSchemaVersion": meta["schemaVersion"], "fishDir": str(fish_dir)},
         "fish": [
-            {"id": f["id"], "name": f["name"], "latinName": f["latinName"], "file": f["dest"]}
+            {"id": f["siteId"], "gameId": f["gameId"], "name": f["name"], "latinName": f["latinName"], "file": f["dest"]}
             for f in plan["fish"]
         ],
-        "missing": [{"id": i, "name": next(f["name"] for f in fish if f["id"] == i)} for i in plan["missing"]],
+        "missing": plan["missing"],
+        "skippedNoFisherHubEntry": plan["noFisherHubEntry"],
+        "siteIdsNotInCatalog": plan["siteIdsNotInCatalog"],
+        "unmappedCatalogFish": plan["unmappedCatalogFish"],
         "unmatchedPngIds": plan["extraPngs"],
     }
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
