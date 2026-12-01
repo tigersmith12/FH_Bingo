@@ -7,7 +7,7 @@
 - **Updated:** 2026-12-01
 - **Current milestone:** M1 — Foundation & card generator skeleton
 - **Overall status:** ACTIVE
-- **Next checkpoint:** owner approves scaffold app (stack: Vite + React + TypeScript) and the card mechanics below
+- **Next checkpoint:** owner go-ahead to scaffold the Vite + React + TypeScript app; one sample `drafts/<uuid>.json` for M3 parser design
 - **Blockers / decisions needed:**
   - Create the version-line branch `v0.01` on GitHub (owner task or explicit approval) and decide PR flow (see GITHUB.md)
   - Permission from FisherHUB for API reads, or confirmation we stay manual/import-only
@@ -39,10 +39,13 @@
 - [ ] **Win detection + celebration** — line modes + blackout, subtle reduced-motion-safe celebration; Done when: unit tests cover rows/cols/diags/blackout/6×6-no-diagonals cases
 - [ ] **Manual marking workflow** — click to toggle, double-click/long-press or button adds note + optional photo (data URL, downscaled, size-capped); Done when: marked square survives reload and photo is stored
 
-### Later — M3: Mod import (no API required)
+### Next — M3: Mod import (no API required)
 
-- [ ] **Mod export research session** — owner runs/observes `game-catalog.json` (fish/bait/lure catalog with game ids) and `profile.json`; map `fishGameId` → catalog species; Done when: a mapping strategy is documented
-- [ ] **Import wizard** — file picker / paste JSON (or CSV), validate + preview ("12 fish matched, 2 unknown, skipped"), one-click apply; Done when: malformed input is rejected with a clear message and zero state mutation
+> Findings (2026-12-01): the mod keeps a local `drafts/` folder (~34 JSON files, one per catch, kept after publish) — a local catch history M3 can parse directly. Game fish art lives in `<Game>\theFisher_Data\StreamingAssets\Textures\Fish\<id>.png`, keyed by the same id space as the catalog. See `docs/MOD-DATA.md`.
+
+- [ ] **Draft parser spike** — owner attaches one sample `drafts/<uuid>.json` (kept out of git); map draft → catalog fish id + mapId + date; Done when: format documented and a fixture-based parser round-trips the sample
+- [ ] **Asset sync script** — `scripts/sync-fish-assets.mjs` copies `<game>/theFisher_Data/StreamingAssets/Textures/Fish/<id>.png` for catalog ids into a git-ignored local folder (never committed; path from the user, e.g. via `game-path.txt`); Done when: `npm run assets:sync -- <game-root>` populates local assets
+- [ ] **Folder import wizard** — pick the `drafts/` folder (or a single draft); validate + preview ("31 matched, 3 unknown"), one-click apply; Done when: malformed input is rejected with a clear message and zero state mutation
 - [ ] **Screenshot assist (optional)** — attach a catch screenshot to the marked square from the mod's capture folder; manual pick only, no automation
 
 ### Later — M4: FisherHUB API (experimental)
@@ -83,6 +86,8 @@
 | 2026-12-01 | Catch sync order: manual → mod import → API | API permission uncertain; manual/import ships value immediately and never risks account state |
 | 2026-12-01 | Seeded RNG for cards | Reproducible/shareable cards; deterministic tests |
 | 2026-12-01 | Version-line PR flow from template (`v0.01`, `[v0.01.nnn]`) | Owner consistency with existing workflow in `ai-workspace-template` |
+| 2026-12-01 | Fish art from the game's own textures (local, git-ignored) — not FisherHUB CDN, not committed | Owner decision: game has the pics; no third-party asset redistribution |
+| 2026-12-01 | Catch history source = mod `drafts/` folder (local), not the API | Drafts are kept locally per catch; API now fully optional/experimental |
 
 ## Handoff notes
 
