@@ -41,6 +41,8 @@ npm test               # unit tests (node --test)
 npm run check:naming   # validate version/branch/PR/tag names
 npm run branch:suggest -- feat my-change
 npm run version:next   # advance PR slot (once per PR)
+npm run assets:sync    # copy game fish art to public/local-assets/fish/ (local, git-ignored)
+npm run assets:verify  # prove the art is properly synced (offline, exit 0 = pass)
 ```
 
 ## Security notes

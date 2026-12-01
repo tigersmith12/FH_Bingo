@@ -44,7 +44,7 @@
 > Findings (2026-12-01): the mod keeps a local `drafts/` folder (~34 JSON files, one per catch, kept after publish) — a local catch history M3 can parse directly. Game fish art lives in `<Game>\theFisher_Data\StreamingAssets\Textures\Fish\<id>.png`, keyed by the same id space as the catalog. See `docs/MOD-DATA.md`.
 
 - [ ] **Draft parser spike** — owner attaches one sample `drafts/<uuid>.json` (kept out of git); map draft → catalog fish id + mapId + date; Done when: format documented and a fixture-based parser round-trips the sample
-- [ ] **Asset sync script** — `scripts/sync-fish-assets.py` copies `<game>/theFisher_Data/StreamingAssets/Textures/Fish/<id>.png` for catalog ids into a git-ignored local folder (never committed; path from the user, e.g. via `game-path.txt`); Done when: `npm run assets:sync -- --fish-dir "<Game>\theFisher_Data\StreamingAssets\Textures\Fish"` populates local assets
+- [x] **Asset sync script** — `scripts/sync-fish-assets.py` copies `<game>/theFisher_Data/StreamingAssets/Textures/Fish/<gameId>.png`, renamed `<siteId:03d>-<latin-slug>.png`, into `public/local-assets/fish/` (join verified 284/284); `scripts/verify-fish-assets.py` (`npm run assets:verify`) proves the sync (coverage, naming, PNG decode, manifest check). Done when: owner's PC run of `assets:sync` + `assets:verify` exits 0
 - [ ] **Folder import wizard** — pick the `drafts/` folder (or a single draft); validate + preview ("31 matched, 3 unknown"), one-click apply; Done when: malformed input is rejected with a clear message and zero state mutation
 - [ ] **Screenshot assist (optional)** — attach a catch screenshot to the marked square from the mod's capture folder; manual pick only, no automation
 
@@ -86,7 +86,8 @@
 | 2026-12-01 | Catch sync order: manual → mod import → API | API permission uncertain; manual/import ships value immediately and never risks account state |
 | 2026-12-01 | Seeded RNG for cards | Reproducible/shareable cards; deterministic tests |
 | 2026-12-01 | Version-line PR flow from template (`v0.01`, `[v0.01.nnn]`) | Owner consistency with existing workflow in `ai-workspace-template` |
-| 2026-12-01 | Fish art from the game's own textures (local, git-ignored) — not FisherHUB CDN, not committed | Owner decision: game has the pics; no third-party asset redistribution |
+| 2026-12-01 | Fish art from the game's own textures (local, git-ignored) — not FisherHUB CDN | Owner decision: game has the pics; no third-party CDN redistribution |
+| 2026-12-01 | Synced fish art may be committed to the PUBLIC repo — but only after `npm run assets:verify` passes | Owner decision: "we can commit the pictures to the repo once we can prove they are properly synced"; owner restated after IP/public-repo warning, project is non-commercial fan work. manifest.json (local paths) excluded. Game localization files remain out of git (facts-only `i18n/*.json` committed instead) |
 | 2026-12-01 | Catch history source = mod `drafts/` folder (local), not the API | Drafts are kept locally per catch; API now fully optional/experimental |
 
 ## Handoff notes

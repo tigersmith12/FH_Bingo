@@ -15,6 +15,7 @@
     "version:next": "node scripts/check-naming.mjs --next-version",
     "test:python": "python3 -m unittest discover -s tests -p 'test_*.py' -v",
     "test:all": "npm test && npm run test:python",
-    "assets:sync": "python3 scripts/sync-fish-assets.py"
+    "assets:sync": "python3 scripts/sync-fish-assets.py",
+    "assets:verify": "python3 scripts/verify-fish-assets.py"
   }
 }

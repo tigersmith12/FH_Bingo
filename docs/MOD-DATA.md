@@ -21,8 +21,9 @@
 ## Derived-data policy
 
 - Raw catalog cache, drafts, captures, auth, caches: **never committed**.
-- Images: local-only via `scripts/sync-fish-assets.py` into a git-ignored folder (e.g. `public/local-assets/fish/`). Plan pages deployment without game art (placeholders/initials or user-provided images).
-- A **trimmed factual catalog** (fish id, name, latinName, map memberships) may be committed **only after the owner approves**, with attribution. Until then it is generated locally.
+- Images: `scripts/sync-fish-assets.py` copies the game's own textures into a git-ignored folder (`public/local-assets/fish/`). `scripts/verify-fish-assets.py` (`npm run assets:verify`) is the proof gate — coverage of every catalog fish, exact expected Latin-slug names, full PNG structural/CRC/pixel-data decode, manifest cross-check; exit non-zero on any problem.
+- A **trimmed factual catalog** (`public/data/catalog.json` + `i18n/*.json`) is committed — facts only, see `public/data/README.md`.
+- **Owner decision (2026-12-01):** the synced fish textures may be committed to this (public) repository **only after `npm run assets:verify` passes**, with a provenance note. The owner knows the repo is public and states the project is a non-commercial fan effort ("im not selling this"). Recorded here so the decision and its risk are explicit. `public/local-assets/fish/manifest.json` (contains local absolute paths) is never committed. Until the verify gate passes, game art stays git-ignored and local.
 
 ## Open items
 
