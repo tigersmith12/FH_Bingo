@@ -3,23 +3,48 @@
 A fun **bingo card** generator/tracker for [Fisher Online](https://fisher-hub.eu/),
 built around the public [FisherHUB](https://fisher-hub.eu/) community site.
 
-Idea: generate a bingo card of fish for **one specific map** (or **all maps**), track which
-species you have caught — fed by the FisherHUB in-game mod / API — and mark the squares
-as you land them.
+Generate bingo cards of fish for **one map**, **globally**, or a **custom pool**, track
+your catches on them, and (optionally) auto-fill squares from data gathered by the
+FisherHUB in-game mod. Unofficial fan project — not affiliated with FisherHUB.
 
 ## Status
 
-🚧 Planning / early scaffold. The FisherHUB integration design is being decided — see
-[docs/FISHERHUB-NOTES.md](docs/FISHERHUB-NOTES.md) for recon of the site, the in-game
-mod, and the open questions before we build.
+🚧 Planning / foundation. No app code yet — see
+[plan.md](plan.md) for the current milestone and
+[docs/FISHERHUB-NOTES.md](docs/FISHERHUB-NOTES.md) for FisherHUB site/mod recon.
 
-## Planned shape
+## How it will work
 
-- Static-first web page (bingo grid, card generator, local progress tracking)
-- Optional small backend/proxy if calling the FisherHUB API needs auth/CORS handling
-- Data source options under discussion: FisherHUB API (read your catches),
-  local mod export files, or manual entry with CSV import
+- **Offline-first static page** (GitHub Pages + local preview), no accounts, progress kept
+  in your browser's localStorage.
+- **Card scopes:** per-map · global · custom species pool.
+- **Sizes:** 3×3, 5×5 (standard, free centre), 7×7, custom; win modes toggleable
+  (lines, blackout); difficulty tiers optional.
+- **Catch sources, in order of priority:** manual marking → FisherHUB mod file import →
+  FisherHUB API (experimental, only if the owner confirms permission).
 
-## Contributing
+## Working on this repo
 
-Work happens on the `arena/…` branch; see commits for the implementation log.
+This project follows the `ai-workspace-template` workflow:
+
+- [project.md](project.md) — stable project definition
+- [plan.md](plan.md) — living work plan (status, queue, risks, decisions)
+- [AGENTS.md](AGENTS.md) — working agreement for AI coding assistants
+- [GITHUB.md](GITHUB.md) — version-line branches, PR slot titles, owner-approval gate
+- **PR flow:** open PRs from the `arena/…` workspace branch into `v0.01` with
+  title `[v0.01.001] <type>: <summary>` (see [GITHUB.md](GITHUB.md)); merge only after owner approval.
+
+### Commands
+
+```bash
+npm test               # unit tests (node --test)
+npm run check:naming   # validate version/branch/PR/tag names
+npm run branch:suggest -- feat my-change
+npm run version:next   # advance PR slot (once per PR)
+```
+
+## Security notes
+
+- `FisherHUB.Mod.dll` (Proprietary) is never committed — see `.gitignore`.
+- No FisherHUB credentials or `fhub_…` codes in the repo. Regenerate yours in
+  Profile > In-game mod if it is ever exposed.

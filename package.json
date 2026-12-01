@@ -1,0 +1,17 @@
+{
+  "name": "fh-bingo",
+  "version": "0.1.1",
+  "private": true,
+  "type": "module",
+  "description": "Fisher Online bingo card generator/tracker, powered by FisherHUB data.",
+  "engines": {
+    "node": ">=22.6.0"
+  },
+  "scripts": {
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "check:naming": "node scripts/check-naming.mjs",
+    "branch:suggest": "node scripts/check-naming.mjs --suggest",
+    "version:set": "node scripts/check-naming.mjs --set-version",
+    "version:next": "node scripts/check-naming.mjs --next-version"
+  }
+}

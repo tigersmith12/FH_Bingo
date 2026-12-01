@@ -35,3 +35,14 @@ unselected/
 # Never commit the game mod binary — it is a third-party proprietary DLL.
 *.dll
 *.dll.txt
+
+# Python (template tooling)
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Keys
+*.pem
+*.key
+credentials.json
