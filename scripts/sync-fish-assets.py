@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
 """
-Sync Fisher Online fish art into the repo's git-ignored local-assets folder.
+Sync Fisher Online fish art into the repo's git-ignored public/local-assets/fish folder.
 
 Reads the FisherHUB mod's catalog cache (the file the mod downloads from
 https://api.fisher-hub.eu) to get the canonical fish list (game fish id ->
 name/latinName), then looks for the game's own texture for each fish at
 <fish-dir>/<id>.png and copies it to
-<out>/<id:03d>-<latin-slug>.png (e.g. local-assets/fish/001-ballerus-sapa.png).
+<out>/<id:03d>-<latin-slug>.png (e.g. public/local-assets/fish/001-ballerus-sapa.png).
 
 What it does NOT do:
   * download anything (no network, no FisherHUB CDN),
   * touch or modify anything outside the output folder,
-  * commit anything (local-assets/ is git-ignored; game art is proprietary).
+  * commit anything (public/local-assets/ is git-ignored; game art is proprietary).
 
 Usage:
   python scripts/sync-fish-assets.py                     # auto-detect paths
   python scripts/sync-fish-assets.py --fish-dir "E:\\...\\Textures\\Fish" \
-      --catalog "C:\\...\\catalog-cache\\<hash>.json" --out local-assets/fish
+      --catalog "C:\\...\\catalog-cache\\<hash>.json" --out public/local-assets/fish
   python scripts/sync-fish-assets.py --dry-run           # show plan, write nothing
   python scripts/sync-fish-assets.py --include-variants  # also <id>_0..3.png
   python scripts/sync-fish-assets.py --force             # overwrite existing files
@@ -31,7 +31,7 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_OUT = REPO_ROOT / "local-assets" / "fish"
+DEFAULT_OUT = REPO_ROOT / "public" / "local-assets" / "fish"
 FALLBACK_FISH_DIR = Path(r"E:\SteamLibrary\steamapps\steamapps\common\theFisher Online\theFisher_Data\StreamingAssets\Textures\Fish")
 TEXTURE_TEXTURE_RE = re.compile(r"^(-?\d+)(?:_(\d+))?\.png$", re.IGNORECASE)
 MAX_FISH = 5000          # catalog has ~284; refuse absurd inputs
@@ -244,7 +244,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Copy/rename fish textures for local use (git-ignored). No network, no commits.")
     ap.add_argument("--fish-dir", type=Path, default=None, help="Folder with <id>.png textures (default: auto-detect via game-path.txt / known paths)")
     ap.add_argument("--catalog", type=Path, default=None, help="Path to the FisherHUB catalog-cache JSON (default: newest in the mod's catalog-cache)")
-    ap.add_argument("--out", type=Path, default=DEFAULT_OUT, help="Output folder (default: <repo>/local-assets/fish)")
+    ap.add_argument("--out", type=Path, default=DEFAULT_OUT, help="Output folder (default: <repo>/public/local-assets/fish — git-ignored, local test only)")
     ap.add_argument("--include-variants", action="store_true", help="Also copy <id>_0..3.png as <id>-<slug>-<n>.png")
     ap.add_argument("--force", action="store_true", help="Overwrite existing output files")
     ap.add_argument("--dry-run", action="store_true", help="Print the plan without copying anything")
@@ -310,7 +310,7 @@ def main(argv: list[str] | None = None) -> int:
     }
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"\ncopied : {copied} file(s) | skipped (unchanged): {skipped} | manifest: {out / 'manifest.json'}")
-    print("local-assets/ is git-ignored — game art stays on this PC; do not commit or redistribute it.")
+    print("public/local-assets/ is git-ignored — game art stays on this PC; do not commit or redistribute it.")
     return 0
 
 

@@ -21,7 +21,7 @@
 ## Derived-data policy
 
 - Raw catalog cache, drafts, captures, auth, caches: **never committed**.
-- Images: local-only via `scripts/sync-fish-assets.py` into a git-ignored folder (e.g. `local-assets/fish/`). Plan pages deployment without game art (placeholders/initials or user-provided images).
+- Images: local-only via `scripts/sync-fish-assets.py` into a git-ignored folder (e.g. `public/local-assets/fish/`). Plan pages deployment without game art (placeholders/initials or user-provided images).
 - A **trimmed factual catalog** (fish id, name, latinName, map memberships) may be committed **only after the owner approves**, with attribution. Until then it is generated locally.
 
 ## Open items

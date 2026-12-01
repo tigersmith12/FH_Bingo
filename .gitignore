@@ -56,3 +56,13 @@ captures/
 local-assets/
 game-assets/
 public/game-assets/
+
+# Local test assets (game art) — NEVER committed/pushed
+public/local-assets/
+
+# Game localization files and archives — proprietary, never committed
+**/fishLang.txt
+**/maps.txt
+**/_LANGINFO.xml
+localization.zip
+localization*.zip
