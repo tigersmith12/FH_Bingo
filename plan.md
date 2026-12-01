@@ -44,7 +44,7 @@
 > Findings (2026-12-01): the mod keeps a local `drafts/` folder (~34 JSON files, one per catch, kept after publish) — a local catch history M3 can parse directly. Game fish art lives in `<Game>\theFisher_Data\StreamingAssets\Textures\Fish\<id>.png`, keyed by the same id space as the catalog. See `docs/MOD-DATA.md`.
 
 - [ ] **Draft parser spike** — owner attaches one sample `drafts/<uuid>.json` (kept out of git); map draft → catalog fish id + mapId + date; Done when: format documented and a fixture-based parser round-trips the sample
-- [x] **Asset sync script** — `scripts/sync-fish-assets.py` copies `<game>/theFisher_Data/StreamingAssets/Textures/Fish/<gameId>.png` verbatim (no renaming) into `public/local-assets/fish/` (join verified 284/284); `scripts/verify-fish-assets.py` (`npm run assets:verify`) proves the sync (coverage, naming, PNG decode, manifest check). Done when: owner's PC run of `assets:sync` + `assets:verify` exits 0
+- [x] **Asset sync script** — `scripts/sync-fish-assets.py` copies `<game>/theFisher_Data/StreamingAssets/Textures/Fish/<gameId>.png` verbatim (no renaming) into `public/local-assets/fish/` (join verified 284/284); `scripts/verify-fish-assets.py` (`npm run assets:verify`) proves the sync (coverage, naming, PNG decode, manifest check). **DONE (owner's PC, 2026-12-01): 284/284 matched, `assets:verify` PASS**
 - [ ] **Folder import wizard** — pick the `drafts/` folder (or a single draft); validate + preview ("31 matched, 3 unknown"), one-click apply; Done when: malformed input is rejected with a clear message and zero state mutation
 - [ ] **Screenshot assist (optional)** — attach a catch screenshot to the marked square from the mod's capture folder; manual pick only, no automation
 

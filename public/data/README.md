@@ -16,11 +16,13 @@ texts, or UI assets are included or hotlinked. The game localization files
 themselves are NOT in this repository on purpose.
 
 Fish art: `npm run assets:sync` copies the game's own textures to
-`public/local-assets/fish/` (git-ignored). `npm run assets:verify` is the gate
-that proves the copy is complete and intact (coverage, naming, PNG
+`public/local-assets/fish/<gameId>.png` (the game's own names — no renaming;
+owner decision 2026-12-01). `npm run assets:verify` is the gate that proves
+the copy is complete and intact (all 284 expected files present, full PNG
 signature/CRC/pixel-data decode, manifest cross-check). Status:
-**local-only until `assets:verify` passes** — see `docs/MOD-DATA.md` for the
-owner's decision about committing the textures.
+**`assets:verify` exits 0 (PASS, 284/284) on the owner's PC (2026-12-01)** —
+the owner's decision to commit the synced textures to this repository, taken
+with full knowledge that it is public, is now unblocked. See `docs/MOD-DATA.md`.
 
 Regenerate (owner's machine only): extract the game localization files to a
 local folder, then adapt/run the snippet documented in `docs/MOD-DATA.md`.
