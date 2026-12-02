@@ -17,6 +17,7 @@ export interface SavedCardSettings {
   readonly mapId: number | null;
   readonly selectedMapIds?: readonly number[];
   readonly includeSizes?: boolean;
+  readonly preferLatin?: boolean;
 }
 
 function defaultStorage(): Storage | null {
@@ -110,12 +111,14 @@ export function loadCardSettings(storage: Storage | null = defaultStorage()): Sa
       ? r.selectedMapIds.filter((id): id is number => typeof id === 'number' && Number.isInteger(id))
       : undefined;
     const includeSizes = typeof r.includeSizes === 'boolean' ? r.includeSizes : undefined;
+    const preferLatin = typeof r.preferLatin === 'boolean' ? r.preferLatin : undefined;
     return {
       size: r.size,
       scopeKind: r.scopeKind,
       mapId,
       ...(selectedMapIds !== undefined ? { selectedMapIds } : {}),
       ...(includeSizes !== undefined ? { includeSizes } : {}),
+      ...(preferLatin !== undefined ? { preferLatin } : {}),
     };
   } catch {
     return null;

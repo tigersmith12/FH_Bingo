@@ -127,6 +127,7 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
     savedSettings?.selectedMapIds?.length ? [...savedSettings.selectedMapIds] : catalog.maps.slice(0, 2).map((m) => m.id),
   );
   const [includeSizes, setIncludeSizes] = useState<boolean>(savedSettings?.includeSizes ?? false);
+  const [preferLatin, setPreferLatin] = useState<boolean>(savedSettings?.preferLatin ?? false);
   const [size, setSize] = useState<CardSize>(savedSettings?.size ?? 5);
   const [seedInput, setSeedInput] = useState<string>('');
   const [card, setCard] = useState<Card>(() => {
@@ -170,8 +171,8 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
   }, [effectivePoolCount, size]);
 
   useEffect(() => {
-    saveCardSettings({ size, scopeKind, mapId: selectedMap?.id ?? null, selectedMapIds, includeSizes });
-  }, [size, scopeKind, selectedMap, selectedMapIds, includeSizes]);
+    saveCardSettings({ size, scopeKind, mapId: selectedMap?.id ?? null, selectedMapIds, includeSizes, preferLatin });
+  }, [size, scopeKind, selectedMap, selectedMapIds, includeSizes, preferLatin]);
 
   function handleNewCard() {
     if (effectivePoolCount < requiredSpeciesCount(size)) return;
@@ -252,6 +253,15 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
             onChange={(e) => setIncludeSizes(e.target.checked)}
           />
           <span>Include fish sizes (Tiny – Trophy)</span>
+        </label>
+
+        <label className="control-field control-checkbox">
+          <input
+            type="checkbox"
+            checked={preferLatin}
+            onChange={(e) => setPreferLatin(e.target.checked)}
+          />
+          <span>Show Latin names</span>
         </label>
 
         {scopeKind === 'map' && selectedMap && (
@@ -355,7 +365,9 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
           const isFree = cell.speciesId === null;
           const species = cell.speciesId !== null ? (fishById.get(cell.speciesId) ?? null) : null;
           const baseLabel = species
-            ? (names ? resolveFishName(names, species) : (species.latinName ?? `#${species.id}`))
+            ? (preferLatin
+                ? (species.latinName ?? (names ? resolveFishName(names, species) : `#${species.id}`))
+                : (names ? resolveFishName(names, species) : (species.latinName ?? `#${species.id}`)))
             : isFree
               ? 'FREE'
               : `#${cell.speciesId}`;
