@@ -8,7 +8,7 @@ import {
 } from '../local/localFs.ts';
 import { inspectGameFolder, loadNamesFor, type GameFolder, type NamesState } from '../local/inspect.ts';
 import { mountFromInput, mountsToLocalFs, pickGameFolder, pickerSupport, type PickerSupport } from '../local/picker.ts';
-import { SETTINGS_KEYS, browserStorage, readSetting, writeSetting } from './settings.ts';
+import { SETTINGS_KEYS, browserStorage, parsePickerMode, readSetting, writeSetting } from './settings.ts';
 
 /**
  * idle     – nothing picked
