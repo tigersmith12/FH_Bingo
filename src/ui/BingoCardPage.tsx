@@ -6,7 +6,7 @@ import type { Card, CardScope, Catalog } from '../domain/types.ts';
 import { clearCardMarks, daubedCount, isBlackout, isDaubed, toggleCellMark, winningLines } from '../domain/win.ts';
 import { FISH_TEXTURES_SUBPATH } from '../local/gamePaths.ts';
 import type { LocalFs } from '../local/localFs.ts';
-import { resolveFishName, resolveMapName } from '../local/localization.ts';
+import { parseLocalization, resolveFishName, resolveMapName, type LocalizationTables } from '../local/localization.ts';
 import { loadCard, loadCardSettings, saveCard, saveCardSettings, type CardSize } from '../state/cardStorage.ts';
 import type { useGameFolder } from '../state/useGameFolder.ts';
 
@@ -176,7 +176,35 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
   });
 
   const fs = game.status === 'ready' ? (game.folder?.fs ?? null) : null;
-  const names = game.names.status === 'ready' ? game.names.tables : null;
+  const [fallbackNames, setFallbackNames] = useState<LocalizationTables | null>(null);
+
+  useEffect(() => {
+    if (game.names.status === 'ready') return;
+    let cancelled = false;
+    Promise.all([
+      fetch('./local-assets/Localization/English/fishLang.txt').then((r) => (r.ok ? r.text() : Promise.reject())),
+      fetch('./local-assets/Localization/English/maps.txt').then((r) => (r.ok ? r.text() : Promise.reject())),
+      fetch('./local-assets/Localization/English/_LANGINFO.xml').then((r) => (r.ok ? r.text() : null)).catch(() => null),
+    ])
+      .then(([fishLangText, mapsText, langInfoText]) => {
+        if (cancelled) return;
+        setFallbackNames(
+          parseLocalization({
+            'fishLang.txt': fishLangText,
+            'maps.txt': mapsText,
+            '_LANGINFO.xml': langInfoText,
+          }).tables,
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setFallbackNames(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [game.names.status]);
+
+  const names = game.names.status === 'ready' ? game.names.tables : fallbackNames;
 
   const fishById = useMemo(() => new Map(catalog.fish.map((f) => [f.id, f])), [catalog]);
   const selectedMap = useMemo(() => catalog.maps.find((m) => m.id === mapId) ?? catalog.maps[0], [catalog, mapId]);
