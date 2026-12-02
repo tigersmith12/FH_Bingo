@@ -513,30 +513,37 @@ input[type="file"]::file-selector-button:hover {
 }
 
 .corner-cog-btn {
-  width: 2.4rem;
-  height: 2.4rem;
+  width: 1.9rem;
+  height: 1.9rem;
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: 999px;
-  font-size: 1.15rem;
+  font-size: 0.95rem;
   background: var(--card-bg, #161b22);
   border: 1px solid var(--border, #444);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
 }
 
 .corner-popover {
   position: absolute;
-  top: 2.85rem;
+  top: 2.3rem;
   right: 0;
-  width: min(420px, calc(100vw - 2rem));
-  max-height: calc(100vh - 4rem);
+  width: min(320px, calc(100vw - 2rem));
+  max-height: calc(100vh - 3.5rem);
   overflow-y: auto;
-  border-radius: 10px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  border-radius: 8px;
+  font-size: 0.85rem;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
   background: var(--bg, #0d1117);
   border: 1px solid var(--border, #444);
+}
+
+.corner-popover .card {
+  margin: 0;
+  padding: 0.75rem;
+  border: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
