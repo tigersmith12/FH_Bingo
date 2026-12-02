@@ -1,0 +1,542 @@
+import { useEffect, useMemo, useState } from 'react';
+import { FISH_SIZE_LABELS, generateCard, generateVariantCard, requiredSpeciesCount } from '../domain/card.ts';
+import { buildPool } from '../domain/catalog.ts';
+import { normalizeSeed } from '../domain/rng.ts';
+import type { Card, CardScope, Catalog } from '../domain/types.ts';
+import { clearCardMarks, daubedCount, isBlackout, isDaubed, toggleCellMark, winningLines } from '../domain/win.ts';
+import { FISH_TEXTURES_SUBPATH } from '../local/gamePaths.ts';
+import type { LocalFs } from '../local/localFs.ts';
+import { parseLocalization, resolveFishName, resolveMapName, type LocalizationTables } from '../local/localization.ts';
+import { loadCard, loadCardSettings, saveCard, saveCardSettings, type CardSize } from '../state/cardStorage.ts';
+import type { useGameFolder } from '../state/useGameFolder.ts';
+
+const CARD_SIZES: readonly CardSize[] = [3, 4, 5, 6, 7];
+
+function hashSeedString(input: string): number {
+  const trimmed = input.trim();
+  if (/^-?\d+$/.test(trimmed)) {
+    return normalizeSeed(Number(trimmed));
+  }
+  let h = 2166136261;
+  for (let i = 0; i < trimmed.length; i++) {
+    h ^= trimmed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return normalizeSeed(h);
+}
+
+function randomSeed(): number {
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+    const buf = new Uint32Array(1);
+    crypto.getRandomValues(buf);
+    return buf[0] ?? 1;
+  }
+  return normalizeSeed(Math.floor(Math.random() * 0xffffffff));
+}
+
+function useTextureUrl(
+  fs: LocalFs | null,
+  path: string | null,
+  fallbackPath: string | null = null,
+  publicUrl: string | null = null,
+  publicFallbackUrl: string | null = null,
+): string | null {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!fs) {
+      setUrl(publicUrl ?? publicFallbackUrl);
+      return;
+    }
+    if (!path) {
+      setUrl(null);
+      return;
+    }
+    let cancelled = false;
+    let objectUrl: string | null = null;
+    fs.readFileUrl(path)
+      .catch(() => (fallbackPath ? fs.readFileUrl(fallbackPath) : Promise.reject(new Error('missing'))))
+      .then((nextUrl) => {
+        if (cancelled) {
+          URL.revokeObjectURL(nextUrl);
+          return;
+        }
+        objectUrl = nextUrl;
+        setUrl(nextUrl);
+      })
+      .catch(() => {
+        if (!cancelled) setUrl(null);
+      });
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [fs, path, fallbackPath, publicUrl, publicFallbackUrl]);
+  return url;
+}
+
+function BingoSquare({
+  marked,
+  isFree,
+  isWinning,
+  fs,
+  texPath,
+  fallbackTexPath,
+  publicTexUrl,
+  publicFallbackTexUrl,
+  label,
+  onToggle,
+}: {
+  marked: boolean;
+  isFree: boolean;
+  isWinning: boolean;
+  fs: LocalFs | null;
+  texPath: string | null;
+  fallbackTexPath: string | null;
+  publicTexUrl: string | null;
+  publicFallbackTexUrl: string | null;
+  label: string;
+  onToggle: () => void;
+}) {
+  const texUrl = useTextureUrl(fs, texPath, fallbackTexPath, publicTexUrl, publicFallbackTexUrl);
+  const [imgFailed, setImgFailed] = useState(false);
+  const [triedFallback, setTriedFallback] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+    setTriedFallback(false);
+  }, [texUrl]);
+
+  const activeSrc = triedFallback ? publicFallbackTexUrl : texUrl;
+
+  return (
+    <button
+      type="button"
+      className={[
+        'bingo-cell',
+        marked ? 'is-marked' : '',
+        isFree ? 'is-free' : '',
+        isWinning ? 'is-winning' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      onClick={onToggle}
+      disabled={isFree}
+      aria-pressed={marked}
+      title={label}
+    >
+      {isFree ? (
+        <span className="bingo-free-badge">FREE</span>
+      ) : (
+        <>
+          {activeSrc && !imgFailed ? (
+            <img
+              className="bingo-thumb"
+              src={activeSrc}
+              alt=""
+              loading="lazy"
+              onError={() => {
+                if (!triedFallback && publicFallbackTexUrl && activeSrc !== publicFallbackTexUrl) {
+                  setTriedFallback(true);
+                } else {
+                  setImgFailed(true);
+                }
+              }}
+            />
+          ) : (
+            <span className="bingo-thumb-placeholder" aria-hidden="true">
+              🐟
+            </span>
+          )}
+          <span className="bingo-label">{label}</span>
+        </>
+      )}
+    </button>
+  );
+}
+
+export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: ReturnType<typeof useGameFolder> }) {
+  const savedSettings = useMemo(() => loadCardSettings(), []);
+  const [scopeKind, setScopeKind] = useState<'global' | 'map' | 'multi-map'>(savedSettings?.scopeKind ?? 'global');
+  const [mapId, setMapId] = useState<number>(savedSettings?.mapId ?? catalog.maps[0]?.id ?? 1);
+  const [selectedMapIds, setSelectedMapIds] = useState<number[]>(() =>
+    savedSettings?.selectedMapIds?.length ? [...savedSettings.selectedMapIds] : catalog.maps.slice(0, 2).map((m) => m.id),
+  );
+  const [includeSizes, setIncludeSizes] = useState<boolean>(savedSettings?.includeSizes ?? false);
+  const [preferLatin, setPreferLatin] = useState<boolean>(savedSettings?.preferLatin ?? false);
+  const [size, setSize] = useState<CardSize>(savedSettings?.size ?? 5);
+  const [seedInput, setSeedInput] = useState<string>('');
+  const [copiedLink, setCopiedLink] = useState<boolean>(false);
+  const [card, setCard] = useState<Card>(() => {
+    const existing = loadCard();
+    if (existing) return existing;
+    const initialPool = buildPool(catalog, 'global');
+    const initialCard = generateCard({ size: 5, pool: initialPool, seed: randomSeed(), scope: 'global' });
+    saveCard(initialCard);
+    return initialCard;
+  });
+
+  const fs = game.status === 'ready' ? (game.folder?.fs ?? null) : null;
+  const [fallbackNames, setFallbackNames] = useState<LocalizationTables | null>(null);
+
+  useEffect(() => {
+    if (game.names.status === 'ready') return;
+    let cancelled = false;
+    Promise.all([
+      fetch('./local-assets/Localization/English/fishLang.txt').then((r) => (r.ok ? r.text() : Promise.reject())),
+      fetch('./local-assets/Localization/English/maps.txt').then((r) => (r.ok ? r.text() : Promise.reject())),
+      fetch('./local-assets/Localization/English/_LANGINFO.xml').then((r) => (r.ok ? r.text() : null)).catch(() => null),
+    ])
+      .then(([fishLangText, mapsText, langInfoText]) => {
+        if (cancelled) return;
+        setFallbackNames(
+          parseLocalization({
+            'fishLang.txt': fishLangText,
+            'maps.txt': mapsText,
+            '_LANGINFO.xml': langInfoText,
+          }).tables,
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setFallbackNames(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [game.names.status]);
+
+  const names = game.names.status === 'ready' ? game.names.tables : fallbackNames;
+
+  const fishById = useMemo(() => new Map(catalog.fish.map((f) => [f.id, f])), [catalog]);
+  const selectedMap = useMemo(() => catalog.maps.find((m) => m.id === mapId) ?? catalog.maps[0], [catalog, mapId]);
+
+  const activeScope: CardScope = scopeKind === 'global' ? 'global' : scopeKind === 'map' ? 'map' : 'custom';
+
+  const activePool = useMemo(() => {
+    if (scopeKind === 'global') return buildPool(catalog, 'global');
+    if (scopeKind === 'map') return buildPool(catalog, 'map', selectedMap ? { mapId: selectedMap.id } : undefined);
+    const idSet = new Set<number>();
+    for (const id of selectedMapIds) {
+      const m = catalog.maps.find((entry) => entry.id === id);
+      if (m) {
+        for (const fid of m.fishIds) idSet.add(fid);
+      }
+    }
+    return [...idSet];
+  }, [catalog, scopeKind, selectedMap, selectedMapIds]);
+
+  const effectivePoolCount = includeSizes ? activePool.length * FISH_SIZE_LABELS.length : activePool.length;
+
+  // If the selected pool has fewer entries than the current size needs, step down to the largest fitting size.
+  useEffect(() => {
+    if (effectivePoolCount > 0 && requiredSpeciesCount(size) > effectivePoolCount) {
+      const fitting = [...CARD_SIZES].reverse().find((s) => requiredSpeciesCount(s) <= effectivePoolCount) ?? 3;
+      setSize(fitting);
+    }
+  }, [effectivePoolCount, size]);
+
+  useEffect(() => {
+    saveCardSettings({ size, scopeKind, mapId: selectedMap?.id ?? null, selectedMapIds, includeSizes, preferLatin });
+  }, [size, scopeKind, selectedMap, selectedMapIds, includeSizes, preferLatin]);
+
+  function handleNewCard() {
+    if (effectivePoolCount < requiredSpeciesCount(size)) return;
+    const seed = seedInput.trim() ? hashSeedString(seedInput) : randomSeed();
+    const next = includeSizes
+      ? generateVariantCard({ size, pool: activePool, seed, scope: activeScope })
+      : generateCard({ size, pool: activePool, seed, scope: activeScope });
+    setCard(next);
+    saveCard(next);
+  }
+
+  function handleToggleCell(index: number) {
+    const next = toggleCellMark(card, index);
+    setCard(next);
+    saveCard(next);
+  }
+
+  function handleResetMarks() {
+    const next = clearCardMarks(card);
+    setCard(next);
+    saveCard(next);
+  }
+
+  function handleCopyShareLink() {
+    const params = new URLSearchParams();
+    params.set('s', String(card.settings.size));
+    params.set('seed', String(card.seed));
+    params.set('scope', scopeKind);
+    if (scopeKind === 'map' && selectedMap) {
+      params.set('maps', String(selectedMap.id));
+    } else if (scopeKind === 'multi-map' && selectedMapIds.length > 0) {
+      params.set('maps', selectedMapIds.join(','));
+    }
+    if (includeSizes) params.set('sizes', '1');
+    const url = `${window.location.origin}${window.location.pathname}#/card?${params.toString()}`;
+    navigator.clipboard?.writeText(url).then(() => {
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+    }).catch(() => {});
+  }
+
+  // Load card from share link query params if present (e.g. #/card?s=5&seed=123&scope=global)
+  useEffect(() => {
+    const hash = window.location.hash;
+    const qIdx = hash.indexOf('?');
+    if (qIdx === -1) return;
+    const params = new URLSearchParams(hash.slice(qIdx + 1));
+    const sParam = Number(params.get('s'));
+    const seedParam = Number(params.get('seed'));
+    if (!Number.isInteger(sParam) || sParam < 3 || sParam > 7 || !Number.isFinite(seedParam)) return;
+    const targetSize = sParam as CardSize;
+    const scopeParam = params.get('scope');
+    const targetScopeKind: 'global' | 'map' | 'multi-map' =
+      scopeParam === 'map' ? 'map' : scopeParam === 'multi-map' ? 'multi-map' : 'global';
+    const mapsParam = (params.get('maps') ?? '')
+      .split(',')
+      .map((n) => Number(n.trim()))
+      .filter((n) => Number.isInteger(n) && n > 0);
+    const targetIncludeSizes = params.get('sizes') === '1';
+
+    let pool: number[];
+    let cardScope: CardScope = 'global';
+    if (targetScopeKind === 'map' && mapsParam[0]) {
+      pool = buildPool(catalog, 'map', { mapId: mapsParam[0] });
+      cardScope = 'map';
+      setMapId(mapsParam[0]);
+    } else if (targetScopeKind === 'multi-map' && mapsParam.length > 0) {
+      const idSet = new Set<number>();
+      for (const id of mapsParam) {
+        const m = catalog.maps.find((entry) => entry.id === id);
+        if (m) for (const fid of m.fishIds) idSet.add(fid);
+      }
+      pool = [...idSet];
+      cardScope = 'custom';
+      setSelectedMapIds(mapsParam);
+    } else {
+      pool = buildPool(catalog, 'global');
+    }
+
+    const effectiveCount = targetIncludeSizes ? pool.length * FISH_SIZE_LABELS.length : pool.length;
+    if (effectiveCount < requiredSpeciesCount(targetSize)) return;
+
+    setScopeKind(targetScopeKind);
+    setIncludeSizes(targetIncludeSizes);
+    setSize(targetSize);
+    const next = targetIncludeSizes
+      ? generateVariantCard({ size: targetSize, pool, seed: seedParam, scope: cardScope })
+      : generateCard({ size: targetSize, pool, seed: seedParam, scope: cardScope });
+    setCard(next);
+    saveCard(next);
+  }, [catalog]);
+
+  const lines = useMemo(() => winningLines(card), [card]);
+  const blackout = useMemo(() => isBlackout(card), [card]);
+  const progress = useMemo(() => daubedCount(card), [card]);
+  const winningIndices = useMemo(() => {
+    const set = new Set<number>();
+    for (const line of lines) {
+      for (const idx of line.cells) set.add(idx);
+    }
+    return set;
+  }, [lines]);
+
+  const cardScopeLabel = useMemo(() => {
+    const scope = card.settings.scope;
+    if (scope === 'global') return 'All maps (Global)';
+    if (scope === 'map') return 'Single map';
+    return 'Custom pool';
+  }, [card.settings.scope]);
+
+  return (
+    <section className="card" aria-labelledby="bingo-heading">
+      <div className="bingo-header">
+        <div>
+          <h2 id="bingo-heading">Bingo Card</h2>
+          <p className="bingo-meta">
+            {card.settings.size}×{card.settings.size} · {cardScopeLabel} · Seed <code>{card.seed}</code> · {progress.daubed}/{progress.total} marked
+          </p>
+        </div>
+        <div className="bingo-actions">
+          <button type="button" className="btn-secondary" onClick={handleCopyShareLink}>
+            {copiedLink ? 'Copied!' : 'Copy share link'}
+          </button>
+          <button type="button" className="btn-secondary" onClick={handleResetMarks}>
+            Reset marks
+          </button>
+        </div>
+      </div>
+
+      <div className="bingo-controls">
+        <label className="control-field">
+          <span>Scope</span>
+          <select
+            value={scopeKind}
+            onChange={(e) => {
+              const v = e.target.value;
+              setScopeKind(v === 'map' ? 'map' : v === 'multi-map' ? 'multi-map' : 'global');
+            }}
+          >
+            <option value="global">All maps ({catalog.fish.length} fish)</option>
+            <option value="map">Single map</option>
+            <option value="multi-map">Multiple maps</option>
+          </select>
+        </label>
+
+        <label className="control-field control-checkbox">
+          <input
+            type="checkbox"
+            checked={includeSizes}
+            onChange={(e) => setIncludeSizes(e.target.checked)}
+          />
+          <span>Include fish sizes (Tiny – Trophy)</span>
+        </label>
+
+        <label className="control-field control-checkbox">
+          <input
+            type="checkbox"
+            checked={preferLatin}
+            onChange={(e) => setPreferLatin(e.target.checked)}
+          />
+          <span>Show Latin names</span>
+        </label>
+
+        {scopeKind === 'map' && selectedMap && (
+          <label className="control-field">
+            <span>Map</span>
+            <select value={selectedMap.id} onChange={(e) => setMapId(Number(e.target.value))}>
+              {catalog.maps.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {names ? resolveMapName(names, m) : `Map #${m.id}`} ({m.fishIds.length})
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+
+        <label className="control-field">
+          <span>Size</span>
+          <select value={size} onChange={(e) => setSize(Number(e.target.value) as CardSize)}>
+            {CARD_SIZES.map((s) => {
+              const needed = requiredSpeciesCount(s);
+              const fits = needed <= effectivePoolCount;
+              return (
+                <option key={s} value={s} disabled={!fits}>
+                  {s}×{s} ({needed} {includeSizes ? 'entries' : 'fish'}){!fits ? ' — too few' : ''}
+                </option>
+              );
+            })}
+          </select>
+        </label>
+
+        <label className="control-field">
+          <span>Seed (optional)</span>
+          <input
+            type="text"
+            value={seedInput}
+            onChange={(e) => setSeedInput(e.target.value)}
+            placeholder="Random"
+          />
+        </label>
+
+        <button type="button" className="btn-primary" onClick={handleNewCard} disabled={effectivePoolCount < requiredSpeciesCount(size)}>
+          New Card
+        </button>
+      </div>
+
+      {scopeKind === 'multi-map' && (
+        <div className="multi-map-picker">
+          <div className="multi-map-actions">
+            <span>Selected maps ({selectedMapIds.length} · {activePool.length} fish):</span>
+            <button type="button" className="btn-secondary" onClick={() => setSelectedMapIds(catalog.maps.map((m) => m.id))}>
+              Select all
+            </button>
+            <button type="button" className="btn-secondary" onClick={() => setSelectedMapIds([])}>
+              Clear
+            </button>
+          </div>
+          <div className="multi-map-list">
+            {catalog.maps.map((m) => {
+              const checked = selectedMapIds.includes(m.id);
+              return (
+                <label key={m.id} className="multi-map-item">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setSelectedMapIds((prev) => [...prev, m.id]);
+                      } else {
+                        setSelectedMapIds((prev) => prev.filter((id) => id !== m.id));
+                      }
+                    }}
+                  />
+                  <span>{names ? resolveMapName(names, m) : `Map #${m.id}`} ({m.fishIds.length})</span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {scopeKind !== 'global' && effectivePoolCount < requiredSpeciesCount(7) && (
+        <p className="bingo-note">
+          Current pool has {effectivePoolCount} {includeSizes ? 'entries' : 'species'} — sizes needing more than{' '}
+          {effectivePoolCount} are disabled.
+        </p>
+      )}
+
+      {(blackout || lines.length > 0) && (
+        <div className="bingo-banner" role="status">
+          {blackout ? 'BLACKOUT! Every square marked.' : `BINGO! ${lines.length} ${lines.length === 1 ? 'line' : 'lines'} completed.`}
+        </div>
+      )}
+
+      <div
+        className="bingo-grid"
+        style={{ gridTemplateColumns: `repeat(${card.settings.size}, minmax(0, 1fr))` }}
+        role="grid"
+        aria-label="Bingo card"
+      >
+        {card.cells.map((cell, index) => {
+          const isFree = cell.speciesId === null;
+          const species = cell.speciesId !== null ? (fishById.get(cell.speciesId) ?? null) : null;
+          const baseLabel = species
+            ? (preferLatin
+                ? (species.latinName ?? (names ? resolveFishName(names, species) : `#${species.id}`))
+                : (names ? resolveFishName(names, species) : (species.latinName ?? `#${species.id}`)))
+            : isFree
+              ? 'FREE'
+              : `#${cell.speciesId}`;
+          const sizeLabel = cell.sizeVariant !== undefined ? FISH_SIZE_LABELS[cell.sizeVariant] : null;
+          const label = sizeLabel ? `${baseLabel} (${sizeLabel})` : baseLabel;
+          const fallbackTexPath = species && fs && species.gameId !== null ? `${FISH_TEXTURES_SUBPATH}/${species.gameId}.png` : null;
+          const texPath =
+            species && fs && species.gameId !== null && cell.sizeVariant !== undefined
+              ? `${FISH_TEXTURES_SUBPATH}/${species.gameId}_${cell.sizeVariant}.png`
+              : fallbackTexPath;
+          const publicFallbackTexUrl =
+            species && species.gameId !== null ? `./local-assets/Textures/Fish/${species.gameId}.png` : null;
+          const publicTexUrl =
+            species && species.gameId !== null && cell.sizeVariant !== undefined
+              ? `./local-assets/Textures/Fish/${species.gameId}_${cell.sizeVariant}.png`
+              : publicFallbackTexUrl;
+          return (
+            <BingoSquare
+              key={`${card.seed}-${index}`}
+              marked={isDaubed(cell)}
+              isFree={isFree}
+              isWinning={winningIndices.has(index)}
+              fs={fs}
+              texPath={texPath}
+              fallbackTexPath={fallbackTexPath}
+              publicTexUrl={publicTexUrl}
+              publicFallbackTexUrl={publicFallbackTexUrl}
+              label={label}
+              onToggle={() => handleToggleCell(index)}
+            />
+          );
+        })}
+      </div>
+    </section>
+  );
+}

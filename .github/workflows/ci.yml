@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install locked Node dependencies
+        if: hashFiles('package-lock.json') != ''
+        run: npm ci
+
+      - name: Install Node dependencies without a lock file
+        if: hashFiles('package.json') != '' && hashFiles('package-lock.json') == ''
+        run: npm install --no-audit --no-fund
+
+      - name: Run Node tests
+        run: npm test
+
+      - name: Set up Python
+        if: hashFiles('**/test_*.py') != ''
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run Python tests
+        if: hashFiles('**/test_*.py') != ''
+        run: npm run test:python
+
+      - name: Build app (when scaffolded)
+        if: hashFiles('vite.config.*') != ''
+        run: npm run build
