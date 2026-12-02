@@ -111,7 +111,8 @@ function BingoSquare({
   label: string;
   onToggle: () => void;
 }) {
-  const texUrl = useTextureUrl(fs, texPath, fallbackTexPath, publicTexUrl, publicFallbackTexUrl);
+  // When Latin names are on we never load real textures — show the ? fish instead.
+  const texUrl = preferLatin ? null : useTextureUrl(fs, texPath, fallbackTexPath, publicTexUrl, publicFallbackTexUrl);
   const [imgFailed, setImgFailed] = useState(false);
   const [triedFallback, setTriedFallback] = useState(false);
 
@@ -398,21 +399,10 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
             }
           }
 
-            if (texUrl) {
-              const img = await loadImage(texUrl);
-              if (img) {
-                ctx.drawImage(img, x + lineWidth + 4, y + lineWidth + 4, inner - 8, inner - 8);
-              } else if (preferLatin && unknownImgs.length > 0) {
-                const unknownImg = unknownImgs[(cell.sizeVariant ?? 0) % unknownImgs.length];
-                if (unknownImg) {
-                  ctx.drawImage(unknownImg, x + lineWidth + 4, y + lineWidth + 4, inner - 8, inner - 8);
-                } else {
-                  ctx.fillStyle = '#ffffff';
-                  ctx.font = '32px system-ui, sans-serif';
-                  ctx.textAlign = 'center';
-                  ctx.textBaseline = 'middle';
-                  ctx.fillText('🐟', x + cellSize / 2, y + cellSize / 2 + 4);
-                }
+            if (preferLatin && unknownImgs.length > 0) {
+              const unknownImg = unknownImgs[(cell.sizeVariant ?? 0) % unknownImgs.length];
+              if (unknownImg) {
+                ctx.drawImage(unknownImg, x + lineWidth + 4, y + lineWidth + 4, inner - 8, inner - 8);
               } else {
                 ctx.fillStyle = '#ffffff';
                 ctx.font = '32px system-ui, sans-serif';
@@ -420,10 +410,10 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
                 ctx.textBaseline = 'middle';
                 ctx.fillText('🐟', x + cellSize / 2, y + cellSize / 2 + 4);
               }
-            } else if (preferLatin && unknownImgs.length > 0) {
-              const unknownImg = unknownImgs[(cell.sizeVariant ?? 0) % unknownImgs.length];
-              if (unknownImg) {
-                ctx.drawImage(unknownImg, x + lineWidth + 4, y + lineWidth + 4, inner - 8, inner - 8);
+            } else if (texUrl) {
+              const img = await loadImage(texUrl);
+              if (img) {
+                ctx.drawImage(img, x + lineWidth + 4, y + lineWidth + 4, inner - 8, inner - 8);
               } else {
                 ctx.fillStyle = '#ffffff';
                 ctx.font = '32px system-ui, sans-serif';
