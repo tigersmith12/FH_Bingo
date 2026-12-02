@@ -56,6 +56,10 @@ captures/
 game-assets/
 public/game-assets/
 
+# Map art: NOT committed yet (pending owner decision after assets:verify:maps).
+# Sync target is git-ignored so `git add -A` can never sweep it in.
+public/local-assets/maps/
+
 # The 284 game fish textures were committed deliberately (owner decision
 # 2026-12-01, after assets:verify PASS; commit 85daf36). Only the sync
 # manifest — with absolute local paths — stays ignored.

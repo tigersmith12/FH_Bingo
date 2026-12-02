@@ -44,6 +44,7 @@
 > Findings (2026-12-01): the mod keeps a local `drafts/` folder (~34 JSON files, one per catch, kept after publish) — a local catch history M3 can parse directly. Game fish art lives in `<Game>\theFisher_Data\StreamingAssets\Textures\Fish\<id>.png`, keyed by the same id space as the catalog. See `docs/MOD-DATA.md`.
 
 - [ ] **Draft parser spike** — owner attaches one sample `drafts/<uuid>.json` (kept out of git); map draft → catalog fish id + mapId + date; Done when: format documented and a fixture-based parser round-trips the sample
+- [x] **Map art sync** — `scripts/sync-map-assets.py` copies `Textures\Bases\<gameId>.png` verbatim into `public/local-assets/maps/` for the 30 mapped bingo maps (siteIds 22 & 24 unmappable; Back*.jpg excluded); `npm run assets:verify:maps` proves it. Commit of map art: **pending owner decision** (same process as fish)
 - [x] **Asset sync script** — `scripts/sync-fish-assets.py` copies `<game>/theFisher_Data/StreamingAssets/Textures/Fish/<gameId>.png` verbatim (no renaming) into `public/local-assets/fish/` (join verified 284/284); `scripts/verify-fish-assets.py` (`npm run assets:verify`) proves the sync (coverage, naming, PNG decode, manifest check). **DONE (owner's PC, 2026-12-01): 284/284 matched, `assets:verify` PASS**
 - [ ] **Folder import wizard** — pick the `drafts/` folder (or a single draft); validate + preview ("31 matched, 3 unknown"), one-click apply; Done when: malformed input is rejected with a clear message and zero state mutation
 - [ ] **Screenshot assist (optional)** — attach a catch screenshot to the marked square from the mod's capture folder; manual pick only, no automation
@@ -88,6 +89,7 @@
 | 2026-12-01 | Version-line PR flow from template (`v0.01`, `[v0.01.nnn]`) | Owner consistency with existing workflow in `ai-workspace-template` |
 | 2026-12-01 | Fish art from the game's own textures (local, git-ignored) — not FisherHUB CDN | Owner decision: game has the pics; no third-party CDN redistribution |
 | 2026-12-01 | Fish art files committed under the game's own raw names (`<gameId>.png`), NOT renamed | Owner decision: renaming unnecessary — catalog/i18n data is id-keyed; the app joins siteId→gameId from public/data/catalog.json. Fewer moving parts, nothing to drift |
+| 2026-12-01 | Map art EXISTS and is indexed by map gameId (`Textures\Bases`, 36 PNGs incl. event maps); menu `Back*.jpg` are NOT map art | Found via owner's folder listing; sync built + verified locally; commit held for owner decision |
 | 2026-12-01 | Synced fish art committed to the PUBLIC repo — after `assets:verify` PASS (284/284) | Owner decision: "we can commit the pictures to the repo once we can prove they are properly synced"; owner restated after IP/public-repo warning, project is non-commercial fan work. Executed: commit 85daf36 (284 PNGs, ~32 MB, raw `<gameId>.png` names). manifest.json (local paths) excluded. Game localization files remain out of git (facts-only `i18n/*.json` committed instead) |
 | 2026-12-01 | Catch history source = mod `drafts/` folder (local), not the API | Drafts are kept locally per catch; API now fully optional/experimental |
 
