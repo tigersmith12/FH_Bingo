@@ -20,7 +20,7 @@
 
 ## 3. Technology and runtime
 
-- **Languages / frameworks:** Vite + React + TypeScript (proposed; finalized at scaffold step — keep tooling minimal). Plain CSS or CSS modules; no UI framework unless justified.
+- **Languages / frameworks:** Vite + React + TypeScript (finalized 2026-12-02; Vite 8 / React 19 / TS 7). Plain CSS; no UI framework unless justified. Pure card rules live in `src/domain/*.ts` with no React or DOM imports so `node --test` runs them directly.
 - **Supported platforms:** modern desktop browsers (Chrome/Edge/Firefox); Windows focus (game is Windows-only).
 - **External services / models:** none required for core functionality. FisherHUB (public pages + possibly its API/mod files) is the data source; treat all external data as untrusted input.
 - **Configuration and secrets:** no secrets in the repo. Any future API proxy URL/token goes in environment config not committed to git (`.env`, git-ignored).
@@ -47,7 +47,8 @@ UI reads card state only; sources write marks through one reducer-style update p
 
 | Path | Responsibility |
 |---|---|
-| `src/` | Application source (created at scaffold step) |
+| `src/` | Application source (React UI) |
+| `src/domain/` | Pure logic: types, seeded RNG, card generation/validation, catalog parsing/pool building — no DOM, tested with `node --test` |
 | `public/data/` | Curated species/maps catalog JSON (created during catalog step) |
 | `docs/FISHERHUB-NOTES.md` | Recon of FisherHUB site/mod/API; integration constraints |
 | `scripts/check-naming.mjs` | Version-line/branch/PR/tag validator (from template) |
@@ -63,10 +64,10 @@ UI reads card state only; sources write marks through one reducer-style update p
 
 ```text
 Install: npm install
-Run:     npm run dev            (once the app is scaffolded)
-Test:    npm test
+Run:     npm run dev
+Test:    npm test            (Node unit tests; npm run test:all adds the Python tooling tests)
 Check:   npm run check:naming
-Build:   npm run build          (once the app is scaffolded)
+Build:   npm run build       (type-check + static build to dist/; npm run preview serves it)
 ```
 
 ## 8. Quality and safety requirements

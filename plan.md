@@ -4,14 +4,14 @@
 
 ## Current status
 
-- **Updated:** 2026-12-01
-- **Current milestone:** M1 — Foundation & card generator skeleton
+- **Updated:** 2026-12-02
+- **Current milestone:** M1 — Foundation & card generator skeleton (code complete; M2 UI next)
 - **Overall status:** ACTIVE
-- **Next checkpoint:** owner go-ahead to scaffold the Vite + React + TypeScript app; one sample `drafts/<uuid>.json` for M3 parser design
+- **Next checkpoint:** owner review of the scaffold + domain logic; decision on card sizes for map scope (see blocker below); then M2 grid UI
 - **Blockers / decisions needed:**
+  - **Card size vs. map pool:** map species pools hold 9–42 fish, so a 5×5 card (24 species) is only possible on 17/32 maps, 6×6 on 3/32 and 7×7 on none (global/custom pools fill every size). Proposed default for M2: offer only the sizes the selected pool can fill, with a one-line explanation, and keep "top up from global pool" as a later option — **needs owner confirmation**
   - Create the version-line branch `v0.01` on GitHub (owner task or explicit approval) and decide PR flow (see GITHUB.md)
   - Permission from FisherHUB for API reads, or confirmation we stay manual/import-only
-  - Whether to credit/hotlink FisherHUB fish images or use user-supplied images only
 
 ## Goals
 
@@ -28,13 +28,13 @@
 ### Now — M1: Foundation (this milestone)
 
 - [x] **Adopt `ai-workspace-template` foundation** — Done when: `AGENTS.md`, `project.md`, `GITHUB.md`, `.github/` workflows, `scripts/check-naming.mjs`, `tests/`, `.gitattributes` copied & adapted; `npm test` and `npm run check:naming` pass (2026-12-01)
-- [ ] **Scaffold the app** — Vite + React + TypeScript, plain CSS, hash routing so it works on GitHub Pages subpath; Done when: `npm run dev` serves a placeholder page and `npm run build` outputs `dist/`
-- [ ] **Domain types + seed logic** — `Species`, `MapInfo`, `Card`, `WinMode`; seeded RNG (mulberry32); pool validation (custom pool ≥ card size, duplicates rejected); Done when: unit tests cover seed determinism and pool validation
-- [ ] **Catalog bootstrap v0** — hand-curated JSON (start ~15–25 fish with weights/map links from `/fish/<id>` public pages + a few maps from `/maps`); Done when: catalog loads, cards generate from `map`/`global`/`custom` pools, schema documented in `public/data/README.md`
+- [x] **Scaffold the app** — Vite 8 + React 19 + TypeScript 7, plain CSS, `base: './'` (relative asset URLs so the build works from any Pages subpath; hash routing lands with the first real routes). Done when: `npm run dev` serves a placeholder page and `npm run build` outputs `dist/` (2026-12-02)
+- [x] **Domain types + seed logic** — `src/domain/types.ts` (`Species`, `MapInfo`, `Catalog`, `Card`, `CardCell`, `CardScope`, `WinMode`), `rng.ts` (mulberry32 + seeded Fisher–Yates), `card.ts` (`generateCard`, size bounds 3–9, FREE centre on odd sizes, `validatePool`: empty / duplicates / too-small / bad ids rejected before any state exists), `catalog.ts` (`parseCatalog` boundary validator, `buildPool` for map/global/custom). Done when: unit tests cover seed determinism and pool validation — `tests/card.test.mjs`, `tests/catalog.test.mjs` (2026-12-02)
+- [x] **Catalog bootstrap v0** — superseded by the derived factual catalog (`public/data/catalog.json`: 284 fish / 32 maps + en/ru/de names) committed 2026-12-01. Done when: catalog loads, cards generate from `map`/`global`/`custom` pools, schema documented in `public/data/README.md` — proven by `tests/catalog.test.mjs` against the committed file (2026-12-02)
 
 ### Next — M2: Card UI + manual tracking
 
-- [ ] **Bingo grid UI** — responsive grid, fish image (or placeholder), name, marked state, notes; keyboard accessible; Done when: renders 3×3/5×5/7×7, center FREE on odd sizes
+- [ ] **Bingo grid UI** — responsive grid, fish image (or placeholder), name, marked state, notes; keyboard accessible; Done when: renders 3×3/5×5/7×7, center FREE on odd sizes. *Size picker must only offer sizes the chosen pool can fill (see blocker above).*
 - [ ] **Settings & persistence** — size, scope, win-mode toggles, card refresh/regenerate; state in localStorage; Done when: reload preserves progress; corrupt-state reset works
 - [ ] **Win detection + celebration** — line modes + blackout, subtle reduced-motion-safe celebration; Done when: unit tests cover rows/cols/diags/blackout/6×6-no-diagonals cases
 - [ ] **Manual marking workflow** — click to toggle, double-click/long-press or button adds note + optional photo (data URL, downscaled, size-capped); Done when: marked square survives reload and photo is stored
@@ -64,8 +64,11 @@
 
 ## Completed
 
+- 2026-12-02 — Previous session's work recovered: `arena/dd4951ab-fh-bingo` merged into the current workspace branch (its history had been rewritten by the art purge, so merged as unrelated histories; README taken from the old branch)
+- 2026-12-02 — App scaffolded (Vite 8 + React 19 + TS 7; placeholder page loads `catalog.json` through `parseCatalog`); domain layer + 23 Node tests green; `npm run build` → `dist/` with relative asset paths
 - 2026-12-01 — Repository scaffolded; `.gitignore` (mod DLL excluded); README seeded; `docs/FISHERHUB-NOTES.md` recon (site surface, mod strings analysis, security note)
 - 2026-12-01 — Adopted `ai-workspace-template` (v0.1.1) foundation: agent agreement, project/plan docs, version-line workflow (`GITHUB.md`), PR template, CI + branch-naming workflows, `check-naming.mjs` + versioning tests
+- 2026-12-01 — Derived factual catalog (284 fish / 32 maps, en/ru/de names) + fish/map asset sync & verify scripts (owner's PC: 284/284 PASS); game art kept out of the repo after IP research
 
 ## Risks and open questions
 
@@ -94,9 +97,14 @@
 | 2026-12-01 | Game art REMOVED from the public repo — history purged, repo is art-free | Owner decision after IP research: R-Age LLC publishes no EULA/ToS/license granting redistribution (Steam Subscriber Agreement only); official Workshop tolerates in-game texture mods, not standalone republishing; committing textures relied on tolerance, not rights. Art now local-only / bring-your-own-files in the app |
 | 2026-12-01 | Synced fish art committed to the PUBLIC repo — after `assets:verify` PASS (284/284) REVERSED (see above) | Owner decision: "we can commit the pictures to the repo once we can prove they are properly synced"; owner restated after IP/public-repo warning, project is non-commercial fan work. Executed: commit 85daf36 (284 PNGs, ~32 MB, raw `<gameId>.png` names). manifest.json (local paths) excluded. Game localization files remain out of git (facts-only `i18n/*.json` committed instead) |
 | 2026-12-01 | Catch history source = mod `drafts/` folder (local), not the API | Drafts are kept locally per catch; API now fully optional/experimental |
+| 2026-12-02 | Stack finalized: Vite 8 + React 19 + TypeScript 7, plain CSS; `base: './'` + hash routing for Pages subpath; `engines.node >=22.12` (Vite 8 requirement) | Follows the 2026-12-01 stack decision; no UI framework, no router dependency until a second view exists |
+| 2026-12-02 | Pure domain logic lives in `src/domain/*.ts` and is tested directly by `node --test` (type stripping) — no test framework added; `.mjs` tests import `.ts` sources with explicit extensions; tsconfig enforces `verbatimModuleSyntax` + `erasableSyntaxOnly` so the browser build and Node tests run the same code | Smallest dependency footprint; one implementation of card rules for app and tests |
+| 2026-12-02 | `Species.latinName` is `string \| null` — catalog fish 354 (Krokodus) has no Latin name in the source | Data is legitimate; display names come from `i18n/*.json` anyway; validator accepts explicit null but rejects a missing key |
+| 2026-12-02 | Card sizes bounded 3–9 (MIN/MAX constants); odd sizes get a FREE centre; FREE counts as daubed for wins (`isDaubed`) | Bounds the work (AGENTS.md); matches standard bingo; even sizes allowed for custom play |
 
 ## Handoff notes
 
-- **What changed since the last checkpoint:** template foundation adopted; bingo plan drafted; no app code yet.
-- **What should happen next:** owner reviews this plan; approve scaffold (Vite + React + TS) and create `v0.01` on GitHub; then M1 implementation begins on `arena/dd4951ab-fh-bingo`.
-- **Useful files / commands:** `npm test`, `npm run check:naming`, `docs/FISHERHUB-NOTES.md`, `project.md`, `GITHUB.md`.
+- **What changed since the last checkpoint:** app scaffolded; domain layer (types, seeded RNG, card generation/validation, catalog parsing/pool building) implemented with 23 passing Node tests; placeholder page proves `catalog.json` loads through the real validator; previous session's branch recovered and merged.
+- **What should happen next:** owner confirms the map-scope card-size rule (blocker above) and reviews the scaffold; then M2 starts with the bingo grid UI + settings/persistence, built on `generateCard`/`buildPool` as-is.
+- **Useful files / commands:** `npm run dev`, `npm run build`, `npm run typecheck`, `npm test`, `npm run test:all`, `npm run check:naming`; `src/domain/{types,rng,card,catalog}.ts`; `docs/FISHERHUB-NOTES.md`; `project.md`; `GITHUB.md`.
+- **Session note:** the owner's sessions were timing out; commit to the workspace branch at each milestone so nothing is lost (done for this checkpoint).

@@ -9,7 +9,8 @@ FisherHUB in-game mod. Unofficial fan project — not affiliated with FisherHUB.
 
 ## Status
 
-🚧 Planning / foundation. No app code yet — see
+🚧 Foundation. App scaffolded (Vite + React + TypeScript) with the card-generation
+domain layer and its tests in place; the bingo grid UI is next — see
 [plan.md](plan.md) for the current milestone and
 [docs/FISHERHUB-NOTES.md](docs/FISHERHUB-NOTES.md) for FisherHUB site/mod recon.
 
@@ -42,13 +43,22 @@ This project follows the `ai-workspace-template` workflow:
 ### Commands
 
 ```bash
-npm test               # unit tests (node --test)
+npm install            # once
+npm run dev            # Vite dev server with the placeholder page
+npm run build          # type-check + static build into dist/
+npm run preview        # serve the built dist/ locally
+npm run typecheck      # tsc only (no build)
+npm test               # unit tests (node --test, imports src/domain/*.ts directly)
+npm run test:all       # Node + Python tests
 npm run check:naming   # validate version/branch/PR/tag names
 npm run branch:suggest -- feat my-change
 npm run version:next   # advance PR slot (once per PR)
 npm run assets:sync    # copy game fish art to public/local-assets/fish/ (local, git-ignored)
 npm run assets:verify  # prove the art is properly synced (offline, exit 0 = pass)
 ```
+
+Requires Node.js ≥ 22.12 (Vite 8). The static build uses relative asset URLs and
+hash routing, so it works from a GitHub Pages project subpath or any local folder.
 
 ## Security notes
 

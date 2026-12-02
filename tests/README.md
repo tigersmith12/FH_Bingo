@@ -27,4 +27,13 @@ Keep tests close to the code they protect and use the project's existing test ru
 npm run test:all
 ```
 
+## How the Node tests reach the domain code
+
+`tests/*.test.mjs` files are plain JavaScript run by `node --test` with type
+stripping enabled. They import the TypeScript sources directly, e.g.
+`import { generateCard } from '../src/domain/card.ts'` — the `.ts` extension is
+required, and the test files themselves must stay annotation-free (`.mjs` is not
+type-stripped). Keep domain modules DOM-free and limited to erasable TypeScript
+(no enums, namespaces or parameter properties); `tsconfig.json` enforces both.
+
 Each example README states its language, what is intentionally omitted, and how to run the focused test. Copy only examples that fit the project, then adapt their tests to the project's real requirements.

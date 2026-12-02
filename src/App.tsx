@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { parseCatalog } from './domain/catalog.ts';
 
 interface CatalogSummary {
   catalogVersion: number;
@@ -12,27 +13,18 @@ type CatalogStatus =
   | { state: 'error'; message: string };
 
 /**
- * Loads the committed factual catalog. The path is relative so it resolves
- * under the GitHub Pages subpath as well as locally. Shape is checked at the
- * boundary; the full validator lands with the domain types in the next step.
+ * Loads the committed factual catalog through the same boundary validator the
+ * card generator uses. The path is relative so it resolves under the GitHub
+ * Pages subpath as well as locally.
  */
 async function loadCatalogSummary(signal: AbortSignal): Promise<CatalogSummary> {
   const response = await fetch('./data/catalog.json', { signal });
   if (!response.ok) {
     throw new Error(`catalog.json responded ${response.status}`);
   }
-  const data: unknown = await response.json();
-  if (
-    typeof data !== 'object' ||
-    data === null ||
-    !Array.isArray((data as { fish?: unknown }).fish) ||
-    !Array.isArray((data as { maps?: unknown }).maps)
-  ) {
-    throw new Error('catalog.json does not look like a catalog (fish/maps arrays missing)');
-  }
-  const catalog = data as { catalogVersion?: unknown; fish: unknown[]; maps: unknown[] };
+  const catalog = parseCatalog(await response.json());
   return {
-    catalogVersion: typeof catalog.catalogVersion === 'number' ? catalog.catalogVersion : 0,
+    catalogVersion: catalog.catalogVersion,
     fishCount: catalog.fish.length,
     mapCount: catalog.maps.length,
   };
@@ -57,7 +49,7 @@ export default function App() {
     <>
       <header className="app-header">
         <h1>FH_Bingo</h1>
-        <p>Bingo cards for Fisher Online — scaffold placeholder, no cards yet.</p>
+        <p>Bingo cards for Fisher Online — foundation scaffold, card UI not built yet.</p>
       </header>
 
       <main>
@@ -88,11 +80,11 @@ export default function App() {
         </section>
 
         <section className="card" aria-labelledby="next-heading">
-          <h2 id="next-heading">Next up (M1)</h2>
+          <h2 id="next-heading">Next up (M1 → M2)</h2>
           <ul>
-            <li>Domain types + seeded card generation (mulberry32)</li>
-            <li>Bingo grid UI with manual marking</li>
-            <li>Settings, win detection and localStorage persistence</li>
+            <li>Bingo grid UI with manual marking (3×3 / 5×5 / 7×7, FREE centre)</li>
+            <li>Settings, win detection (lines + blackout) and localStorage persistence</li>
+            <li>Bring-your-own art: load the game's fish textures from a local folder</li>
           </ul>
         </section>
       </main>
