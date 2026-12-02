@@ -64,6 +64,7 @@ function CatalogCard({ status }: { status: CatalogStatus }) {
 
 export default function App() {
   const [catalogStatus, setCatalogStatus] = useState<CatalogStatus>({ state: 'loading' });
+  const [folderOpen, setFolderOpen] = useState<boolean>(false);
   const route = useHashRoute();
   const catalog = catalogStatus.state === 'ready' ? catalogStatus.catalog : null;
   const game = useGameFolder(catalog);
@@ -90,14 +91,23 @@ export default function App() {
               {entry.label}
             </a>
           ))}
+          <button
+            type="button"
+            className="nav-cog"
+            onClick={() => setFolderOpen((v) => !v)}
+            aria-expanded={folderOpen}
+            title="Game folder settings"
+          >
+            ⚙️ Game folder
+          </button>
         </nav>
       </header>
 
       <main>
+        {folderOpen && <GameFolderPanel game={game} />}
         {route === 'home' && (
           <>
             <CatalogCard status={catalogStatus} />
-            <GameFolderPanel game={game} />
             <section className="card" aria-labelledby="next-heading">
               <h2 id="next-heading">Next up (M2)</h2>
               <ul>
@@ -110,29 +120,17 @@ export default function App() {
         )}
 
         {route === 'card' && catalog && (
-          <>
-            <GameFolderPanel game={game} />
-            <BingoCardPage catalog={catalog} game={game} />
-          </>
+          <BingoCardPage catalog={catalog} game={game} />
         )}
         {route === 'card' && !catalog && (
-          <>
-            <GameFolderPanel game={game} />
-            <CatalogCard status={catalogStatus} />
-          </>
+          <CatalogCard status={catalogStatus} />
         )}
 
         {route === 'gallery' && catalog && (
-          <>
-            <GameFolderPanel game={game} />
-            <AssetGalleryPage catalog={catalog} game={game} />
-          </>
+          <AssetGalleryPage catalog={catalog} game={game} />
         )}
         {route === 'gallery' && !catalog && (
-          <>
-            <GameFolderPanel game={game} />
-            <CatalogCard status={catalogStatus} />
-          </>
+          <CatalogCard status={catalogStatus} />
         )}
       </main>
 
