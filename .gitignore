@@ -67,3 +67,6 @@ public/local-assets/
 **/_LANGINFO.xml
 localization.zip
 localization*.zip
+
+# Owner-provided samples of proprietary game files (for parser design) — never committed
+samples/

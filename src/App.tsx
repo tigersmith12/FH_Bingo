@@ -1,15 +1,11 @@
 import { useEffect, useState } from 'react';
 import { parseCatalog } from './domain/catalog.ts';
-
-interface CatalogSummary {
-  catalogVersion: number;
-  fishCount: number;
-  mapCount: number;
-}
+import type { Catalog } from './domain/types.ts';
+import { GameFolderPanel } from './ui/GameFolderPanel.tsx';
 
 type CatalogStatus =
   | { state: 'loading' }
-  | { state: 'ready'; summary: CatalogSummary }
+  | { state: 'ready'; catalog: Catalog }
   | { state: 'error'; message: string };
 
 /**
@@ -17,33 +13,32 @@ type CatalogStatus =
  * card generator uses. The path is relative so it resolves under the GitHub
  * Pages subpath as well as locally.
  */
-async function loadCatalogSummary(signal: AbortSignal): Promise<CatalogSummary> {
+async function loadCatalog(signal: AbortSignal): Promise<Catalog> {
   const response = await fetch('./data/catalog.json', { signal });
   if (!response.ok) {
     throw new Error(`catalog.json responded ${response.status}`);
   }
-  const catalog = parseCatalog(await response.json());
-  return {
-    catalogVersion: catalog.catalogVersion,
-    fishCount: catalog.fish.length,
-    mapCount: catalog.maps.length,
-  };
+  return parseCatalog(await response.json());
 }
 
 export default function App() {
-  const [status, setStatus] = useState<CatalogStatus>({ state: 'loading' });
+  const [catalogStatus, setCatalogStatus] = useState<CatalogStatus>({ state: 'loading' });
 
   useEffect(() => {
     const controller = new AbortController();
-    loadCatalogSummary(controller.signal)
-      .then((summary) => setStatus({ state: 'ready', summary }))
+    loadCatalog(controller.signal)
+      .then((catalog) => setCatalogStatus({ state: 'ready', catalog }))
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
-        const message = error instanceof Error ? error.message : String(error);
-        setStatus({ state: 'error', message });
+        setCatalogStatus({
+          state: 'error',
+          message: error instanceof Error ? error.message : String(error),
+        });
       });
     return () => controller.abort();
   }, []);
+
+  const catalog = catalogStatus.state === 'ready' ? catalogStatus.catalog : null;
 
   return (
     <>
@@ -54,37 +49,39 @@ export default function App() {
 
       <main>
         <section className="card" aria-labelledby="status-heading">
-          <h2 id="status-heading">Foundation check</h2>
-          {status.state === 'loading' && <p>Loading the species catalog…</p>}
-          {status.state === 'ready' && (
+          <h2 id="status-heading">Species catalog</h2>
+          {catalogStatus.state === 'loading' && <p>Loading the catalog…</p>}
+          {catalogStatus.state === 'ready' && (
             <ul className="status-line">
               <li>
                 <span className="label">catalog version</span>
-                <span className="ok">{status.summary.catalogVersion}</span>
+                <span className="ok">{catalogStatus.catalog.catalogVersion}</span>
               </li>
               <li>
                 <span className="label">fish</span>
-                <span className="ok">{status.summary.fishCount}</span>
+                <span className="ok">{catalogStatus.catalog.fish.length}</span>
               </li>
               <li>
                 <span className="label">maps</span>
-                <span className="ok">{status.summary.mapCount}</span>
+                <span className="ok">{catalogStatus.catalog.maps.length}</span>
               </li>
             </ul>
           )}
-          {status.state === 'error' && (
+          {catalogStatus.state === 'error' && (
             <p className="error" role="alert">
-              Could not load the catalog: {status.message}
+              Could not load the catalog: {catalogStatus.message}
             </p>
           )}
         </section>
 
+        <GameFolderPanel catalog={catalog} />
+
         <section className="card" aria-labelledby="next-heading">
           <h2 id="next-heading">Next up (M1 → M2)</h2>
           <ul>
+            <li>Localization parsers: fishLang.txt / maps.txt / _LANGINFO.xml (waiting for file samples)</li>
             <li>Bingo grid UI with manual marking (3×3 / 5×5 / 7×7, FREE centre)</li>
             <li>Settings, win detection (lines + blackout) and localStorage persistence</li>
-            <li>Bring-your-own art: load the game's fish textures from a local folder</li>
           </ul>
         </section>
       </main>

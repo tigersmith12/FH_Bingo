@@ -24,7 +24,10 @@ import {
   discoverLanguages,
   fileListsToLocalFs,
   loadLanguageFiles,
+  textureCoverage,
+  verifyGameLayout,
 } from '../src/local/localFs.ts';
+import { mountFromInput, mountsToLocalFs, supportsDirectoryPicker } from '../src/local/picker.ts';
 
 const PATHS = gamePaths();
 
@@ -182,4 +185,111 @@ test('every catalog gameId maps to a texture path inside the layout the owner de
   for (const map of mappedMaps) {
     assert.equal(mapTexturePath(PATHS, map.gameId), `theFisher_Data/StreamingAssets/Textures/Bases/${map.gameId}.png`);
   }
+});
+
+test('verifyGameLayout accepts a real install and explains every kind of wrong folder', async () => {
+  await verifyGameLayout(new MemoryLocalFs(fakeInstall()), PATHS); // ok
+
+  await assert.rejects(verifyGameLayout(new MemoryLocalFs({}), PATHS), (error) => {
+    assert.ok(error instanceof LocalFsError);
+    assert.equal(error.code, 'NOT_A_GAME_INSTALL');
+    assert.match(error.message, /empty/i);
+    return true;
+  });
+  await assert.rejects(
+    verifyGameLayout(new MemoryLocalFs({ 'Documents/notes.txt': 'x', 'theFisher_Data/x': 'y' }), PATHS),
+    (error) => {
+      assert.equal(error.code, 'NOT_A_GAME_INSTALL');
+      assert.match(error.message, /thefisher_data/i);
+      return true;
+    },
+  );
+  // Picked theFisher_Data itself by mistake → no theFisher_Data inside it.
+  await assert.rejects(
+    verifyGameLayout(new MemoryLocalFs({ 'StreamingAssets/Textures/Fish/5.png': new Blob() }), PATHS),
+    { code: 'NOT_A_GAME_INSTALL' },
+  );
+  // Data folder present but incomplete (no Textures).
+  const noTextures = fakeInstall();
+  for (const key of Object.keys(noTextures)) if (key.includes('/Textures/')) delete noTextures[key];
+  await assert.rejects(verifyGameLayout(new MemoryLocalFs(noTextures), PATHS), (error) => {
+    assert.equal(error.code, 'NOT_A_GAME_INSTALL');
+    assert.match(error.message, /Textures/);
+    return true;
+  });
+});
+
+test('textureCoverage counts only <gameId>.png files and ignores unmapped entries', async () => {
+  const miniCatalog = {
+    fish: [{ gameId: 5 }, { gameId: 569 }, { gameId: 7 }, { gameId: null }],
+    maps: [{ gameId: 6 }, { gameId: null }, { gameId: 99 }],
+  };
+  assert.deepEqual(await textureCoverage(new MemoryLocalFs(fakeInstall()), PATHS, miniCatalog), {
+    fish: { found: 2, total: 3 },
+    maps: { found: 1, total: 2 },
+  });
+  // Variants (5_0.png) do not count as the base texture of another id.
+  assert.deepEqual(await textureCoverage(new MemoryLocalFs({ [`${FISH_TEXTURES_SUBPATH}/5_0.png`]: new Blob() }), PATHS, {
+    fish: [{ gameId: 5 }],
+    maps: [],
+  }), { fish: { found: 0, total: 1 }, maps: { found: 0, total: 0 } });
+
+  // Full install against the committed catalog.
+  const catalog = JSON.parse(fs.readFileSync(new URL('../public/data/catalog.json', import.meta.url), 'utf8'));
+  const files = {};
+  for (const fish of catalog.fish) if (fish.gameId !== null) files[fishTexturePath(PATHS, fish.gameId)] = new Blob();
+  delete files[fishTexturePath(PATHS, catalog.fish.at(-1).gameId)]; // one missing texture
+  for (const map of catalog.maps) if (map.gameId !== null) files[mapTexturePath(PATHS, map.gameId)] = new Blob();
+  assert.deepEqual(await textureCoverage(new MemoryLocalFs(files), PATHS, catalog), {
+    fish: { found: 283, total: 284 },
+    maps: { found: 30, total: 30 },
+  });
+});
+
+test('folder-input mounting: webkitRelativePath is stripped of the picked folder name', async () => {
+  assert.equal(supportsDirectoryPicker(), false, 'no window in Node');
+  const picked = (relativePath, content) => {
+    const blob = new Blob([content]);
+    Object.defineProperty(blob, 'webkitRelativePath', { value: relativePath });
+    return blob;
+  };
+  const localization = mountFromInput(LOCALIZATION_SUBPATH, [
+    picked('Localization/English/fishLang.txt', 'English fish'),
+    picked('Localization/English/maps.txt', 'English maps'),
+    picked('Localization/Russian/fishLang.txt', 'Русский'),
+    picked('Localization/Russian/maps.txt', 'Карты'),
+    picked('Localization/Fonts/arial.ttf', 'font'),
+  ]);
+  const fish = mountFromInput(FISH_TEXTURES_SUBPATH, [
+    picked('Fish/5.png', 'a'),
+    picked('Fish/569.png', 'b'),
+    picked('Fish/5_0.png', 'c'),
+  ]);
+  const bases = mountFromInput(MAP_TEXTURES_SUBPATH, [picked('Bases/6.png', 'd')]);
+
+  assert.deepEqual(localization.files.map((f) => f.relativePath), [
+    'English/fishLang.txt',
+    'English/maps.txt',
+    'Russian/fishLang.txt',
+    'Russian/maps.txt',
+    'Fonts/arial.ttf',
+  ]);
+
+  // Missing mounts are skipped; three mounts give the full picture.
+  const partial = mountsToLocalFs([localization, null, null]);
+  await assert.rejects(verifyGameLayout(partial, PATHS), { code: 'NOT_A_GAME_INSTALL' });
+  const full = mountsToLocalFs([localization, fish, bases]);
+  await verifyGameLayout(full, PATHS);
+  assert.deepEqual(await discoverLanguages(full, PATHS), ['English', 'Russian']);
+  assert.equal((await loadLanguageFiles(full, PATHS, 'Russian'))['maps.txt'], 'Карты');
+  assert.deepEqual(await textureCoverage(full, PATHS, { fish: [{ gameId: 569 }], maps: [{ gameId: 6 }] }), {
+    fish: { found: 1, total: 1 },
+    maps: { found: 1, total: 1 },
+  });
+  assert.deepEqual(mountFromInput(MAP_TEXTURES_SUBPATH, null).files, []);
+  assert.deepEqual(FALLBACK_MOUNTS.map((m) => m.label), [
+    'StreamingAssets/Localization',
+    'StreamingAssets/Textures/Fish',
+    'StreamingAssets/Textures/Bases',
+  ]);
 });

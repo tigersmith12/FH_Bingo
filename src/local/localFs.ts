@@ -28,8 +28,10 @@ export type LocalFsErrorCode =
   | 'NOT_FOUND'
   | 'NOT_A_DIRECTORY'
   | 'NOT_A_FILE'
+  | 'NOT_A_GAME_INSTALL'
   | 'UNSUPPORTED'
   | 'PICK_CANCELLED'
+  | 'PICK_FAILED'
   | 'READ_FAILED';
 
 export class LocalFsError extends Error {
@@ -275,3 +277,63 @@ export async function loadLanguageFiles(
 }
 
 export type { LocalFileName };
+
+/**
+ * True when the picked folder is a Fisher Online install: it contains
+ * `theFisher_Data` (case-insensitive, as Windows paths are) and that data folder
+ * has the `Localization` and `Textures` folders the app reads. Throws
+ * `NOT_A_GAME_INSTALL` with a hint otherwise — before anything is loaded.
+ */
+export async function verifyGameLayout(fs: LocalFs, paths: GamePaths): Promise<void> {
+  const hint = 'Pick the folder that contains theFisher_Data, e.g. …\\steamapps\\common\\theFisher Online.';
+  const rootDirs = await fs.listDirs('');
+  if (rootDirs.length === 0) {
+    throw new LocalFsError('NOT_A_GAME_INSTALL', `The picked folder is empty. ${hint}`);
+  }
+  if (!rootDirs.some((dir) => dir.toLowerCase() === 'thefisher_data')) {
+    throw new LocalFsError('NOT_A_GAME_INSTALL', `No theFisher_Data folder found. ${hint}`);
+  }
+  for (const dir of [paths.localization, paths.textures]) {
+    try {
+      await fs.listDirs(dir);
+    } catch {
+      throw new LocalFsError(
+        'NOT_A_GAME_INSTALL',
+        `This install has no ${dir.split('/').pop()} folder under theFisher_Data/StreamingAssets — is it a complete Fisher Online install?`,
+      );
+    }
+  }
+}
+
+/** How many of the catalog's game ids have a texture in the picked install. */
+export interface TextureCoverage {
+  fish: { found: number; total: number };
+  maps: { found: number; total: number };
+}
+
+/** File names in a texture folder; a folder that does not exist counts as empty. */
+async function listFilesOrEmpty(fs: LocalFs, dir: string): Promise<Set<string>> {
+  try {
+    return new Set(await fs.listFiles(dir));
+  } catch (error) {
+    if (error instanceof LocalFsError && error.code === 'NOT_A_DIRECTORY') return new Set();
+    throw error;
+  }
+}
+
+export async function textureCoverage(
+  fs: LocalFs,
+  paths: GamePaths,
+  catalog: { fish: readonly { gameId: number | null }[]; maps: readonly { gameId: number | null }[] },
+): Promise<TextureCoverage> {
+  const fishFiles = await listFilesOrEmpty(fs, paths.fishTextures);
+  const mapFiles = await listFilesOrEmpty(fs, paths.mapTextures);
+  const count = (ids: (number | null)[], files: Set<string>) => {
+    const wanted = ids.filter((id): id is number => id !== null);
+    return { found: wanted.filter((id) => files.has(`${id}.png`)).length, total: wanted.length };
+  };
+  return {
+    fish: count(catalog.fish.map((f) => f.gameId), fishFiles),
+    maps: count(catalog.maps.map((m) => m.gameId), mapFiles),
+  };
+}

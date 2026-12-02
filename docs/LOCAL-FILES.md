@@ -62,12 +62,14 @@ Anything else → "This doesn't look like a Fisher Online install", nothing load
 | File | Responsibility |
 |---|---|
 | `src/local/gamePaths.ts` | The relative layout above as constants + path builders (`fishTexturePath`, `mapTexturePath`, `languageFiles`, `parseFishTextureName`) |
-| `src/local/localFs.ts` | `LocalFs` interface; `MemoryLocalFs` (tests), `fileListsToLocalFs` (folder-input fallback), `handleToLocalFs` (directory handle); `discoverLanguages`, `loadLanguageFiles` |
-| `tests/localFs.test.mjs` | Proves the layout, discovery, no-fallback loading and the catalog→texture join |
+| `src/local/localFs.ts` | `LocalFs` interface; `MemoryLocalFs` (tests), `fileListsToLocalFs` (folder-input fallback), `handleToLocalFs` (directory handle); `verifyGameLayout`, `discoverLanguages`, `loadLanguageFiles`, `textureCoverage` |
+| `src/local/picker.ts` | Browser-only picking: `pickGameFolder()` (File System Access API), `mountFromInput()` (folder `<input>` → mount), `supportsDirectoryPicker()` |
+| `src/ui/GameFolderPanel.tsx` | The settings card: pick → verify → language `<select>` → texture coverage; remembers the language via `src/state/settings.ts` |
+| `tests/localFs.test.mjs`, `tests/settings.test.mjs` | Prove the layout, verification messages, discovery, no-fallback loading, coverage, folder-input mounting and storage guards |
 
 ## Open items
 
-- [ ] Exact format of `fishLang.txt`, `maps.txt`, `_LANGINFO.xml` (sample from the owner's install; parser + synthetic fixtures follow)
+- [ ] Exact format of `fishLang.txt`, `maps.txt`, `_LANGINFO.xml` (sample from the owner's install; parser + synthetic fixtures follow) — owner will attach them; drop into the git-ignored `samples/` folder
 - [ ] `_LANGINFO.xml`: what it carries (language display names? codes?) and whether the picker should use it instead of folder names
-- [ ] Settings panel UI (M2) — picker, language select, "found N languages / M textures" status
+- [ ] Owner check of the panel in a real browser (Chrome/Edge) against their install — the Arena preview iframe cannot open the native folder picker
 - [ ] Persist the directory handle across sessions (IndexedDB) — optional, later
