@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   SETTINGS_KEYS,
   clearSetting,
+  parsePickerMode,
   readSetting,
   writeSetting,
 } from '../src/state/settings.ts';
@@ -26,6 +27,20 @@ test('settings round-trip through an injected storage', () => {
   assert.equal(storage._map.get('fh-bingo.settings.gameLanguage'), 'Russian');
   clearSetting(storage, SETTINGS_KEYS.gameLanguage);
   assert.equal(readSetting(storage, SETTINGS_KEYS.gameLanguage), null);
+});
+
+test('picker mode: only the exact word "manual" selects manual picks; remembered across sessions', () => {
+  assert.equal(parsePickerMode(null), 'native');
+  assert.equal(parsePickerMode('native'), 'native');
+  assert.equal(parsePickerMode('manual'), 'manual');
+  assert.equal(parsePickerMode('Manual'), 'native', 'case-sensitive on purpose');
+  assert.equal(parsePickerMode('anything else'), 'native');
+
+  const storage = fakeStorage();
+  writeSetting(storage, SETTINGS_KEYS.pickerMode, 'manual');
+  assert.equal(parsePickerMode(readSetting(storage, SETTINGS_KEYS.pickerMode)), 'manual');
+  writeSetting(storage, SETTINGS_KEYS.pickerMode, 'native');
+  assert.equal(parsePickerMode(readSetting(storage, SETTINGS_KEYS.pickerMode)), 'native');
 });
 
 test('settings helpers never throw when storage is missing or blocked', () => {

@@ -53,7 +53,9 @@ export function useGameFolder(catalog: Catalog | null): GameFolderController {
   const [names, setNames] = useState<NamesState>({ status: 'loading' });
   const [fallbackFiles, setFallbackFiles] = useState<number[]>(() => FALLBACK_MOUNTS.map(() => 0));
   const [picker] = useState<PickerSupport>(() => pickerSupport());
-  const [manualPicks, setManualPicks] = useState(false);
+  const [manualPicks, setManualPicks] = useState<boolean>(
+    () => parsePickerMode(readSetting(browserStorage(), SETTINGS_KEYS.pickerMode)) === 'manual',
+  );
   const fallbackMounts = useRef<(MountedFileList | null)[]>(FALLBACK_MOUNTS.map(() => null));
   const loadCounter = useRef(0);
   const catalogRef = useRef<Catalog | null>(catalog);
@@ -66,6 +68,7 @@ export function useGameFolder(catalog: Catalog | null): GameFolderController {
 
   const switchMode = useCallback((manual: boolean): void => {
     setManualPicks(manual);
+    writeSetting(browserStorage(), SETTINGS_KEYS.pickerMode, manual ? 'manual' : 'native');
     setError(null);
     setNotice(null);
     setStatus((current) => (current === 'picker' || current === 'error' ? 'idle' : current));
