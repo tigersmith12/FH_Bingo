@@ -15,6 +15,7 @@
 | `%LOCALAPPDATA%\FisherHUB\Mod\auth\` | Account token (`token-*.bin`) — credentials | **Never** commit/share |
 | `%LOCALAPPDATA%\FisherHUB\game-path.txt` | Path to the game install | Input for the asset sync script |
 | `<Game>\theFisher_Data\StreamingAssets\Textures\Fish\<gameId>.png` (+ `_0.._3` variants) | Game's own fish art, keyed by **gameId** (NOT catalog/siteId — see note) | Art source for a local display — copied verbatim to a local folder (commit only after `assets:verify` passes — see below) |
+| `<Game>\theFisher_Data\StreamingAssets\Localization\<Language>\{fishLang.txt,maps.txt,_LANGINFO.xml}` (owner's install: `English`, `Russian`, `German`) | Game's own localized fish/map names | Read in the browser from the user's picked install — see `LOCAL-FILES.md`; never committed |
 
 > **Id spaces (verified against the real catalog + owner's photos, 2026-12-01):** the game, its textures and `mappings` use the internal **gameId** (e.g. 569), while catalog `fish[].id` equals the FisherHUB **encyclopedia siteId** (e.g. 286 = Blackspot Seabream). Join: `texture <gameId>.png` → `mappings(namespace=fish)[gameId]` → `fish[siteId]`. Verified 284/284 mapped and 284/284 `gameName` matches catalog names. Examples: `1.png` = Whitebait (no FisherHUB page — skip), `5.png` = White-Eye Bream → siteId 1, `569.png` = Blackspot Seabream → siteId 286, `16.png` = Loach → siteId 11.15 game fish have no FisherHUB entry and are skipped; siteIds 337–345 live at gameIds 626–635 (outside 1–625 — the earlier "625" listing was truncated).
 

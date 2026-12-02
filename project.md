@@ -30,7 +30,7 @@
 Static single-page app with a pluggable **catch source** abstraction:
 
 ```
-Species catalog (curated JSON: names, weights, map associations, optional image URLs + credit)
+Species catalog (curated JSON: ids, latin names, map associations)
         │
         ▼
 Card generator ── seeded RNG ──> Card state ──> persisted to localStorage
@@ -39,6 +39,10 @@ Card generator ── seeded RNG ──> Card state ──> persisted to localSt
 Catch sources:  (1) Manual (click/mark, note, own photo upload)
                 (2) Mod import (parse JSON/CSV export from the PC, fuzzy-match species, mark squares)
                 (3) FisherHUB API  (experimental; only after owner permission + CORS check; optional self-hosted proxy)
+
+Names & art: read from the user's own game install, picked in the browser
+(Localization/<Language>/{fishLang,maps}.txt + _LANGINFO.xml; Textures/{Fish,Bases}/<gameId>.png),
+joined by gameId — never bundled, no own tables, no language fallback (docs/LOCAL-FILES.md)
 ```
 
 UI reads card state only; sources write marks through one reducer-style update path so sync logic lives in one place.
@@ -49,14 +53,16 @@ UI reads card state only; sources write marks through one reducer-style update p
 |---|---|
 | `src/` | Application source (React UI) |
 | `src/domain/` | Pure logic: types, seeded RNG, card generation/validation, catalog parsing/pool building — no DOM, tested with `node --test` |
+| `src/local/` | User-picked game folder: relative layout constants, `LocalFs` adapters (directory handle / folder input), language discovery & loading — see `docs/LOCAL-FILES.md` |
 | `public/data/` | Curated species/maps catalog JSON (created during catalog step) |
 | `docs/FISHERHUB-NOTES.md` | Recon of FisherHUB site/mod/API; integration constraints |
+| `docs/LOCAL-FILES.md` | Contract for reading names/art from the user's own game install |
 | `scripts/check-naming.mjs` | Version-line/branch/PR/tag validator (from template) |
 | `plan.md` | Living plan and progress log |
 
 ## 6. Data and compatibility
 
-- **Persistent data / formats:** `localStorage` (card state, settings); curated catalog JSON loaded at build/dev time; user-supplied images stored as data URLs in localStorage (size-bounded).
+- **Persistent data / formats:** `localStorage` (card state, settings); curated catalog JSON loaded at build/dev time; names and textures are read at runtime from the user's own game folder (`theFisher_Data/StreamingAssets/…`, see `docs/LOCAL-FILES.md`) and never persisted; user-supplied images stored as data URLs in localStorage (size-bounded).
 - **Compatibility requirements:** catalog JSON is versioned (`catalogVersion` field); import parsers accept the mod's observed shapes (`fishId`, `mapId`, `weightGrams`, `lengthCm`) and fail loudly on unknown shapes.
 - **Safe failure / recovery behavior:** invalid imports are rejected before state changes; localStorage writes are atomic best-effort with a "corrupt state" reset path; catalog load failure falls back to an empty but functional card builder with manual entry.
 

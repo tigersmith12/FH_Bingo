@@ -14,10 +14,12 @@ domain layer and its tests in place; the bingo grid UI is next — see
 [plan.md](plan.md) for the current milestone and
 [docs/FISHERHUB-NOTES.md](docs/FISHERHUB-NOTES.md) for FisherHUB site/mod recon.
 
-This project ships **no game art**. The art belongs to the game's developers
-(R-Age LLC), and the repo deliberately redistributes none of it. Instead, the
-planned app will let each user load their own game files in the browser (see
-`plan.md`). Unofficial fan project — not affiliated with R-Age LLC or FisherHUB.
+This project ships **no game art and no game text**. Both belong to the game's
+developers (R-Age LLC), and the repo deliberately redistributes none of it.
+Instead, the app lets each user pick their own game install in the browser and
+reads names (`Localization/<Language>/`) and textures (`Textures/`) from it
+locally — see [docs/LOCAL-FILES.md](docs/LOCAL-FILES.md). Unofficial fan project
+— not affiliated with R-Age LLC or FisherHUB.
 
 ## How it will work
 

@@ -7,7 +7,7 @@
 - **Updated:** 2026-12-02
 - **Current milestone:** M1 — Foundation & card generator skeleton (code complete; M2 UI next)
 - **Overall status:** ACTIVE
-- **Next checkpoint:** owner review of the scaffold + domain logic; decision on card sizes for map scope (see blocker below); then M2 grid UI
+- **Next checkpoint:** owner review of the scaffold + domain logic; **samples of `fishLang.txt` / `maps.txt` / `_LANGINFO.xml`** (first lines of each) to design the localization parsers; decision on card sizes for map scope (see blocker below); then M2 grid UI
 - **Blockers / decisions needed:**
   - **Card size vs. map pool:** map species pools hold 9–42 fish, so a 5×5 card (24 species) is only possible on 17/32 maps, 6×6 on 3/32 and 7×7 on none (global/custom pools fill every size). Proposed default for M2: offer only the sizes the selected pool can fill, with a one-line explanation, and keep "top up from global pool" as a later option — **needs owner confirmation**
   - Create the version-line branch `v0.01` on GitHub (owner task or explicit approval) and decide PR flow (see GITHUB.md)
@@ -34,6 +34,8 @@
 
 ### Next — M2: Card UI + manual tracking
 
+- [ ] **Local game files: parsers** — parse `fishLang.txt` / `maps.txt` (names by gameId) and `_LANGINFO.xml` from the user's picked install (`docs/LOCAL-FILES.md`); strict shape checks, clear errors, synthetic fixtures only; Done when: a parsed language yields a `gameId → name` table that covers the catalog join (284 fish, 30 mapped maps) and malformed input throws before any state changes — **blocked on file samples from the owner**
+- [ ] **Local game files: settings panel** — "Game folder" picker (File System Access API, folder-input fallback with three mounts), discovered-language select, status line ("English · 284 fish names · 284 textures"); no names until a folder is picked (Latin names shown meanwhile); Done when: picking the owner's install shows all three languages and textures render in the grid; a wrong folder gives a clear error and changes nothing
 - [ ] **Bingo grid UI** — responsive grid, fish image (or placeholder), name, marked state, notes; keyboard accessible; Done when: renders 3×3/5×5/7×7, center FREE on odd sizes. *Size picker must only offer sizes the chosen pool can fill (see blocker above).*
 - [ ] **Settings & persistence** — size, scope, win-mode toggles, card refresh/regenerate; state in localStorage; Done when: reload preserves progress; corrupt-state reset works
 - [ ] **Win detection + celebration** — line modes + blackout, subtle reduced-motion-safe celebration; Done when: unit tests cover rows/cols/diags/blackout/6×6-no-diagonals cases
@@ -64,6 +66,7 @@
 
 ## Completed
 
+- 2026-12-02 — Local game files contract defined with the owner and implemented as tested code (`src/local/`); `docs/LOCAL-FILES.md` records the layout, flow and rules
 - 2026-12-02 — Previous session's work recovered: `arena/dd4951ab-fh-bingo` merged into the current workspace branch (its history had been rewritten by the art purge, so merged as unrelated histories; README taken from the old branch)
 - 2026-12-02 — App scaffolded (Vite 8 + React 19 + TS 7; placeholder page loads `catalog.json` through `parseCatalog`); domain layer + 23 Node tests green; `npm run build` → `dist/` with relative asset paths
 - 2026-12-01 — Repository scaffolded; `.gitignore` (mod DLL excluded); README seeded; `docs/FISHERHUB-NOTES.md` recon (site surface, mod strings analysis, security note)
@@ -101,10 +104,11 @@
 | 2026-12-02 | Pure domain logic lives in `src/domain/*.ts` and is tested directly by `node --test` (type stripping) — no test framework added; `.mjs` tests import `.ts` sources with explicit extensions; tsconfig enforces `verbatimModuleSyntax` + `erasableSyntaxOnly` so the browser build and Node tests run the same code | Smallest dependency footprint; one implementation of card rules for app and tests |
 | 2026-12-02 | `Species.latinName` is `string \| null` — catalog fish 354 (Krokodus) has no Latin name in the source | Data is legitimate; display names come from `i18n/*.json` anyway; validator accepts explicit null but rejects a missing key |
 | 2026-12-02 | Card sizes bounded 3–9 (MIN/MAX constants); odd sizes get a FREE centre; FREE counts as daubed for wins (`isDaubed`) | Bounds the work (AGENTS.md); matches standard bingo; even sizes allowed for custom play |
+| 2026-12-02 | **Local game files contract** (owner): user picks their own game folder; app uses `theFisher_Data/StreamingAssets/Localization/<Language>/{fishLang.txt,maps.txt,_LANGINFO.xml}` (languages on owner's install: English, Russian, German — discovered, not hard-coded) and `theFisher_Data/StreamingAssets/Textures/{Fish,Bases}/<gameId>.png`. **No own name tables and no language fallback chain** — the chosen language's files are the single source; missing required file = error. Recorded in `docs/LOCAL-FILES.md`; path module + fs adapters implemented (`src/local/`, 9 tests). | Owner: "no need to create our own since it's local and no fallbacks". Consequence: `public/data/i18n/*.json` are no longer needed by the app — keep as dev reference or remove: **owner to confirm** |
 
 ## Handoff notes
 
-- **What changed since the last checkpoint:** app scaffolded; domain layer (types, seeded RNG, card generation/validation, catalog parsing/pool building) implemented with 23 passing Node tests; placeholder page proves `catalog.json` loads through the real validator; previous session's branch recovered and merged.
-- **What should happen next:** owner confirms the map-scope card-size rule (blocker above) and reviews the scaffold; then M2 starts with the bingo grid UI + settings/persistence, built on `generateCard`/`buildPool` as-is.
-- **Useful files / commands:** `npm run dev`, `npm run build`, `npm run typecheck`, `npm test`, `npm run test:all`, `npm run check:naming`; `src/domain/{types,rng,card,catalog}.ts`; `docs/FISHERHUB-NOTES.md`; `project.md`; `GITHUB.md`.
+- **What changed since the last checkpoint:** local-game-files contract defined with the owner and implemented (`src/local/gamePaths.ts`, `src/local/localFs.ts`, 9 tests → 32 total); docs in `docs/LOCAL-FILES.md`; app scaffold + domain layer (previous checkpoint) unchanged.
+- **What should happen next:** owner sends samples of the three localization files (format needed for the parsers) and decides the i18n-table fate + the map-scope card-size rule; then M2: parsers → settings panel → grid UI, built on `generateCard`/`buildPool` as-is.
+- **Useful files / commands:** `npm run dev`, `npm run build`, `npm run typecheck`, `npm test`, `npm run test:all`, `npm run check:naming`; `src/domain/{types,rng,card,catalog}.ts`; `src/local/{gamePaths,localFs}.ts`; `docs/LOCAL-FILES.md`; `docs/FISHERHUB-NOTES.md`; `project.md`; `GITHUB.md`.
 - **Session note:** the owner's sessions were timing out; commit to the workspace branch at each milestone so nothing is lost (done for this checkpoint).
