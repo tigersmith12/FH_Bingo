@@ -1,5 +1,11 @@
 # Derived data
 
+> **Status 2026-12-02:** the app no longer loads `i18n/*.json`. Names are read at
+> runtime from the user's own game install (`docs/LOCAL-FILES.md`). These tables are
+> kept as a developer reference / parser oracle for now and are slated to be removed
+> in the first PR. Known staleness: `de.json` still holds English fallbacks for the
+> 5 newest fish (gameIds 606, 632–635) that the current German game file translates.
+
 Generated once from the owner's local copies of the FisherHUB mod catalog cache
 (`%LOCALAPPDATA%\FisherHUB\Mod\catalog-cache\*.json`) and the game's
 `StreamingAssets\Localization\{en,ru,germ}\fishLang.txt` / `maps.txt` (2026-12-01).

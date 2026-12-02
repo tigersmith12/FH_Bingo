@@ -57,19 +57,76 @@ Anything else → "This doesn't look like a Fisher Online install", nothing load
   `**/_LANGINFO.xml` and `**/*.png` game art are git-ignored (`.gitignore`).
   Test fixtures for the parsers must be synthetic.
 
+## File formats (verified on the owner's three language folders, 2026-12-02)
+
+All three files are **UTF-8 without BOM, CRLF line endings**. `fishLang.txt` is 25–35 KB,
+`maps.txt` ~1–1.6 KB, `_LANGINFO.xml` ~160 bytes.
+
+### `fishLang.txt` — INI-style sections
+
+```
+[MISC]  (empty)   [MESSAGES]  (empty)   [TYPES]  type_<n>=<label> …
+[SMALLFISHES]  //--<id>_NameSmall=…  (commented out in English; live in Russian)
+[FISHES]
+0_Name=Any fish                      ← id 0 is a placeholder, not a species
+<gameId>_Name=<common name>
+<gameId>_Latn=<Latin name>
+```
+
+Observed quirks the parser tolerates: duplicate keys (68 in English, 125 in Russian —
+identical values, or an empty `_Latn` followed by a filled one), spaces around `=`
+(`19_Latn = …`, 31 lines in German), trailing spaces in values, empty values, negative ids
+(`-1_Name`, `-2_Name`), other suffixes (`<id>_Sex`, `<id>_NameSmall`) and `----` separator
+lines. **Rule: key and value are trimmed, empty values are skipped, the last non-empty
+value wins** — verified to reproduce every name of the committed en/ru tables. Only
+`<positive id>_Name` / `_Latn` are read; everything else in `[FISHES]` is ignored.
+
+### `maps.txt`
+
+```
+[MAP_NAMES]
+<mapGameId>_Name=<name>      e.g. 13_Name=USA: "Thousand Islands"
+```
+
+36 entries on the owner's install (incl. event maps 100/180/185 and ids with no FisherHUB
+mapping); the catalog's 30 game-mapped maps all have a name in all three languages.
+
+### `_LANGINFO.xml`
+
+```xml
+<langinfo><lang full="English" stname="english" short="EN" chatchannel="english" codepage="65001"/></langinfo>
+```
+
+Gives the language's display name (`full`: English / Deutsch / Русский) and short code
+(`short`: EN / DE / RU) — used for the language picker labels. Indentation and quote style
+vary per file; missing/unreadable → the folder name is shown instead.
+
+### Coverage on the owner's install (2026-12-02)
+
+| Language | fish names | map names | vs. committed table |
+|---|---|---|---|
+| English (EN) | 284/284 | 30/30 | `en.json` agrees |
+| Deutsch (DE) | 284/284 | 30/30 | `de.json` is **stale for 5 fish** (table still has the English fallbacks; the game file now has German names — file wins) |
+| Русский (RU) | 284/284 | 30/30 | `ru.json` agrees |
+
+Re-check any time with `npm run names:verify` (reads `samples/<Language>/…`, git-ignored,
+or pass a path to the game's `Localization` folder). The same parser the app uses.
+
 ## Code map
 
 | File | Responsibility |
 |---|---|
 | `src/local/gamePaths.ts` | The relative layout above as constants + path builders (`fishTexturePath`, `mapTexturePath`, `languageFiles`, `parseFishTextureName`) |
 | `src/local/localFs.ts` | `LocalFs` interface; `MemoryLocalFs` (tests), `fileListsToLocalFs` (folder-input fallback), `handleToLocalFs` (directory handle); `verifyGameLayout`, `discoverLanguages`, `loadLanguageFiles`, `textureCoverage` |
+| `src/local/localization.ts` | `parseFishLang`, `parseMapNames`, `parseLangInfo`, `parseLocalization`, `describeLanguages` (labels), `resolveFishName`/`resolveMapName`, `nameCoverage` |
 | `src/local/picker.ts` | Browser-only picking: `pickGameFolder()` (File System Access API), `mountFromInput()` (folder `<input>` → mount), `supportsDirectoryPicker()` |
-| `src/ui/GameFolderPanel.tsx` | The settings card: pick → verify → language `<select>` → texture coverage; remembers the language via `src/state/settings.ts` |
-| `tests/localFs.test.mjs`, `tests/settings.test.mjs` | Prove the layout, verification messages, discovery, no-fallback loading, coverage, folder-input mounting and storage guards |
+| `src/ui/GameFolderPanel.tsx` | The settings card: pick → verify → language `<select>` (labels from `_LANGINFO.xml`) → textures + names coverage; remembers the language via `src/state/settings.ts` |
+| `scripts/verify-localization.mjs` | Proof gate over real files (`npm run names:verify`) |
+| `tests/localFs.test.mjs`, `tests/localization.test.mjs`, `tests/settings.test.mjs` | Layout, verification messages, discovery, no-fallback loading, coverage, folder-input mounting, every parser quirk (synthetic fixtures only), storage guards |
 
 ## Open items
 
-- [ ] Exact format of `fishLang.txt`, `maps.txt`, `_LANGINFO.xml` (sample from the owner's install; parser + synthetic fixtures follow) — owner will attach them; drop into the git-ignored `samples/` folder
-- [ ] `_LANGINFO.xml`: what it carries (language display names? codes?) and whether the picker should use it instead of folder names
 - [ ] Owner check of the panel in a real browser (Chrome/Edge) against their install — the Arena preview iframe cannot open the native folder picker
+- [ ] Grid UI consumes the loaded names/tables (`onNamesLoaded`) — M2
 - [ ] Persist the directory handle across sessions (IndexedDB) — optional, later
+- [ ] `samples/` (owner's three language folders, git-ignored) is the local fixture for `names:verify`; keep it out of git

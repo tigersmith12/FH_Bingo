@@ -57,6 +57,8 @@ npm run branch:suggest -- feat my-change
 npm run version:next   # advance PR slot (once per PR)
 npm run assets:sync    # copy game fish art to public/local-assets/fish/ (local, git-ignored)
 npm run assets:verify  # prove the art is properly synced (offline, exit 0 = pass)
+npm run names:verify   # run the localization parser over samples/<Language>/ or a given
+                       # Localization folder; PASS = every language names the whole catalog
 ```
 
 Requires Node.js ≥ 22.12 (Vite 8). The static build uses relative asset URLs and
@@ -67,8 +69,9 @@ hash routing, so it works from a GitHub Pages project subpath or any local folde
 - `FisherHUB.Mod.dll` (Proprietary) is never committed — see `.gitignore`.
 - No FisherHUB credentials or `fhub_…` codes in the repo. Regenerate yours in
   Profile > In-game mod if it is ever exposed.
-- The game localization files (`fishLang.txt`, `maps.txt`) are not in the repo;
-  the displayed names come from the committed, facts-only derived tables in
-  `public/data/` (see [public/data/README.md](public/data/README.md)).
+- The game localization files (`fishLang.txt`, `maps.txt`, `_LANGINFO.xml`) are not in the repo;
+  the app reads them from the user's own install (see [docs/LOCAL-FILES.md](docs/LOCAL-FILES.md)).
+  The committed tables in `public/data/i18n/` are a developer reference only (already stale
+  for a few German entries) and are not loaded by the app.
 - Game art (fish textures, map backgrounds) is never committed; see `.gitignore`
   and [docs/MOD-DATA.md](docs/MOD-DATA.md).
