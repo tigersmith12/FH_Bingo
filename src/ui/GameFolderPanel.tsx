@@ -30,7 +30,7 @@ function Coverage({ textures, names }: { textures: TextureCoverage | null; names
 
 /** Settings card for the picked game folder; state lives in `useGameFolder`. */
 export function GameFolderPanel({ game }: Props) {
-  const { status, error, folder, names, canPick, fallbackCount } = game;
+  const { status, error, notice, picker, folder, names, fallbackCount, fallbackFiles } = game;
   const selected = folder?.languages.find((option) => option.folder === folder.language);
   const label = selected?.label ?? folder?.language ?? '';
 
@@ -41,34 +41,53 @@ export function GameFolderPanel({ game }: Props) {
         Fish and map names and pictures are read from your own Fisher Online install, right here in
         your browser. Nothing is uploaded or stored.
       </p>
+      <p className="hint diagnostic">{picker.detail}</p>
 
-      {canPick ? (
-        <button type="button" className="btn" onClick={game.pickFolder} disabled={status === 'picking'}>
+      {picker.supported ? (
+        <button type="button" className="btn" onClick={game.pickFolder} disabled={status === 'picker' || status === 'picking'}>
           {folder ? 'Change game folder…' : 'Pick game folder…'}
         </button>
       ) : (
         <div className="field">
           <p className="hint">
-            This browser cannot pick a single folder, so pick these three folders from your install
-            ({fallbackCount}/{FALLBACK_MOUNTS.length} picked):
+            Pick these three folders from your install, one per row ({fallbackCount}/
+            {FALLBACK_MOUNTS.length} picked). Picking a parent folder (e.g. the whole game folder)
+            also works — the right sub-folder is detected.
           </p>
-          {FALLBACK_MOUNTS.map((mount, index) => (
-            <label key={mount.subpath} className="field">
-              <span>{mount.label}</span>
-              <input
-                type="file"
-                {...{ webkitdirectory: '', multiple: true }}
-                onChange={(event) => game.mountFallback(index, mount.subpath, event.target.files)}
-              />
-            </label>
-          ))}
+          {FALLBACK_MOUNTS.map((mount, index) => {
+            const count = fallbackFiles[index] ?? 0;
+            return (
+              <label key={mount.subpath} className="field">
+                <span>
+                  {mount.label}
+                  {count > 0 && <span className="ok"> ✓ {count} files</span>}
+                </span>
+                <input
+                  type="file"
+                  {...{ webkitdirectory: '', multiple: true }}
+                  onChange={(event) => game.mountFallback(index, mount.subpath, event.target.files)}
+                />
+              </label>
+            );
+          })}
         </div>
       )}
 
+      {status === 'picker' && (
+        <p role="status">
+          Waiting for you: choose the game folder (the one containing <code>theFisher_Data</code>) and
+          click “Allow” if the browser asks for permission…
+        </p>
+      )}
       {status === 'picking' && <p role="status">Reading your game folder…</p>}
       {status === 'error' && error && (
         <p className="error" role="alert">
           {error}
+        </p>
+      )}
+      {status === 'idle' && notice && (
+        <p className="notice" role="status">
+          {notice}
         </p>
       )}
 

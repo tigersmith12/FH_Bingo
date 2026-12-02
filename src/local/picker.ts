@@ -32,6 +32,36 @@ export function supportsDirectoryPicker(): boolean {
   return typeof directoryPicker() === 'function';
 }
 
+/** Human-readable browser name for diagnostics. */
+export function browserLabel(): string {
+  if (typeof navigator === 'undefined') return 'unknown browser';
+  const ua = navigator.userAgent;
+  if (/Edg\//.test(ua)) return 'Edge';
+  if (/OPR\//.test(ua)) return 'Opera';
+  if (/Chrome\//.test(ua)) return 'Chrome';
+  if (/Firefox\//.test(ua)) return 'Firefox';
+  if (/Safari\//.test(ua)) return 'Safari';
+  return 'unknown browser';
+}
+
+export interface PickerSupport {
+  supported: boolean;
+  browser: string;
+  /** One line for the settings card. */
+  detail: string;
+}
+
+export function pickerSupport(): PickerSupport {
+  const browser = browserLabel();
+  return supportsDirectoryPicker()
+    ? { supported: true, browser, detail: `Native folder picker available (${browser}).` }
+    : {
+        supported: false,
+        browser,
+        detail: `This browser (${browser}) has no native folder picker — use the three folder picks below.`,
+      };
+}
+
 /** Lets the user pick the game root; rejects with PICK_CANCELLED when they back out. */
 export async function pickGameFolder(): Promise<LocalFs> {
   const picker = directoryPicker();
@@ -51,15 +81,25 @@ export async function pickGameFolder(): Promise<LocalFs> {
 }
 
 /**
- * Converts one folder <input>'s selection into a mount. `webkitRelativePath` is
- * `"<picked folder name>/<rest of path>"`; the folder name is stripped so the
- * remaining path is relative to the mount point.
+ * Converts one folder <input>'s selection into a mount for `subpath`.
+ * `webkitRelativePath` is `"<picked folder name>/<rest>"`; the folder name is
+ * stripped so the result is relative to the mount point. If the user picked a
+ * parent of the expected folder (e.g. the whole game root), the leading
+ * `<subpath>/` is stripped too, so a sloppy pick still lands correctly.
  */
 export function mountFromInput(subpath: string, files: Iterable<File> | ArrayLike<File> | null): MountedFileList {
-  const picked = Array.from(files ?? []).map((file) => {
+  const list = Array.from(files ?? []);
+  const relatives = list.map((file) => {
     const relative = file.webkitRelativePath;
     const slash = relative.indexOf('/');
-    return { relativePath: slash === -1 ? '' : relative.slice(slash + 1), file };
+    return slash === -1 ? '' : relative.slice(slash + 1);
+  });
+  const wanted = subpath.toLowerCase();
+  const allUnderSubpath =
+    relatives.length > 0 && relatives.every((relative) => relative.toLowerCase().startsWith(`${wanted}/`));
+  const picked = list.map((file, index) => {
+    const relative = relatives[index] ?? '';
+    return { relativePath: allUnderSubpath ? relative.slice(subpath.length + 1) : relative, file };
   });
   return { subpath, files: picked };
 }

@@ -3,25 +3,35 @@ import type { Catalog } from '../domain/types.ts';
 import {
   FALLBACK_MOUNTS,
   LocalFsError,
-  fileListsToLocalFs,
   type LocalFs,
   type MountedFileList,
 } from '../local/localFs.ts';
 import { inspectGameFolder, loadNamesFor, type GameFolder, type NamesState } from '../local/inspect.ts';
-import { mountFromInput, pickGameFolder, supportsDirectoryPicker } from '../local/picker.ts';
+import { mountFromInput, mountsToLocalFs, pickGameFolder, pickerSupport, type PickerSupport } from '../local/picker.ts';
 import { SETTINGS_KEYS, browserStorage, readSetting, writeSetting } from './settings.ts';
 
-export type GameFolderStatus = 'idle' | 'picking' | 'ready' | 'error';
+/**
+ * idle     – nothing picked
+ * picker   – native dialog (and the browser's permission bubble) is open, waiting for the user
+ * picking  – a folder was chosen; verifying / reading it
+ * ready    – verified; `folder` and `names` are set
+ * error    – something failed; `error` says what
+ */
+export type GameFolderStatus = 'idle' | 'picker' | 'picking' | 'ready' | 'error';
 
 export interface GameFolderController {
   status: GameFolderStatus;
   error: string | null;
+  /** Non-error feedback (e.g. "selection was cancelled"). */
+  notice: string | null;
+  picker: PickerSupport;
   /** Present once a folder passed verification. */
   folder: GameFolder | null;
   /** Names for `folder.language` (meaningful once `folder` is set). */
   names: NamesState;
-  canPick: boolean;
   fallbackCount: number;
+  /** Files found in each fallback pick (0 = not picked yet). */
+  fallbackFiles: number[];
   pickFolder: () => void;
   mountFallback: (index: number, subpath: string, files: FileList | null) => void;
   setLanguage: (language: string) => void;
@@ -34,19 +44,17 @@ export interface GameFolderController {
 export function useGameFolder(catalog: Catalog | null): GameFolderController {
   const [status, setStatus] = useState<GameFolderStatus>('idle');
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [folder, setFolder] = useState<GameFolder | null>(null);
   const [names, setNames] = useState<NamesState>({ status: 'loading' });
-  const [fallbackCount, setFallbackCount] = useState(0);
+  const [fallbackFiles, setFallbackFiles] = useState<number[]>(() => FALLBACK_MOUNTS.map(() => 0));
+  const [picker] = useState<PickerSupport>(() => pickerSupport());
   const fallbackMounts = useRef<(MountedFileList | null)[]>(FALLBACK_MOUNTS.map(() => null));
   const loadCounter = useRef(0);
   const catalogRef = useRef<Catalog | null>(catalog);
   catalogRef.current = catalog;
 
   const fail = useCallback((reason: unknown): void => {
-    if (reason instanceof LocalFsError && reason.code === 'PICK_CANCELLED') {
-      setStatus((current) => (current === 'picking' ? 'idle' : current));
-      return;
-    }
     setError(reason instanceof Error ? reason.message : String(reason));
     setStatus('error');
   }, []);
@@ -63,6 +71,7 @@ export function useGameFolder(catalog: Catalog | null): GameFolderController {
     async (fs: LocalFs): Promise<void> => {
       setStatus('picking');
       setError(null);
+      setNotice(null);
       try {
         const inspected = await inspectGameFolder(fs, catalogRef.current, readSetting(browserStorage(), SETTINGS_KEYS.gameLanguage));
         setFolder(inspected);
@@ -76,18 +85,31 @@ export function useGameFolder(catalog: Catalog | null): GameFolderController {
   );
 
   const pickFolder = useCallback((): void => {
+    setError(null);
+    setNotice(null);
+    setStatus('picker'); // feedback while the native dialog / permission bubble is open
     pickGameFolder()
       .then((fs) => inspectAndSet(fs))
-      .catch(fail);
+      .catch((reason: unknown) => {
+        if (reason instanceof LocalFsError && reason.code === 'PICK_CANCELLED') {
+          setStatus((current) => (current === 'picker' ? 'idle' : current));
+          setNotice(
+            'Folder selection was cancelled (or the browser permission prompt was dismissed). ' +
+              'Pick the folder again and click “Allow” if the browser asks.',
+          );
+          return;
+        }
+        fail(reason);
+      });
   }, [fail, inspectAndSet]);
 
   const mountFallback = useCallback(
     (index: number, subpath: string, files: FileList | null): void => {
       fallbackMounts.current[index] = files && files.length > 0 ? mountFromInput(subpath, files) : null;
-      const count = fallbackMounts.current.filter((mount) => mount !== null).length;
-      setFallbackCount(count);
-      if (count === FALLBACK_MOUNTS.length) {
-        void inspectAndSet(fileListsToLocalFs(fallbackMounts.current.filter((m): m is MountedFileList => m !== null)));
+      const counts = fallbackMounts.current.map((mount) => mount?.files.length ?? 0);
+      setFallbackFiles(counts);
+      if (counts.every((count) => count > 0)) {
+        void inspectAndSet(mountsToLocalFs(fallbackMounts.current));
       }
     },
     [inspectAndSet],
@@ -116,13 +138,17 @@ export function useGameFolder(catalog: Catalog | null): GameFolderController {
     hadCatalog.current = catalog !== null;
   }, [catalog, loadNames]);
 
+  const fallbackCount = fallbackFiles.filter((count) => count > 0).length;
+
   return {
     status,
     error,
+    notice,
+    picker,
     folder,
     names,
-    canPick: supportsDirectoryPicker(),
     fallbackCount,
+    fallbackFiles,
     pickFolder,
     mountFallback,
     setLanguage,

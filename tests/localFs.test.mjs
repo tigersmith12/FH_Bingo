@@ -27,7 +27,7 @@ import {
   textureCoverage,
   verifyGameLayout,
 } from '../src/local/localFs.ts';
-import { mountFromInput, mountsToLocalFs, supportsDirectoryPicker } from '../src/local/picker.ts';
+import { mountFromInput, mountsToLocalFs, pickerSupport, supportsDirectoryPicker } from '../src/local/picker.ts';
 
 const PATHS = gamePaths();
 
@@ -292,4 +292,39 @@ test('folder-input mounting: webkitRelativePath is stripped of the picked folder
     'StreamingAssets/Textures/Fish',
     'StreamingAssets/Textures/Bases',
   ]);
+});
+
+test('folder-input mounting: picking a parent folder (e.g. the whole game) still lands on the right subpath', async () => {
+  const picked = (relativePath, content) => {
+    const blob = new Blob([content]);
+    Object.defineProperty(blob, 'webkitRelativePath', { value: relativePath });
+    return blob;
+  };
+  // User picked "theFisher Online" (the game root) for the Localization row.
+  const fromRoot = mountFromInput(LOCALIZATION_SUBPATH, [
+    picked('theFisher Online/theFisher_Data/StreamingAssets/Localization/English/fishLang.txt', 'en'),
+    picked('theFisher Online/theFisher_Data/StreamingAssets/Localization/German/maps.txt', 'de'),
+  ]);
+  assert.deepEqual(fromRoot.files.map((f) => f.relativePath), ['English/fishLang.txt', 'German/maps.txt']);
+  // Case-insensitive detection (Windows paths), prefix length is identical.
+  const oddCase = mountFromInput(LOCALIZATION_SUBPATH, [
+    picked('data/TheFisher_Data/StreamingAssets/LOCALIZATION/English/fishLang.txt', 'en'),
+  ]);
+  assert.deepEqual(oddCase.files.map((f) => f.relativePath), ['English/fishLang.txt']);
+  // A folder that merely contains the word is NOT treated as the subpath.
+  const unrelated = mountFromInput(LOCALIZATION_SUBPATH, [
+    picked('LocalizationBackup/English/fishLang.txt', 'en'),
+  ]);
+  assert.deepEqual(unrelated.files.map((f) => f.relativePath), ['English/fishLang.txt']);
+  const local = mountsToLocalFs([fromRoot, null, null]);
+  assert.equal(await local.isFile(`${LOCALIZATION_SUBPATH}/English/fishLang.txt`), true);
+  assert.equal(await local.readText(`${LOCALIZATION_SUBPATH}/German/maps.txt`), 'de');
+});
+
+test('picker diagnostics degrade safely outside a browser', () => {
+  assert.equal(supportsDirectoryPicker(), false);
+  const support = pickerSupport();
+  assert.equal(support.supported, false);
+  assert.equal(support.browser, 'unknown browser');
+  assert.match(support.detail, /three folder picks/);
 });
