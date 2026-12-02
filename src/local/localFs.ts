@@ -165,16 +165,27 @@ export function fileListsToLocalFs(mounts: readonly MountedFileList[]): LocalFs 
 
 /** Thin adapter over a File System Access API directory handle for the game root. */
 export function handleToLocalFs(root: FileSystemDirectoryHandle): LocalFs {
-  async function dirHandle(path: string): Promise<FileSystemDirectoryHandle> {
-    let handle: FileSystemDirectoryHandle = root;
-    for (const part of normalize(path).split('/').filter((p) => p.length > 0)) {
-      try {
-        handle = await handle.getDirectoryHandle(part);
-      } catch {
-        throw new LocalFsError('NOT_A_DIRECTORY', `No such folder: ${path}`);
-      }
-    }
-    return handle;
+  // Directory handles are stable; caching them avoids re-walking the path from
+  // the root for every file (the gallery reads ~300 textures).
+  const dirCache = new Map<string, Promise<FileSystemDirectoryHandle>>();
+
+  function dirHandle(path: string): Promise<FileSystemDirectoryHandle> {
+    const key = normalize(path);
+    const cached = dirCache.get(key);
+    if (cached) return cached;
+    const parts = key.split('/').filter((p) => p.length > 0);
+    const walked = parts.reduce<Promise<FileSystemDirectoryHandle>>(
+      (parent, part) =>
+        parent.then((handle) =>
+          handle.getDirectoryHandle(part).catch(() => {
+            throw new LocalFsError('NOT_A_DIRECTORY', `No such folder: ${key}`);
+          }),
+        ),
+      Promise.resolve(root),
+    );
+    dirCache.set(key, walked);
+    walked.catch(() => dirCache.delete(key)); // do not cache failures
+    return walked;
   }
 
   async function fileHandle(path: string): Promise<FileSystemFileHandle> {
