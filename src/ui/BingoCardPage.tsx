@@ -34,10 +34,20 @@ function randomSeed(): number {
   return normalizeSeed(Math.floor(Math.random() * 0xffffffff));
 }
 
-function useTextureUrl(fs: LocalFs | null, path: string | null, fallbackPath: string | null = null): string | null {
+function useTextureUrl(
+  fs: LocalFs | null,
+  path: string | null,
+  fallbackPath: string | null = null,
+  publicUrl: string | null = null,
+  publicFallbackUrl: string | null = null,
+): string | null {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
-    if (!fs || !path) {
+    if (!fs) {
+      setUrl(publicUrl ?? publicFallbackUrl);
+      return;
+    }
+    if (!path) {
       setUrl(null);
       return;
     }
@@ -60,7 +70,7 @@ function useTextureUrl(fs: LocalFs | null, path: string | null, fallbackPath: st
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [fs, path, fallbackPath]);
+  }, [fs, path, fallbackPath, publicUrl, publicFallbackUrl]);
   return url;
 }
 
@@ -71,6 +81,8 @@ function BingoSquare({
   fs,
   texPath,
   fallbackTexPath,
+  publicTexUrl,
+  publicFallbackTexUrl,
   label,
   onToggle,
 }: {
@@ -80,10 +92,21 @@ function BingoSquare({
   fs: LocalFs | null;
   texPath: string | null;
   fallbackTexPath: string | null;
+  publicTexUrl: string | null;
+  publicFallbackTexUrl: string | null;
   label: string;
   onToggle: () => void;
 }) {
-  const texUrl = useTextureUrl(fs, texPath, fallbackTexPath);
+  const texUrl = useTextureUrl(fs, texPath, fallbackTexPath, publicTexUrl, publicFallbackTexUrl);
+  const [imgFailed, setImgFailed] = useState(false);
+  const [triedFallback, setTriedFallback] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+    setTriedFallback(false);
+  }, [texUrl]);
+
+  const activeSrc = triedFallback ? publicFallbackTexUrl : texUrl;
 
   return (
     <button
@@ -105,8 +128,20 @@ function BingoSquare({
         <span className="bingo-free-badge">FREE</span>
       ) : (
         <>
-          {texUrl ? (
-            <img className="bingo-thumb" src={texUrl} alt="" loading="lazy" />
+          {activeSrc && !imgFailed ? (
+            <img
+              className="bingo-thumb"
+              src={activeSrc}
+              alt=""
+              loading="lazy"
+              onError={() => {
+                if (!triedFallback && publicFallbackTexUrl && activeSrc !== publicFallbackTexUrl) {
+                  setTriedFallback(true);
+                } else {
+                  setImgFailed(true);
+                }
+              }}
+            />
           ) : (
             <span className="bingo-thumb-placeholder" aria-hidden="true">
               🐟
@@ -451,6 +486,12 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
             species && fs && species.gameId !== null && cell.sizeVariant !== undefined
               ? `${FISH_TEXTURES_SUBPATH}/${species.gameId}_${cell.sizeVariant}.png`
               : fallbackTexPath;
+          const publicFallbackTexUrl =
+            species && species.gameId !== null ? `./local-assets/Textures/Fish/${species.gameId}.png` : null;
+          const publicTexUrl =
+            species && species.gameId !== null && cell.sizeVariant !== undefined
+              ? `./local-assets/Textures/Fish/${species.gameId}_${cell.sizeVariant}.png`
+              : publicFallbackTexUrl;
           return (
             <BingoSquare
               key={`${card.seed}-${index}`}
@@ -460,6 +501,8 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
               fs={fs}
               texPath={texPath}
               fallbackTexPath={fallbackTexPath}
+              publicTexUrl={publicTexUrl}
+              publicFallbackTexUrl={publicFallbackTexUrl}
               label={label}
               onToggle={() => handleToggleCell(index)}
             />
