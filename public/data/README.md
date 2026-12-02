@@ -15,15 +15,14 @@ These are names/ids — facts, not creative assets. No FisherHUB or game images,
 texts, or UI assets are included or hotlinked. The game localization files
 themselves are NOT in this repository on purpose.
 
-Fish art: `npm run assets:sync` copies the game's own textures to
-`public/local-assets/fish/<gameId>.png` (the game's own names — no renaming;
-owner decision 2026-12-01). `npm run assets:verify` is the gate that proves
-the copy is complete and intact (all 284 expected files present, full PNG
-signature/CRC/pixel-data decode, manifest cross-check). Status:
-**`assets:verify` exits 0 (PASS, 284/284) on the owner's PC (2026-12-01)**, and
-the synced textures are now committed verbatim as `<gameId>.png` (commit
-85daf36), per the owner's decision taken with full knowledge that the repo is
-public. Provenance of the art is recorded in `docs/MOD-DATA.md`.
+Fish & map art: **never committed.** `npm run assets:sync` / `assets:sync:maps`
+copy the game's own files (`<gameId>.png`, unchanged) into the git-ignored
+`public/local-assets/` for on-PC testing; `npm run assets:verify` /
+`assets:verify:maps` prove those local copies (coverage, naming, full PNG
+decode, manifest cross-check). The app is planned to let each user load their
+own game files in the browser. Note: art was briefly committed on 2026-12-01
+(commit 85daf36) and was purged from the branch history the same day after
+IP research (R-Age LLC publishes no license permitting redistribution).
 
 Regenerate (owner's machine only): extract the game localization files to a
 local folder, then adapt/run the snippet documented in `docs/MOD-DATA.md`.

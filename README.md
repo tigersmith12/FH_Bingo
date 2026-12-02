@@ -13,10 +13,10 @@ FisherHUB in-game mod. Unofficial fan project — not affiliated with FisherHUB.
 [plan.md](plan.md) for the current milestone and
 [docs/FISHERHUB-NOTES.md](docs/FISHERHUB-NOTES.md) for FisherHUB site/mod recon.
 
-The 284 game fish textures used by the cards live in `public/local-assets/fish/`
-(unmodified, the game's own filenames). Unofficial fan project — the art belongs
-to the game's developers; it is included here by the repo owner's explicit
-decision (non-commercial), not by any affiliation or license grant.
+This project ships **no game art**. The art belongs to the game's developers
+(R-Age LLC), and the repo deliberately redistributes none of it. Instead, the
+planned app will let each user load their own game files in the browser (see
+`plan.md`). Unofficial fan project — not affiliated with R-Age LLC or FisherHUB.
 
 ## How it will work
 
@@ -58,3 +58,5 @@ npm run assets:verify  # prove the art is properly synced (offline, exit 0 = pas
 - The game localization files (`fishLang.txt`, `maps.txt`) are not in the repo;
   the displayed names come from the committed, facts-only derived tables in
   `public/data/` (see [public/data/README.md](public/data/README.md)).
+- Game art (fish textures, map backgrounds) is never committed; see `.gitignore`
+  and [docs/MOD-DATA.md](docs/MOD-DATA.md).
