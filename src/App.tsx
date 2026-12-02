@@ -95,6 +95,14 @@ export default function App() {
       </header>
 
       <div className="corner-settings">
+        <a
+          href={routeHref('gallery')}
+          className="corner-cog-btn"
+          title="Assets & names gallery"
+          aria-label="Assets & names gallery"
+        >
+          🖼️
+        </a>
         <button
           type="button"
           className="corner-cog-btn"
