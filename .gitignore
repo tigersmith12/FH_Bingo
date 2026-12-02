@@ -79,3 +79,6 @@ GITHUB.md
 templates/
 docs/
 public/data/i18n/
+
+# Local copied game assets (never commit)
+public/local-assets/
