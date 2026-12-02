@@ -53,12 +53,13 @@ outbox/
 drafts/
 captures/
 *.bin
-local-assets/
 game-assets/
 public/game-assets/
 
-# Local test assets (game art) — NEVER committed/pushed
-public/local-assets/
+# The 284 game fish textures were committed deliberately (owner decision
+# 2026-12-01, after assets:verify PASS; commit 85daf36). Only the sync
+# manifest — with absolute local paths — stays ignored.
+public/local-assets/fish/manifest.json
 
 # Game localization files and archives — proprietary, never committed
 **/fishLang.txt

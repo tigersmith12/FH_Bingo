@@ -20,9 +20,10 @@ Fish art: `npm run assets:sync` copies the game's own textures to
 owner decision 2026-12-01). `npm run assets:verify` is the gate that proves
 the copy is complete and intact (all 284 expected files present, full PNG
 signature/CRC/pixel-data decode, manifest cross-check). Status:
-**`assets:verify` exits 0 (PASS, 284/284) on the owner's PC (2026-12-01)** —
-the owner's decision to commit the synced textures to this repository, taken
-with full knowledge that it is public, is now unblocked. See `docs/MOD-DATA.md`.
+**`assets:verify` exits 0 (PASS, 284/284) on the owner's PC (2026-12-01)**, and
+the synced textures are now committed verbatim as `<gameId>.png` (commit
+85daf36), per the owner's decision taken with full knowledge that the repo is
+public. Provenance of the art is recorded in `docs/MOD-DATA.md`.
 
 Regenerate (owner's machine only): extract the game localization files to a
 local folder, then adapt/run the snippet documented in `docs/MOD-DATA.md`.

@@ -88,7 +88,7 @@
 | 2026-12-01 | Version-line PR flow from template (`v0.01`, `[v0.01.nnn]`) | Owner consistency with existing workflow in `ai-workspace-template` |
 | 2026-12-01 | Fish art from the game's own textures (local, git-ignored) — not FisherHUB CDN | Owner decision: game has the pics; no third-party CDN redistribution |
 | 2026-12-01 | Fish art files committed under the game's own raw names (`<gameId>.png`), NOT renamed | Owner decision: renaming unnecessary — catalog/i18n data is id-keyed; the app joins siteId→gameId from public/data/catalog.json. Fewer moving parts, nothing to drift |
-| 2026-12-01 | Synced fish art may be committed to the PUBLIC repo — but only after `npm run assets:verify` passes | Owner decision: "we can commit the pictures to the repo once we can prove they are properly synced"; owner restated after IP/public-repo warning, project is non-commercial fan work. manifest.json (local paths) excluded. Game localization files remain out of git (facts-only `i18n/*.json` committed instead) |
+| 2026-12-01 | Synced fish art committed to the PUBLIC repo — after `assets:verify` PASS (284/284) | Owner decision: "we can commit the pictures to the repo once we can prove they are properly synced"; owner restated after IP/public-repo warning, project is non-commercial fan work. Executed: commit 85daf36 (284 PNGs, ~32 MB, raw `<gameId>.png` names). manifest.json (local paths) excluded. Game localization files remain out of git (facts-only `i18n/*.json` committed instead) |
 | 2026-12-01 | Catch history source = mod `drafts/` folder (local), not the API | Drafts are kept locally per catch; API now fully optional/experimental |
 
 ## Handoff notes

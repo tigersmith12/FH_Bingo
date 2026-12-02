@@ -13,6 +13,11 @@ FisherHUB in-game mod. Unofficial fan project — not affiliated with FisherHUB.
 [plan.md](plan.md) for the current milestone and
 [docs/FISHERHUB-NOTES.md](docs/FISHERHUB-NOTES.md) for FisherHUB site/mod recon.
 
+The 284 game fish textures used by the cards live in `public/local-assets/fish/`
+(unmodified, the game's own filenames). Unofficial fan project — the art belongs
+to the game's developers; it is included here by the repo owner's explicit
+decision (non-commercial), not by any affiliation or license grant.
+
 ## How it will work
 
 - **Offline-first static page** (GitHub Pages + local preview), no accounts, progress kept
@@ -50,3 +55,6 @@ npm run assets:verify  # prove the art is properly synced (offline, exit 0 = pas
 - `FisherHUB.Mod.dll` (Proprietary) is never committed — see `.gitignore`.
 - No FisherHUB credentials or `fhub_…` codes in the repo. Regenerate yours in
   Profile > In-game mod if it is ever exposed.
+- The game localization files (`fishLang.txt`, `maps.txt`) are not in the repo;
+  the displayed names come from the committed, facts-only derived tables in
+  `public/data/` (see [public/data/README.md](public/data/README.md)).
