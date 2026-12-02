@@ -93,6 +93,8 @@ function BingoSquare({
   fallbackTexPath,
   publicTexUrl,
   publicFallbackTexUrl,
+  publicUnknownTexUrl,
+  preferLatin,
   label,
   onToggle,
 }: {
@@ -104,6 +106,8 @@ function BingoSquare({
   fallbackTexPath: string | null;
   publicTexUrl: string | null;
   publicFallbackTexUrl: string | null;
+  publicUnknownTexUrl: string | null;
+  preferLatin: boolean;
   label: string;
   onToggle: () => void;
 }) {
@@ -153,9 +157,16 @@ function BingoSquare({
               }}
             />
           ) : (
-            <span className="bingo-thumb-placeholder" aria-hidden="true">
-              🐟
-            </span>
+            preferLatin && publicUnknownTexUrl ? (
+              <img
+                className="bingo-thumb"
+                src={publicUnknownTexUrl}
+                alt=""
+                loading="lazy"
+              />
+            ) : (
+              <span className="bingo-thumb-placeholder" aria-hidden="true">🐟</span>
+            )
           )}
           <span className="bingo-label">{label}</span>
         </>
@@ -303,6 +314,15 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
     ctx.fillStyle = '#0d1117';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
+    // Preload unknown-fish placeholders when Latin names are on
+    const unknownImgs: HTMLImageElement[] = [];
+    if (preferLatin) {
+      for (let i = 0; i < 2; i++) {
+        const img = await loadImage(`./assets/unknown-fish/unknown-${i}.png`);
+        if (img) unknownImgs.push(img);
+      }
+    }
+
     // Border
     ctx.strokeStyle = '#444';
     ctx.lineWidth = 3;
@@ -378,10 +398,39 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
             }
           }
 
-          if (texUrl) {
-            const img = await loadImage(texUrl);
-            if (img) {
-              ctx.drawImage(img, x + lineWidth + 4, y + lineWidth + 4, inner - 8, inner - 8);
+            if (texUrl) {
+              const img = await loadImage(texUrl);
+              if (img) {
+                ctx.drawImage(img, x + lineWidth + 4, y + lineWidth + 4, inner - 8, inner - 8);
+              } else if (preferLatin && unknownImgs.length > 0) {
+                const unknownImg = unknownImgs[(cell.sizeVariant ?? 0) % unknownImgs.length];
+                if (unknownImg) {
+                  ctx.drawImage(unknownImg, x + lineWidth + 4, y + lineWidth + 4, inner - 8, inner - 8);
+                } else {
+                  ctx.fillStyle = '#ffffff';
+                  ctx.font = '32px system-ui, sans-serif';
+                  ctx.textAlign = 'center';
+                  ctx.textBaseline = 'middle';
+                  ctx.fillText('🐟', x + cellSize / 2, y + cellSize / 2 + 4);
+                }
+              } else {
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '32px system-ui, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('🐟', x + cellSize / 2, y + cellSize / 2 + 4);
+              }
+            } else if (preferLatin && unknownImgs.length > 0) {
+              const unknownImg = unknownImgs[(cell.sizeVariant ?? 0) % unknownImgs.length];
+              if (unknownImg) {
+                ctx.drawImage(unknownImg, x + lineWidth + 4, y + lineWidth + 4, inner - 8, inner - 8);
+              } else {
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '32px system-ui, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('🐟', x + cellSize / 2, y + cellSize / 2 + 4);
+              }
             } else {
               ctx.fillStyle = '#ffffff';
               ctx.font = '32px system-ui, sans-serif';
@@ -389,13 +438,6 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
               ctx.textBaseline = 'middle';
               ctx.fillText('🐟', x + cellSize / 2, y + cellSize / 2 + 4);
             }
-          } else {
-            ctx.fillStyle = '#ffffff';
-            ctx.font = '32px system-ui, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText('🐟', x + cellSize / 2, y + cellSize / 2 + 4);
-          }
 
           // Label below texture
           ctx.fillStyle = '#f0f6fc';
@@ -671,6 +713,8 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
             species && species.gameId !== null && cell.sizeVariant !== undefined
               ? `./local-assets/Textures/Fish/${species.gameId}_${cell.sizeVariant}.png`
               : publicFallbackTexUrl;
+          const publicUnknownTexUrl =
+            preferLatin ? `./assets/unknown-fish/unknown-${cell.sizeVariant ?? 0}.png` : null;
           return (
             <BingoSquare
               key={`${card.seed}-${index}`}
@@ -682,6 +726,8 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
               fallbackTexPath={fallbackTexPath}
               publicTexUrl={publicTexUrl}
               publicFallbackTexUrl={publicFallbackTexUrl}
+              preferLatin={preferLatin}
+              publicUnknownTexUrl={publicUnknownTexUrl}
               label={label}
               onToggle={() => handleToggleCell(index)}
             />
