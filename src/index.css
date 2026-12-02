@@ -303,6 +303,22 @@ button:focus-visible {
   margin: 0;
 }
 
+button,
+input[type="file"]::file-selector-button {
+  padding: 0.4rem 0.75rem;
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid var(--border, #444);
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+}
+
+button:hover:not(:disabled),
+input[type="file"]::file-selector-button:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
 .btn-primary,
 .btn-secondary {
   padding: 0.45rem 0.85rem;
