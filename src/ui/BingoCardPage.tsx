@@ -130,6 +130,7 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
   const [preferLatin, setPreferLatin] = useState<boolean>(savedSettings?.preferLatin ?? false);
   const [size, setSize] = useState<CardSize>(savedSettings?.size ?? 5);
   const [seedInput, setSeedInput] = useState<string>('');
+  const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const [card, setCard] = useState<Card>(() => {
     const existing = loadCard();
     if (existing) return existing;
@@ -196,6 +197,75 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
     saveCard(next);
   }
 
+  function handleCopyShareLink() {
+    const params = new URLSearchParams();
+    params.set('s', String(card.settings.size));
+    params.set('seed', String(card.seed));
+    params.set('scope', scopeKind);
+    if (scopeKind === 'map' && selectedMap) {
+      params.set('maps', String(selectedMap.id));
+    } else if (scopeKind === 'multi-map' && selectedMapIds.length > 0) {
+      params.set('maps', selectedMapIds.join(','));
+    }
+    if (includeSizes) params.set('sizes', '1');
+    const url = `${window.location.origin}${window.location.pathname}#/card?${params.toString()}`;
+    navigator.clipboard?.writeText(url).then(() => {
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+    }).catch(() => {});
+  }
+
+  // Load card from share link query params if present (e.g. #/card?s=5&seed=123&scope=global)
+  useEffect(() => {
+    const hash = window.location.hash;
+    const qIdx = hash.indexOf('?');
+    if (qIdx === -1) return;
+    const params = new URLSearchParams(hash.slice(qIdx + 1));
+    const sParam = Number(params.get('s'));
+    const seedParam = Number(params.get('seed'));
+    if (!Number.isInteger(sParam) || sParam < 3 || sParam > 7 || !Number.isFinite(seedParam)) return;
+    const targetSize = sParam as CardSize;
+    const scopeParam = params.get('scope');
+    const targetScopeKind: 'global' | 'map' | 'multi-map' =
+      scopeParam === 'map' ? 'map' : scopeParam === 'multi-map' ? 'multi-map' : 'global';
+    const mapsParam = (params.get('maps') ?? '')
+      .split(',')
+      .map((n) => Number(n.trim()))
+      .filter((n) => Number.isInteger(n) && n > 0);
+    const targetIncludeSizes = params.get('sizes') === '1';
+
+    let pool: number[];
+    let cardScope: CardScope = 'global';
+    if (targetScopeKind === 'map' && mapsParam[0]) {
+      pool = buildPool(catalog, 'map', { mapId: mapsParam[0] });
+      cardScope = 'map';
+      setMapId(mapsParam[0]);
+    } else if (targetScopeKind === 'multi-map' && mapsParam.length > 0) {
+      const idSet = new Set<number>();
+      for (const id of mapsParam) {
+        const m = catalog.maps.find((entry) => entry.id === id);
+        if (m) for (const fid of m.fishIds) idSet.add(fid);
+      }
+      pool = [...idSet];
+      cardScope = 'custom';
+      setSelectedMapIds(mapsParam);
+    } else {
+      pool = buildPool(catalog, 'global');
+    }
+
+    const effectiveCount = targetIncludeSizes ? pool.length * FISH_SIZE_LABELS.length : pool.length;
+    if (effectiveCount < requiredSpeciesCount(targetSize)) return;
+
+    setScopeKind(targetScopeKind);
+    setIncludeSizes(targetIncludeSizes);
+    setSize(targetSize);
+    const next = targetIncludeSizes
+      ? generateVariantCard({ size: targetSize, pool, seed: seedParam, scope: cardScope })
+      : generateCard({ size: targetSize, pool, seed: seedParam, scope: cardScope });
+    setCard(next);
+    saveCard(next);
+  }, [catalog]);
+
   const lines = useMemo(() => winningLines(card), [card]);
   const blackout = useMemo(() => isBlackout(card), [card]);
   const progress = useMemo(() => daubedCount(card), [card]);
@@ -224,6 +294,9 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
           </p>
         </div>
         <div className="bingo-actions">
+          <button type="button" className="btn-secondary" onClick={handleCopyShareLink}>
+            {copiedLink ? 'Copied!' : 'Copy share link'}
+          </button>
           <button type="button" className="btn-secondary" onClick={handleResetMarks}>
             Reset marks
           </button>
