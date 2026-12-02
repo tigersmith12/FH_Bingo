@@ -528,13 +528,13 @@ input[type="file"]::file-selector-button:hover {
 
 .corner-popover {
   position: absolute;
-  top: 2.3rem;
+  top: 2.2rem;
   right: 0;
-  width: min(320px, calc(100vw - 2rem));
-  max-height: calc(100vh - 3.5rem);
+  width: min(260px, calc(100vw - 1.5rem));
+  max-height: 60vh;
   overflow-y: auto;
   border-radius: 8px;
-  font-size: 0.85rem;
+  font-size: 0.78rem;
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
   background: var(--bg, #0d1117);
   border: 1px solid var(--border, #444);
@@ -542,8 +542,18 @@ input[type="file"]::file-selector-button:hover {
 
 .corner-popover .card {
   margin: 0;
-  padding: 0.75rem;
+  padding: 0.55rem;
   border: none;
+}
+
+.corner-popover h2 {
+  font-size: 0.9rem;
+  margin: 0 0 0.35rem;
+}
+
+.corner-popover p,
+.corner-popover ul {
+  margin: 0.25rem 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
