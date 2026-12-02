@@ -488,14 +488,15 @@ input[type="file"]::file-selector-button:hover {
 }
 
 .bingo-thumb {
-  width: 48px;
-  height: 48px;
+  width: 100%;
+  max-width: 120px;
+  height: 96px;
   object-fit: contain;
 }
 
 .bingo-thumb-placeholder {
-  font-size: 1.5rem;
-  line-height: 48px;
+  font-size: 2.5rem;
+  line-height: 96px;
 }
 
 .bingo-label {
