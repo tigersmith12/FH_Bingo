@@ -91,20 +91,27 @@ export default function App() {
               {entry.label}
             </a>
           ))}
-          <button
-            type="button"
-            className="nav-cog"
-            onClick={() => setFolderOpen((v) => !v)}
-            aria-expanded={folderOpen}
-            title="Game folder settings"
-          >
-            ⚙️ Game folder
-          </button>
         </nav>
       </header>
 
+      <div className="corner-settings">
+        <button
+          type="button"
+          className="corner-cog-btn"
+          onClick={() => setFolderOpen((v) => !v)}
+          aria-expanded={folderOpen}
+          title="Game folder settings"
+        >
+          ⚙️
+        </button>
+        {folderOpen && (
+          <div className="corner-popover" role="dialog" aria-label="Game folder settings">
+            <GameFolderPanel game={game} />
+          </div>
+        )}
+      </div>
+
       <main>
-        {folderOpen && <GameFolderPanel game={game} />}
         {route === 'home' && (
           <>
             <CatalogCard status={catalogStatus} />
