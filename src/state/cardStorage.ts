@@ -13,8 +13,10 @@ export const CARD_STORAGE_KEYS = {
 
 export interface SavedCardSettings {
   readonly size: CardSize;
-  readonly scopeKind: 'global' | 'map';
+  readonly scopeKind: 'global' | 'map' | 'multi-map';
   readonly mapId: number | null;
+  readonly selectedMapIds?: readonly number[];
+  readonly includeSizes?: boolean;
 }
 
 function defaultStorage(): Storage | null {
@@ -102,9 +104,19 @@ export function loadCardSettings(storage: Storage | null = defaultStorage()): Sa
     const r = JSON.parse(raw) as Record<string, unknown>;
     if (!r || typeof r !== 'object') return null;
     if (typeof r.size !== 'number' || !isValidCardSize(r.size)) return null;
-    if (r.scopeKind !== 'global' && r.scopeKind !== 'map') return null;
+    if (r.scopeKind !== 'global' && r.scopeKind !== 'map' && r.scopeKind !== 'multi-map') return null;
     const mapId = r.mapId === null ? null : typeof r.mapId === 'number' && Number.isInteger(r.mapId) ? r.mapId : null;
-    return { size: r.size, scopeKind: r.scopeKind, mapId };
+    const selectedMapIds = Array.isArray(r.selectedMapIds)
+      ? r.selectedMapIds.filter((id): id is number => typeof id === 'number' && Number.isInteger(id))
+      : undefined;
+    const includeSizes = typeof r.includeSizes === 'boolean' ? r.includeSizes : undefined;
+    return {
+      size: r.size,
+      scopeKind: r.scopeKind,
+      mapId,
+      ...(selectedMapIds !== undefined ? { selectedMapIds } : {}),
+      ...(includeSizes !== undefined ? { includeSizes } : {}),
+    };
   } catch {
     return null;
   }

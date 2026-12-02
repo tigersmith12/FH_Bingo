@@ -133,3 +133,49 @@ export function generateCard(options: GenerateCardOptions): Card {
     pool: pool.slice(),
   };
 }
+
+export const FISH_SIZE_LABELS = ['Tiny', 'Small', 'Medium', 'Large', 'Trophy'] as const;
+
+export function generateVariantCard(options: GenerateCardOptions): Card {
+  const { size, pool, seed, scope, poolId = null, winModes = ['line'] } = options;
+  validateCardSize(size);
+  const variants: { speciesId: number; sizeVariant: number }[] = [];
+  for (const speciesId of pool) {
+    for (let v = 0; v < FISH_SIZE_LABELS.length; v++) {
+      variants.push({ speciesId, sizeVariant: v });
+    }
+  }
+  const needed = requiredSpeciesCount(size);
+  if (variants.length < needed) {
+    throw new CardError(
+      'POOL_TOO_SMALL',
+      `A ${size}×${size} card needs ${needed} entries, but only ${variants.length} are available.`,
+    );
+  }
+  const rng = createRng(seed);
+  const picked = shuffle(variants, rng).slice(0, needed);
+  const total = size * size;
+  const centre = size % 2 === 1 ? (total - 1) / 2 : -1;
+  const cells: CardCell[] = [];
+  let next = 0;
+  for (let i = 0; i < total; i += 1) {
+    if (i === centre) {
+      cells.push({ speciesId: null, free: true, marked: false });
+    } else {
+      const entry = picked[next++];
+      cells.push({
+        speciesId: entry?.speciesId ?? null,
+        free: false,
+        marked: false,
+        sizeVariant: entry?.sizeVariant,
+      });
+    }
+  }
+  return {
+    version: 1,
+    seed: normalizeSeed(seed),
+    settings: { size, scope, poolId, winModes: winModes.slice() },
+    cells,
+    pool: pool.slice(),
+  };
+}

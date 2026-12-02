@@ -45,6 +45,8 @@ export interface CardCell {
   free: boolean;
   /** The player's mark. FREE squares count as daubed regardless of this flag. */
   marked: boolean;
+  /** Optional fish size variant (0 = Tiny .. 4 = Trophy). */
+  sizeVariant?: number;
 }
 
 export interface CardSettings {

@@ -334,6 +334,47 @@ button:focus-visible {
   font: inherit;
 }
 
+.control-checkbox {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.45rem;
+  padding-bottom: 0.4rem;
+  cursor: pointer;
+}
+
+.multi-map-picker {
+  margin-bottom: 1rem;
+  padding: 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--border, #444);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.multi-map-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.multi-map-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 0.35rem 0.75rem;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.multi-map-item {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
 .bingo-note {
   margin: 0 0 0.75rem;
   font-size: 0.85rem;

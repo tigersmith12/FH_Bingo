@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { generateCard, requiredSpeciesCount } from '../domain/card.ts';
+import { FISH_SIZE_LABELS, generateCard, generateVariantCard, requiredSpeciesCount } from '../domain/card.ts';
 import { buildPool } from '../domain/catalog.ts';
 import { normalizeSeed } from '../domain/rng.ts';
 import type { Card, CardScope, Catalog } from '../domain/types.ts';
@@ -34,7 +34,7 @@ function randomSeed(): number {
   return normalizeSeed(Math.floor(Math.random() * 0xffffffff));
 }
 
-function useTextureUrl(fs: LocalFs | null, path: string | null): string | null {
+function useTextureUrl(fs: LocalFs | null, path: string | null, fallbackPath: string | null = null): string | null {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     if (!fs || !path) {
@@ -44,6 +44,7 @@ function useTextureUrl(fs: LocalFs | null, path: string | null): string | null {
     let cancelled = false;
     let objectUrl: string | null = null;
     fs.readFileUrl(path)
+      .catch(() => (fallbackPath ? fs.readFileUrl(fallbackPath) : Promise.reject(new Error('missing'))))
       .then((nextUrl) => {
         if (cancelled) {
           URL.revokeObjectURL(nextUrl);
@@ -59,7 +60,7 @@ function useTextureUrl(fs: LocalFs | null, path: string | null): string | null {
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [fs, path]);
+  }, [fs, path, fallbackPath]);
   return url;
 }
 
@@ -69,6 +70,7 @@ function BingoSquare({
   isWinning,
   fs,
   texPath,
+  fallbackTexPath,
   label,
   onToggle,
 }: {
@@ -77,10 +79,11 @@ function BingoSquare({
   isWinning: boolean;
   fs: LocalFs | null;
   texPath: string | null;
+  fallbackTexPath: string | null;
   label: string;
   onToggle: () => void;
 }) {
-  const texUrl = useTextureUrl(fs, texPath);
+  const texUrl = useTextureUrl(fs, texPath, fallbackTexPath);
 
   return (
     <button
@@ -118,8 +121,12 @@ function BingoSquare({
 
 export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: ReturnType<typeof useGameFolder> }) {
   const savedSettings = useMemo(() => loadCardSettings(), []);
-  const [scopeKind, setScopeKind] = useState<'global' | 'map'>(savedSettings?.scopeKind ?? 'global');
+  const [scopeKind, setScopeKind] = useState<'global' | 'map' | 'multi-map'>(savedSettings?.scopeKind ?? 'global');
   const [mapId, setMapId] = useState<number>(savedSettings?.mapId ?? catalog.maps[0]?.id ?? 1);
+  const [selectedMapIds, setSelectedMapIds] = useState<number[]>(() =>
+    savedSettings?.selectedMapIds?.length ? [...savedSettings.selectedMapIds] : catalog.maps.slice(0, 2).map((m) => m.id),
+  );
+  const [includeSizes, setIncludeSizes] = useState<boolean>(savedSettings?.includeSizes ?? false);
   const [size, setSize] = useState<CardSize>(savedSettings?.size ?? 5);
   const [seedInput, setSeedInput] = useState<string>('');
   const [card, setCard] = useState<Card>(() => {
@@ -137,28 +144,41 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
   const fishById = useMemo(() => new Map(catalog.fish.map((f) => [f.id, f])), [catalog]);
   const selectedMap = useMemo(() => catalog.maps.find((m) => m.id === mapId) ?? catalog.maps[0], [catalog, mapId]);
 
-  const activeScope: CardScope = scopeKind === 'map' ? 'map' : 'global';
+  const activeScope: CardScope = scopeKind === 'global' ? 'global' : scopeKind === 'map' ? 'map' : 'custom';
 
-  const activePool = useMemo(
-    () => buildPool(catalog, activeScope, selectedMap ? { mapId: selectedMap.id } : undefined),
-    [catalog, activeScope, selectedMap],
-  );
+  const activePool = useMemo(() => {
+    if (scopeKind === 'global') return buildPool(catalog, 'global');
+    if (scopeKind === 'map') return buildPool(catalog, 'map', selectedMap ? { mapId: selectedMap.id } : undefined);
+    const idSet = new Set<number>();
+    for (const id of selectedMapIds) {
+      const m = catalog.maps.find((entry) => entry.id === id);
+      if (m) {
+        for (const fid of m.fishIds) idSet.add(fid);
+      }
+    }
+    return [...idSet];
+  }, [catalog, scopeKind, selectedMap, selectedMapIds]);
 
-  // If the selected map has fewer fish than the current size needs, step down to the largest fitting size.
+  const effectivePoolCount = includeSizes ? activePool.length * FISH_SIZE_LABELS.length : activePool.length;
+
+  // If the selected pool has fewer entries than the current size needs, step down to the largest fitting size.
   useEffect(() => {
-    if (requiredSpeciesCount(size) > activePool.length) {
-      const fitting = [...CARD_SIZES].reverse().find((s) => requiredSpeciesCount(s) <= activePool.length) ?? 3;
+    if (effectivePoolCount > 0 && requiredSpeciesCount(size) > effectivePoolCount) {
+      const fitting = [...CARD_SIZES].reverse().find((s) => requiredSpeciesCount(s) <= effectivePoolCount) ?? 3;
       setSize(fitting);
     }
-  }, [activePool.length, size]);
+  }, [effectivePoolCount, size]);
 
   useEffect(() => {
-    saveCardSettings({ size, scopeKind, mapId: selectedMap?.id ?? null });
-  }, [size, scopeKind, selectedMap]);
+    saveCardSettings({ size, scopeKind, mapId: selectedMap?.id ?? null, selectedMapIds, includeSizes });
+  }, [size, scopeKind, selectedMap, selectedMapIds, includeSizes]);
 
   function handleNewCard() {
+    if (effectivePoolCount < requiredSpeciesCount(size)) return;
     const seed = seedInput.trim() ? hashSeedString(seedInput) : randomSeed();
-    const next = generateCard({ size, pool: activePool, seed, scope: activeScope });
+    const next = includeSizes
+      ? generateVariantCard({ size, pool: activePool, seed, scope: activeScope })
+      : generateCard({ size, pool: activePool, seed, scope: activeScope });
     setCard(next);
     saveCard(next);
   }
@@ -212,10 +232,26 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
       <div className="bingo-controls">
         <label className="control-field">
           <span>Scope</span>
-          <select value={scopeKind} onChange={(e) => setScopeKind(e.target.value === 'map' ? 'map' : 'global')}>
+          <select
+            value={scopeKind}
+            onChange={(e) => {
+              const v = e.target.value;
+              setScopeKind(v === 'map' ? 'map' : v === 'multi-map' ? 'multi-map' : 'global');
+            }}
+          >
             <option value="global">All maps ({catalog.fish.length} fish)</option>
             <option value="map">Single map</option>
+            <option value="multi-map">Multiple maps</option>
           </select>
+        </label>
+
+        <label className="control-field control-checkbox">
+          <input
+            type="checkbox"
+            checked={includeSizes}
+            onChange={(e) => setIncludeSizes(e.target.checked)}
+          />
+          <span>Include fish sizes (Tiny – Trophy)</span>
         </label>
 
         {scopeKind === 'map' && selectedMap && (
@@ -236,10 +272,10 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
           <select value={size} onChange={(e) => setSize(Number(e.target.value) as CardSize)}>
             {CARD_SIZES.map((s) => {
               const needed = requiredSpeciesCount(s);
-              const fits = needed <= activePool.length;
+              const fits = needed <= effectivePoolCount;
               return (
                 <option key={s} value={s} disabled={!fits}>
-                  {s}×{s} ({needed} fish){!fits ? ' — too few' : ''}
+                  {s}×{s} ({needed} {includeSizes ? 'entries' : 'fish'}){!fits ? ' — too few' : ''}
                 </option>
               );
             })}
@@ -256,15 +292,50 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
           />
         </label>
 
-        <button type="button" className="btn-primary" onClick={handleNewCard}>
+        <button type="button" className="btn-primary" onClick={handleNewCard} disabled={effectivePoolCount < requiredSpeciesCount(size)}>
           New Card
         </button>
       </div>
 
-      {scopeKind === 'map' && selectedMap && activePool.length < requiredSpeciesCount(7) && (
+      {scopeKind === 'multi-map' && (
+        <div className="multi-map-picker">
+          <div className="multi-map-actions">
+            <span>Selected maps ({selectedMapIds.length} · {activePool.length} fish):</span>
+            <button type="button" className="btn-secondary" onClick={() => setSelectedMapIds(catalog.maps.map((m) => m.id))}>
+              Select all
+            </button>
+            <button type="button" className="btn-secondary" onClick={() => setSelectedMapIds([])}>
+              Clear
+            </button>
+          </div>
+          <div className="multi-map-list">
+            {catalog.maps.map((m) => {
+              const checked = selectedMapIds.includes(m.id);
+              return (
+                <label key={m.id} className="multi-map-item">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setSelectedMapIds((prev) => [...prev, m.id]);
+                      } else {
+                        setSelectedMapIds((prev) => prev.filter((id) => id !== m.id));
+                      }
+                    }}
+                  />
+                  <span>{names ? resolveMapName(names, m) : `Map #${m.id}`} ({m.fishIds.length})</span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {scopeKind !== 'global' && effectivePoolCount < requiredSpeciesCount(7) && (
         <p className="bingo-note">
-          {names ? resolveMapName(names, selectedMap) : `Map #${selectedMap.id}`} has {activePool.length} species — sizes needing more than{' '}
-          {activePool.length} are disabled.
+          Current pool has {effectivePoolCount} {includeSizes ? 'entries' : 'species'} — sizes needing more than{' '}
+          {effectivePoolCount} are disabled.
         </p>
       )}
 
@@ -283,12 +354,18 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
         {card.cells.map((cell, index) => {
           const isFree = cell.speciesId === null;
           const species = cell.speciesId !== null ? (fishById.get(cell.speciesId) ?? null) : null;
-          const label = species
+          const baseLabel = species
             ? (names ? resolveFishName(names, species) : (species.latinName ?? `#${species.id}`))
             : isFree
               ? 'FREE'
               : `#${cell.speciesId}`;
-          const texPath = species && fs && species.gameId !== null ? `${FISH_TEXTURES_SUBPATH}/${species.gameId}.png` : null;
+          const sizeLabel = cell.sizeVariant !== undefined ? FISH_SIZE_LABELS[cell.sizeVariant] : null;
+          const label = sizeLabel ? `${baseLabel} (${sizeLabel})` : baseLabel;
+          const fallbackTexPath = species && fs && species.gameId !== null ? `${FISH_TEXTURES_SUBPATH}/${species.gameId}.png` : null;
+          const texPath =
+            species && fs && species.gameId !== null && cell.sizeVariant !== undefined
+              ? `${FISH_TEXTURES_SUBPATH}/${species.gameId}_${cell.sizeVariant}.png`
+              : fallbackTexPath;
           return (
             <BingoSquare
               key={`${card.seed}-${index}`}
@@ -297,6 +374,7 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
               isWinning={winningIndices.has(index)}
               fs={fs}
               texPath={texPath}
+              fallbackTexPath={fallbackTexPath}
               label={label}
               onToggle={() => handleToggleCell(index)}
             />
