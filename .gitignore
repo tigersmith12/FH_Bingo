@@ -70,3 +70,12 @@ localization*.zip
 
 # Owner-provided samples of proprietary game files (for parser design) — never committed
 samples/
+
+# Local dev/planning files (excluded from main)
+plan.md
+project.md
+AGENTS.md
+GITHUB.md
+templates/
+docs/
+public/data/i18n/
