@@ -29,7 +29,6 @@ async function loadCatalog(signal: AbortSignal): Promise<Catalog> {
 const NAV: readonly { route: Route; label: string }[] = [
   { route: 'home', label: 'Home' },
   { route: 'card', label: 'Bingo Card' },
-  { route: 'gallery', label: 'Assets & names' },
 ];
 
 function CatalogCard({ status }: { status: CatalogStatus }) {
