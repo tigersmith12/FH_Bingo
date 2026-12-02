@@ -64,6 +64,13 @@ npm run names:verify   # run the localization parser over samples/<Language>/ or
 Requires Node.js ≥ 22.12 (Vite 8). The static build uses relative asset URLs and
 hash routing, so it works from a GitHub Pages project subpath or any local folder.
 
+### Trying it
+
+`npm run dev` → open the printed URL in Chrome/Edge. **Home** shows the catalog and the
+Game folder picker; **Assets & names** (`#/gallery`) is the end-to-end test page: after
+picking your install it lists every fish and map with its texture and its name in the
+chosen language.
+
 ## Security notes
 
 - `FisherHUB.Mod.dll` (Proprietary) is never committed — see `.gitignore`.

@@ -120,13 +120,18 @@ or pass a path to the game's `Localization` folder). The same parser the app use
 | `src/local/localFs.ts` | `LocalFs` interface; `MemoryLocalFs` (tests), `fileListsToLocalFs` (folder-input fallback), `handleToLocalFs` (directory handle); `verifyGameLayout`, `discoverLanguages`, `loadLanguageFiles`, `textureCoverage` |
 | `src/local/localization.ts` | `parseFishLang`, `parseMapNames`, `parseLangInfo`, `parseLocalization`, `describeLanguages` (labels), `resolveFishName`/`resolveMapName`, `nameCoverage` |
 | `src/local/picker.ts` | Browser-only picking: `pickGameFolder()` (File System Access API), `mountFromInput()` (folder `<input>` → mount), `supportsDirectoryPicker()` |
-| `src/ui/GameFolderPanel.tsx` | The settings card: pick → verify → language `<select>` (labels from `_LANGINFO.xml`) → textures + names coverage; remembers the language via `src/state/settings.ts` |
+| `src/local/inspect.ts` | `inspectGameFolder` (verify → languages → textures) and `loadNamesFor` (read + parse one language) as plain async functions |
+| `src/local/gallery.ts` | `buildGalleryItems`: one tile per catalog fish/map with name, Latin name, ids and texture path |
+| `src/state/useGameFolder.ts` | App-level hook owning the picked folder, language choice and loaded names (shared by every page) |
+| `src/ui/GameFolderPanel.tsx` | The settings card (presentational): pick → status → language `<select>` → textures + names coverage |
+| `src/ui/AssetGalleryPage.tsx` | `#/gallery` test page: all tiles, object URLs created in batches and revoked on leave, text filter |
+| `src/ui/hashRoute.ts`, `src/ui/useHashRoute.ts` | `#/` home, `#/gallery` assets — no router dependency |
 | `scripts/verify-localization.mjs` | Proof gate over real files (`npm run names:verify`) |
-| `tests/localFs.test.mjs`, `tests/localization.test.mjs`, `tests/settings.test.mjs` | Layout, verification messages, discovery, no-fallback loading, coverage, folder-input mounting, every parser quirk (synthetic fixtures only), storage guards |
+| `tests/localFs.test.mjs`, `tests/localization.test.mjs`, `tests/inspect.test.mjs`, `tests/gallery.test.mjs`, `tests/hashRoute.test.mjs`, `tests/settings.test.mjs` | Layout, verification messages, discovery, no-fallback loading, coverage, folder-input mounting, every parser quirk (synthetic fixtures only), inspect/gallery/router logic, storage guards |
 
 ## Open items
 
-- [ ] Owner check of the panel in a real browser (Chrome/Edge) against their install — the Arena preview iframe cannot open the native folder picker
-- [ ] Grid UI consumes the loaded names/tables (`onNamesLoaded`) — M2
+- [ ] Owner check of the panel and the `#/gallery` page in a real browser (Chrome/Edge) against their install — the Arena preview iframe cannot open the native folder picker
+- [ ] Grid UI consumes the hook's names/tables — M2
 - [ ] Persist the directory handle across sessions (IndexedDB) — optional, later
 - [ ] `samples/` (owner's three language folders, git-ignored) is the local fixture for `names:verify`; keep it out of git
