@@ -25,6 +25,16 @@ function hashSeedString(input: string): number {
   return normalizeSeed(h);
 }
 
+function loadImage(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
 function randomSeed(): number {
   if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
     const buf = new Uint32Array(1);
@@ -278,6 +288,144 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
     }).catch(() => {});
   }
 
+  async function handleShareImage() {
+    const size = card.settings.size;
+    const cellSize = 140;
+    const pad = 24;
+    const headerH = 110;
+    const canvas = document.createElement('canvas');
+    canvas.width = pad * 2 + size * cellSize;
+    canvas.height = headerH + pad * 2 + size * cellSize;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    // Background
+    ctx.fillStyle = '#0d1117';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Border
+    ctx.strokeStyle = '#444';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(pad / 2, pad / 2, canvas.width - pad, canvas.height - pad);
+
+    // Header: title + map/scope name
+    ctx.fillStyle = '#f0f6fc';
+    ctx.font = 'bold 28px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('FH_Bingo', pad, pad + 34);
+    ctx.font = '18px system-ui, sans-serif';
+    ctx.fillStyle = '#8b949e';
+    const mapName = scopeKind === 'map' && selectedMap
+      ? (names ? resolveMapName(names, selectedMap) : `Map #${selectedMap.id}`)
+      : scopeKind === 'multi-map' && selectedMapIds.length > 0
+        ? `${selectedMapIds.length} maps`
+        : 'All maps (Global)';
+    ctx.fillText(`${size}×${size} · ${mapName} · Seed ${card.seed}`, pad, pad + 66);
+
+    // Grid
+    const gridX = pad;
+    const gridY = headerH + pad;
+    const lineWidth = 3;
+    const freeLabel = 'FREE';
+
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        const index = r * size + c;
+        const cell = card.cells[index];
+        if (!cell) continue;
+        const isFree = cell.speciesId === null;
+        const marked = isDaubed(cell);
+        const isWinning = winningIndices.has(index);
+
+        const x = gridX + c * cellSize;
+        const y = gridY + r * cellSize;
+        const inner = cellSize - lineWidth * 2;
+
+        // Cell bg
+        ctx.fillStyle = marked ? '#238636' : isFree ? '#1f6feb' : '#161b22';
+        ctx.fillRect(x + lineWidth, y + lineWidth, inner, inner);
+
+        // Winning outline
+        if (isWinning) {
+          ctx.strokeStyle = '#ffd700';
+          ctx.lineWidth = 4;
+          ctx.strokeRect(x + lineWidth / 2, y + lineWidth / 2, inner + lineWidth, inner + lineWidth);
+        }
+
+        if (isFree) {
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 16px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(freeLabel, x + cellSize / 2, y + cellSize / 2);
+        } else {
+          const species = cell.speciesId !== null ? (fishById.get(cell.speciesId) ?? null) : null;
+          const baseLabel = species
+            ? (preferLatin
+                ? (species.latinName ?? (names ? resolveFishName(names, species) : `#${species.id}`))
+                : (names ? resolveFishName(names, species) : (species.latinName ?? `#${species.id}`)))
+            : `#${cell.speciesId}`;
+          const sizeLabel = cell.sizeVariant !== undefined ? FISH_SIZE_LABELS[cell.sizeVariant] : null;
+          const label = sizeLabel ? `${baseLabel} (${sizeLabel})` : baseLabel;
+
+          // Texture
+          let texUrl: string | null = null;
+          if (species && species.gameId !== null) {
+            if (cell.sizeVariant !== undefined) {
+              texUrl = `./local-assets/Textures/Fish/${species.gameId}_${cell.sizeVariant}.png`;
+            } else {
+              texUrl = `./local-assets/Textures/Fish/${species.gameId}.png`;
+            }
+          }
+
+          if (texUrl) {
+            const img = await loadImage(texUrl);
+            if (img) {
+              ctx.drawImage(img, x + lineWidth + 4, y + lineWidth + 4, inner - 8, inner - 8);
+            } else {
+              ctx.fillStyle = '#ffffff';
+              ctx.font = '32px system-ui, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText('🐟', x + cellSize / 2, y + cellSize / 2 + 4);
+            }
+          } else {
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '32px system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('🐟', x + cellSize / 2, y + cellSize / 2 + 4);
+          }
+
+          // Label below texture
+          ctx.fillStyle = '#f0f6fc';
+          ctx.font = '12px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'top';
+          const maxWidth = inner - 8;
+          ctx.fillText(label, x + cellSize / 2, y + cellSize - lineWidth - 2, maxWidth);
+
+          // Mark indicator
+          if (marked) {
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 20px system-ui, sans-serif';
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'top';
+            ctx.fillText('✓', x + cellSize - lineWidth - 8, y + lineWidth + 4);
+          }
+        }
+      }
+    }
+
+    // Download
+    const link = document.createElement('a');
+    link.download = `fh-bingo-${mapName.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-${card.seed}.png`;
+    link.href = canvas.toDataURL('image/png');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
   // Load card from share link query params if present (e.g. #/card?s=5&seed=123&scope=global)
   useEffect(() => {
     const hash = window.location.hash;
@@ -359,6 +507,9 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
         <div className="bingo-actions">
           <button type="button" className="btn-secondary" onClick={handleCopyShareLink}>
             {copiedLink ? 'Copied!' : 'Copy share link'}
+          </button>
+          <button type="button" className="btn-secondary" onClick={handleShareImage}>
+            Share as image
           </button>
           <button type="button" className="btn-secondary" onClick={handleResetMarks}>
             Reset marks
