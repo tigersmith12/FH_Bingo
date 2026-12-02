@@ -29,4 +29,16 @@ for (const sub of ['Localization', join('Textures', 'Fish'), join('Textures', 'B
   }
 }
 
+const cacheDir = process.argv[3] ?? (process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, 'FisherHUB', 'Mod', 'catalog-cache') : null);
+if (cacheDir && existsSync(cacheDir)) {
+  const jsons = readdirSync(cacheDir)
+    .filter((f) => f.endsWith('.json'))
+    .map((f) => ({ path: join(cacheDir, f), mtime: statSync(join(cacheDir, f)).mtimeMs }))
+    .sort((a, b) => b.mtime - a.mtime);
+  if (jsons[0]) {
+    cpSync(jsons[0].path, join(destRoot, 'catalog-cache.json'), { force: true });
+    console.log(`Copied catalog cache -> ${join(destRoot, 'catalog-cache.json')}`);
+  }
+}
+
 console.log('Done. (public/local-assets/ is git-ignored and stays local only.)');
