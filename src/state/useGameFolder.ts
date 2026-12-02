@@ -25,6 +25,8 @@ export interface GameFolderController {
   /** Non-error feedback (e.g. "selection was cancelled"). */
   notice: string | null;
   picker: PickerSupport;
+  /** True when the three folder inputs are shown (always in Firefox; optional in Chrome/Edge). */
+  manualPicks: boolean;
   /** Present once a folder passed verification. */
   folder: GameFolder | null;
   /** Names for `folder.language` (meaningful once `folder` is set). */
@@ -34,6 +36,8 @@ export interface GameFolderController {
   fallbackFiles: number[];
   pickFolder: () => void;
   mountFallback: (index: number, subpath: string, files: FileList | null) => void;
+  useManualPicks: () => void;
+  useNativePicker: () => void;
   setLanguage: (language: string) => void;
 }
 
@@ -49,6 +53,7 @@ export function useGameFolder(catalog: Catalog | null): GameFolderController {
   const [names, setNames] = useState<NamesState>({ status: 'loading' });
   const [fallbackFiles, setFallbackFiles] = useState<number[]>(() => FALLBACK_MOUNTS.map(() => 0));
   const [picker] = useState<PickerSupport>(() => pickerSupport());
+  const [manualPicks, setManualPicks] = useState(false);
   const fallbackMounts = useRef<(MountedFileList | null)[]>(FALLBACK_MOUNTS.map(() => null));
   const loadCounter = useRef(0);
   const catalogRef = useRef<Catalog | null>(catalog);
@@ -57,6 +62,13 @@ export function useGameFolder(catalog: Catalog | null): GameFolderController {
   const fail = useCallback((reason: unknown): void => {
     setError(reason instanceof Error ? reason.message : String(reason));
     setStatus('error');
+  }, []);
+
+  const switchMode = useCallback((manual: boolean): void => {
+    setManualPicks(manual);
+    setError(null);
+    setNotice(null);
+    setStatus((current) => (current === 'picker' || current === 'error' ? 'idle' : current));
   }, []);
 
   const loadNames = useCallback(async (target: GameFolder): Promise<void> => {
@@ -94,8 +106,9 @@ export function useGameFolder(catalog: Catalog | null): GameFolderController {
         if (reason instanceof LocalFsError && reason.code === 'PICK_CANCELLED') {
           setStatus((current) => (current === 'picker' ? 'idle' : current));
           setNotice(
-            'Folder selection was cancelled (or the browser permission prompt was dismissed). ' +
-              'Pick the folder again and click “Allow” if the browser asks.',
+            `${reason.message} Two steps are needed: in the folder dialog select the game folder and click ` +
+              '“Select Folder”; then click “Allow” in the small browser popup under the address bar. ' +
+              'If no popup appears or it keeps cancelling, use “Pick folders manually” instead.',
           );
           return;
         }
@@ -145,12 +158,15 @@ export function useGameFolder(catalog: Catalog | null): GameFolderController {
     error,
     notice,
     picker,
+    manualPicks: manualPicks || !picker.supported,
     folder,
     names,
     fallbackCount,
     fallbackFiles,
     pickFolder,
     mountFallback,
+    useManualPicks: () => switchMode(true),
+    useNativePicker: () => switchMode(false),
     setLanguage,
   };
 }

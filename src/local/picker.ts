@@ -72,10 +72,13 @@ export async function pickGameFolder(): Promise<LocalFs> {
   try {
     handle = await picker({ id: 'fh-bingo-game-folder', mode: 'read' });
   } catch (error) {
+    // Chrome/Edge: AbortError both when the dialog is cancelled and when the
+    // permission bubble ("Allow reading files?") is dismissed — keep the detail.
+    const detail = error instanceof DOMException ? `${error.name}: ${error.message}` : String(error);
     if (error instanceof DOMException && error.name === 'AbortError') {
-      throw new LocalFsError('PICK_CANCELLED', 'Folder selection was cancelled.');
+      throw new LocalFsError('PICK_CANCELLED', `The browser cancelled the folder pick (${detail}).`);
     }
-    throw new LocalFsError('PICK_FAILED', `Could not open the folder picker: ${String(error)}`);
+    throw new LocalFsError('PICK_FAILED', `Could not open the folder picker: ${detail}`);
   }
   return handleToLocalFs(handle);
 }

@@ -30,7 +30,7 @@ function Coverage({ textures, names }: { textures: TextureCoverage | null; names
 
 /** Settings card for the picked game folder; state lives in `useGameFolder`. */
 export function GameFolderPanel({ game }: Props) {
-  const { status, error, notice, picker, folder, names, fallbackCount, fallbackFiles } = game;
+  const { status, error, notice, picker, manualPicks, folder, names, fallbackCount, fallbackFiles } = game;
   const selected = folder?.languages.find((option) => option.folder === folder.language);
   const label = selected?.label ?? folder?.language ?? '';
 
@@ -43,11 +43,20 @@ export function GameFolderPanel({ game }: Props) {
       </p>
       <p className="hint diagnostic">{picker.detail}</p>
 
-      {picker.supported ? (
-        <button type="button" className="btn" onClick={game.pickFolder} disabled={status === 'picker' || status === 'picking'}>
-          {folder ? 'Change game folder…' : 'Pick game folder…'}
-        </button>
-      ) : (
+      {!manualPicks && (
+        <div className="field">
+          <button type="button" className="btn" onClick={game.pickFolder} disabled={status === 'picker' || status === 'picking'}>
+            {folder ? 'Change game folder…' : 'Pick game folder…'}
+          </button>
+          {picker.supported && (
+            <button type="button" className="link" onClick={game.useManualPicks}>
+              Pick folders manually instead (no permission popup)
+            </button>
+          )}
+        </div>
+      )}
+
+      {manualPicks && (
         <div className="field">
           <p className="hint">
             Pick these three folders from your install, one per row ({fallbackCount}/
@@ -70,13 +79,18 @@ export function GameFolderPanel({ game }: Props) {
               </label>
             );
           })}
+          {picker.supported && (
+            <button type="button" className="link" onClick={game.useNativePicker}>
+              Use the one-click folder picker instead
+            </button>
+          )}
         </div>
       )}
 
       {status === 'picker' && (
         <p role="status">
-          Waiting for you: choose the game folder (the one containing <code>theFisher_Data</code>) and
-          click “Allow” if the browser asks for permission…
+          Waiting for you: choose the game folder (the one containing <code>theFisher_Data</code>),
+          click “Select Folder”, then “Allow” in the browser popup under the address bar…
         </p>
       )}
       {status === 'picking' && <p role="status">Reading your game folder…</p>}

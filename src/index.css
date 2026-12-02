@@ -125,6 +125,16 @@ button:focus-visible {
   color: var(--muted);
 }
 
+.link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .btn {
   padding: 0.5rem 1rem;
   border: 1px solid var(--accent);
