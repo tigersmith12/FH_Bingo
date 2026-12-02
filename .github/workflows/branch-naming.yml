@@ -1,0 +1,30 @@
+name: Version and PR naming
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  validate:
+    name: Validate version and branch / PR names
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Copied from the ai-workspace-template. The template's own repo had an
+      # exception for PRs targeting main; this repository stays strict, so PRs
+      # must target a version-line branch such as v0.01.
+      - name: Validate names and version sync
+        run: node scripts/check-naming.mjs

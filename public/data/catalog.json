@@ -1,0 +1,2544 @@
+{
+  "catalogVersion": 1,
+  "description": "Factual bingo catalog derived from the FisherHUB in-game mod catalog cache (ids, latin names, map memberships). Contains no FisherHUB assets; image files are local-only.",
+  "source": {
+    "origin": "https://api.fisher-hub.eu",
+    "savedAtUtc": "2026-11-07T19:59:03.7819694+00:00",
+    "schemaVersion": 1,
+    "locale": "en"
+  },
+  "fish": [
+    {
+      "id": 1,
+      "gameId": 5,
+      "latinName": "Ballerus sapa"
+    },
+    {
+      "id": 2,
+      "gameId": 6,
+      "latinName": "Huso huso"
+    },
+    {
+      "id": 3,
+      "gameId": 7,
+      "latinName": "Ctenopharyngodon idella"
+    },
+    {
+      "id": 4,
+      "gameId": 8,
+      "latinName": "Sander volgensis"
+    },
+    {
+      "id": 5,
+      "gameId": 9,
+      "latinName": "Micropterus salmoides"
+    },
+    {
+      "id": 6,
+      "gameId": 10,
+      "latinName": "Zosterisessor ophiocephalus"
+    },
+    {
+      "id": 9,
+      "gameId": 14,
+      "latinName": "Rutilus caspicus"
+    },
+    {
+      "id": 11,
+      "gameId": 16,
+      "latinName": "Misgurnus fossilis"
+    },
+    {
+      "id": 12,
+      "gameId": 19,
+      "latinName": "Squalius cephalus"
+    },
+    {
+      "id": 13,
+      "gameId": 20,
+      "latinName": "Barbatula barbatula"
+    },
+    {
+      "id": 14,
+      "gameId": 21,
+      "latinName": "Salvelinus alpinus"
+    },
+    {
+      "id": 15,
+      "gameId": 23,
+      "latinName": "Ictiobus cyprinellus"
+    },
+    {
+      "id": 16,
+      "gameId": 25,
+      "latinName": "Oncorhynchus gorbuscha"
+    },
+    {
+      "id": 17,
+      "gameId": 26,
+      "latinName": "Blicca bjoerkna"
+    },
+    {
+      "id": 18,
+      "gameId": 28,
+      "latinName": "Leuciscus leuciscus"
+    },
+    {
+      "id": 19,
+      "gameId": 30,
+      "latinName": "Gymnocephalus cernuus"
+    },
+    {
+      "id": 20,
+      "gameId": 31,
+      "latinName": "Gymnocephalus acerinus"
+    },
+    {
+      "id": 21,
+      "gameId": 32,
+      "latinName": "Lethenteron kessleri"
+    },
+    {
+      "id": 22,
+      "gameId": 33,
+      "latinName": "Aspius aspius"
+    },
+    {
+      "id": 23,
+      "gameId": 35,
+      "latinName": "Acipenser baerii"
+    },
+    {
+      "id": 24,
+      "gameId": 37,
+      "latinName": "Carassius gibelio"
+    },
+    {
+      "id": 25,
+      "gameId": 38,
+      "latinName": "Carassius carassius"
+    },
+    {
+      "id": 26,
+      "gameId": 39,
+      "latinName": "Cyprinus carpio"
+    },
+    {
+      "id": 29,
+      "gameId": 42,
+      "latinName": "Oncorhynchus keta"
+    },
+    {
+      "id": 31,
+      "gameId": 44,
+      "latinName": "Brachymystax lenok"
+    },
+    {
+      "id": 33,
+      "gameId": 46,
+      "latinName": "Osmerus eperlanus"
+    },
+    {
+      "id": 34,
+      "gameId": 47,
+      "latinName": "Scardinius erythrophthalmus"
+    },
+    {
+      "id": 35,
+      "gameId": 48,
+      "latinName": "Salmo trutta"
+    },
+    {
+      "id": 37,
+      "gameId": 50,
+      "latinName": "Oncorhynchus mykiss"
+    },
+    {
+      "id": 39,
+      "gameId": 52,
+      "latinName": "Abramis brama"
+    },
+    {
+      "id": 40,
+      "gameId": 53,
+      "latinName": "Ranidae"
+    },
+    {
+      "id": 41,
+      "gameId": 54,
+      "latinName": "Tinca tinca"
+    },
+    {
+      "id": 42,
+      "gameId": 55,
+      "latinName": "Salmo salar"
+    },
+    {
+      "id": 43,
+      "gameId": 56,
+      "latinName": "Mollusca"
+    },
+    {
+      "id": 45,
+      "gameId": 58,
+      "latinName": "Coregonus muksun"
+    },
+    {
+      "id": 47,
+      "gameId": 60,
+      "latinName": "Coregonus tugun"
+    },
+    {
+      "id": 48,
+      "gameId": 61,
+      "latinName": "Lota lota"
+    },
+    {
+      "id": 49,
+      "gameId": 62,
+      "latinName": "Coregonus nasus"
+    },
+    {
+      "id": 50,
+      "gameId": 63,
+      "latinName": "Stenodus leucichthys"
+    },
+    {
+      "id": 51,
+      "gameId": 64,
+      "latinName": "Thymallus arcticus"
+    },
+    {
+      "id": 52,
+      "gameId": 65,
+      "latinName": "Salmo trutta fario"
+    },
+    {
+      "id": 53,
+      "gameId": 66,
+      "latinName": "Perca fluviatilis"
+    },
+    {
+      "id": 54,
+      "gameId": 67,
+      "latinName": "Coregonus autumnalis"
+    },
+    {
+      "id": 56,
+      "gameId": 69,
+      "latinName": "Acipenser gueldenstaedtii"
+    },
+    {
+      "id": 57,
+      "gameId": 70,
+      "latinName": "Abramis brama"
+    },
+    {
+      "id": 58,
+      "gameId": 71,
+      "latinName": "Carassius auratus"
+    },
+    {
+      "id": 59,
+      "gameId": 72,
+      "latinName": "Hirudinea"
+    },
+    {
+      "id": 60,
+      "gameId": 73,
+      "latinName": "Coregonus peled"
+    },
+    {
+      "id": 61,
+      "gameId": 74,
+      "latinName": "Salvelinus lepechini"
+    },
+    {
+      "id": 62,
+      "gameId": 75,
+      "latinName": "Gobio gobio"
+    },
+    {
+      "id": 64,
+      "gameId": 77,
+      "latinName": "Rutilus rutilus"
+    },
+    {
+      "id": 67,
+      "gameId": 81,
+      "latinName": "Leuciscus leuciscus baicalensis"
+    },
+    {
+      "id": 68,
+      "gameId": 82,
+      "latinName": "Coregonus pidschian"
+    },
+    {
+      "id": 70,
+      "gameId": 84,
+      "latinName": "Astacus leptodactylus"
+    },
+    {
+      "id": 71,
+      "gameId": 86,
+      "latinName": "Perccottus glenii"
+    },
+    {
+      "id": 72,
+      "gameId": 87,
+      "latinName": "Mesogobius batrachocephalus"
+    },
+    {
+      "id": 73,
+      "gameId": 88,
+      "latinName": "Salmo trutta fario"
+    },
+    {
+      "id": 74,
+      "gameId": 89,
+      "latinName": "Vimba vimba"
+    },
+    {
+      "id": 75,
+      "gameId": 90,
+      "latinName": "Coregonus albula"
+    },
+    {
+      "id": 76,
+      "gameId": 91,
+      "latinName": "Cyprinus carpio"
+    },
+    {
+      "id": 78,
+      "gameId": 93,
+      "latinName": "Acipenser stellatus"
+    },
+    {
+      "id": 79,
+      "gameId": 94,
+      "latinName": "Alosa immaculata"
+    },
+    {
+      "id": 80,
+      "gameId": 95,
+      "latinName": "Coregonus lavaretus"
+    },
+    {
+      "id": 82,
+      "gameId": 97,
+      "latinName": "Ballerus ballerus"
+    },
+    {
+      "id": 84,
+      "gameId": 99,
+      "latinName": "Silurus glanis"
+    },
+    {
+      "id": 86,
+      "gameId": 101,
+      "latinName": "Cottus gobio"
+    },
+    {
+      "id": 87,
+      "gameId": 103,
+      "latinName": "Acipenser ruthenus"
+    },
+    {
+      "id": 88,
+      "gameId": 105,
+      "latinName": "Sander lucioperca"
+    },
+    {
+      "id": 89,
+      "gameId": 106,
+      "latinName": "Hucho taimen"
+    },
+    {
+      "id": 90,
+      "gameId": 107,
+      "latinName": "Rutilus heckelii"
+    },
+    {
+      "id": 91,
+      "gameId": 108,
+      "latinName": "Hypophthalmichthys molitrix"
+    },
+    {
+      "id": 92,
+      "gameId": 109,
+      "latinName": "Cyprinus Carpio Albino"
+    },
+    {
+      "id": 93,
+      "gameId": 110,
+      "latinName": "Esox lucius"
+    },
+    {
+      "id": 94,
+      "gameId": 111,
+      "latinName": "Anguilla anguilla"
+    },
+    {
+      "id": 95,
+      "gameId": 112,
+      "latinName": "Alburnus alburnus"
+    },
+    {
+      "id": 96,
+      "gameId": 113,
+      "latinName": "Barbus barbus"
+    },
+    {
+      "id": 97,
+      "gameId": 116,
+      "latinName": "Thymallus arcticus baicalensis"
+    },
+    {
+      "id": 99,
+      "gameId": 120,
+      "latinName": "Emys orbicularis"
+    },
+    {
+      "id": 100,
+      "gameId": 121,
+      "latinName": "Mylopharyngodon piceus"
+    },
+    {
+      "id": 101,
+      "gameId": 123,
+      "latinName": "Pelecus cultratus"
+    },
+    {
+      "id": 102,
+      "gameId": 128,
+      "latinName": "Esox lucius"
+    },
+    {
+      "id": 103,
+      "gameId": 129,
+      "latinName": "Leuciscus idus"
+    },
+    {
+      "id": 107,
+      "gameId": 135,
+      "latinName": "Micropterus"
+    },
+    {
+      "id": 108,
+      "gameId": 136,
+      "latinName": "Oncorhynchus aguabonita"
+    },
+    {
+      "id": 109,
+      "gameId": 142,
+      "latinName": "Rhynchocypris percnurus"
+    },
+    {
+      "id": 111,
+      "gameId": 209,
+      "latinName": "Acipenser sturio"
+    },
+    {
+      "id": 113,
+      "gameId": 304,
+      "latinName": "Hucho hucho"
+    },
+    {
+      "id": 114,
+      "gameId": 352,
+      "latinName": "Limanda aspera"
+    },
+    {
+      "id": 115,
+      "gameId": 353,
+      "latinName": "Anoplopoma fimbria"
+    },
+    {
+      "id": 117,
+      "gameId": 355,
+      "latinName": "Oncorhynchus kisutch"
+    },
+    {
+      "id": 118,
+      "gameId": 363,
+      "latinName": "Gymnocephalus schraetser"
+    },
+    {
+      "id": 119,
+      "gameId": 364,
+      "latinName": "Telestes souffia"
+    },
+    {
+      "id": 120,
+      "gameId": 365,
+      "latinName": "Vimba melanops"
+    },
+    {
+      "id": 121,
+      "gameId": 366,
+      "latinName": "Barbus meridionalis"
+    },
+    {
+      "id": 124,
+      "gameId": 369,
+      "latinName": "Zingel zingel"
+    },
+    {
+      "id": 125,
+      "gameId": 370,
+      "latinName": "Alburnus chalcoides"
+    },
+    {
+      "id": 126,
+      "gameId": 371,
+      "latinName": "Ictalurus punctatus"
+    },
+    {
+      "id": 127,
+      "gameId": 372,
+      "latinName": "Alosa immaculata"
+    },
+    {
+      "id": 128,
+      "gameId": 373,
+      "latinName": "Hypophthalmichthys nobilis"
+    },
+    {
+      "id": 130,
+      "gameId": 375,
+      "latinName": "Hippoglossus hippoglossus"
+    },
+    {
+      "id": 131,
+      "gameId": 376,
+      "latinName": "Reinhardtius hippoglossoides"
+    },
+    {
+      "id": 133,
+      "gameId": 378,
+      "latinName": "Boreogadus saida"
+    },
+    {
+      "id": 134,
+      "gameId": 379,
+      "latinName": "Cololabis saira"
+    },
+    {
+      "id": 136,
+      "gameId": 381,
+      "latinName": "Clupea harengus"
+    },
+    {
+      "id": 137,
+      "gameId": 382,
+      "latinName": "Merluccius merluccius"
+    },
+    {
+      "id": 138,
+      "gameId": 383,
+      "latinName": "Pollachius pollachius"
+    },
+    {
+      "id": 139,
+      "gameId": 385,
+      "latinName": "Oncorhynchus tshawytscha"
+    },
+    {
+      "id": 140,
+      "gameId": 386,
+      "latinName": "Caridea"
+    },
+    {
+      "id": 141,
+      "gameId": 387,
+      "latinName": "Somniosus microcephalus"
+    },
+    {
+      "id": 142,
+      "gameId": 389,
+      "latinName": "Teuthida"
+    },
+    {
+      "id": 143,
+      "gameId": 391,
+      "latinName": "Platichthys flesus"
+    },
+    {
+      "id": 144,
+      "gameId": 392,
+      "latinName": "Anarhichas lupus"
+    },
+    {
+      "id": 145,
+      "gameId": 393,
+      "latinName": "Sebastolobus macrochir"
+    },
+    {
+      "id": 148,
+      "gameId": 396,
+      "latinName": "Gadus chalcogrammus"
+    },
+    {
+      "id": 151,
+      "gameId": 399,
+      "latinName": "Sebastes borealis"
+    },
+    {
+      "id": 152,
+      "gameId": 400,
+      "latinName": "Eleginus gracilis"
+    },
+    {
+      "id": 153,
+      "gameId": 401,
+      "latinName": "Oncorhynchus nerka"
+    },
+    {
+      "id": 154,
+      "gameId": 402,
+      "latinName": "Squalus acanthias"
+    },
+    {
+      "id": 159,
+      "gameId": 409,
+      "latinName": "Chondrostoma nasus"
+    },
+    {
+      "id": 161,
+      "gameId": 411,
+      "latinName": "Lepisosteus osseus"
+    },
+    {
+      "id": 162,
+      "gameId": 412,
+      "latinName": "Cyprinus carpio"
+    },
+    {
+      "id": 163,
+      "gameId": 413,
+      "latinName": "Cyprinus carpio"
+    },
+    {
+      "id": 164,
+      "gameId": 423,
+      "latinName": "Acipenser sturio"
+    },
+    {
+      "id": 166,
+      "gameId": 428,
+      "latinName": "Melanogrammus aeglefinus"
+    },
+    {
+      "id": 172,
+      "gameId": 440,
+      "latinName": "Siniperca chuatsi"
+    },
+    {
+      "id": 173,
+      "gameId": 441,
+      "latinName": "Channa argus"
+    },
+    {
+      "id": 178,
+      "gameId": 447,
+      "latinName": "Hemiculter leucisculus"
+    },
+    {
+      "id": 179,
+      "gameId": 448,
+      "latinName": "Parabramis pekinensis"
+    },
+    {
+      "id": 180,
+      "gameId": 449,
+      "latinName": "Megalobrama terminalis"
+    },
+    {
+      "id": 181,
+      "gameId": 450,
+      "latinName": "Elopichthys bambusa"
+    },
+    {
+      "id": 183,
+      "gameId": 452,
+      "latinName": "Tachysurus fulvidraco"
+    },
+    {
+      "id": 185,
+      "gameId": 454,
+      "latinName": "Coregonus lavaretus"
+    },
+    {
+      "id": 188,
+      "gameId": 464,
+      "latinName": "Schizothorax intermedius"
+    },
+    {
+      "id": 191,
+      "gameId": 467,
+      "latinName": "Varicorhinus capoeta"
+    },
+    {
+      "id": 193,
+      "gameId": 469,
+      "latinName": "Aspius taeniatus"
+    },
+    {
+      "id": 194,
+      "gameId": 470,
+      "latinName": "Rutilus frisii kutum"
+    },
+    {
+      "id": 195,
+      "gameId": 471,
+      "latinName": "Leuciscus idus"
+    },
+    {
+      "id": 196,
+      "gameId": 472,
+      "latinName": "Rutilus aralensis"
+    },
+    {
+      "id": 198,
+      "gameId": 475,
+      "latinName": "Diptychus dybowskii"
+    },
+    {
+      "id": 199,
+      "gameId": 476,
+      "latinName": "Barbus plebejus"
+    },
+    {
+      "id": 200,
+      "gameId": 478,
+      "latinName": "Salmo ischchan"
+    },
+    {
+      "id": 201,
+      "gameId": 479,
+      "latinName": "Белоглазка аральCкая"
+    },
+    {
+      "id": 202,
+      "gameId": 480,
+      "latinName": "Chalcalburnus aralensis"
+    },
+    {
+      "id": 203,
+      "gameId": 481,
+      "latinName": "Diptychus maculatus"
+    },
+    {
+      "id": 204,
+      "gameId": 483,
+      "latinName": "Leuciscus lehmanni"
+    },
+    {
+      "id": 205,
+      "gameId": 484,
+      "latinName": "Huso huso × Acipenser ruthenus"
+    },
+    {
+      "id": 206,
+      "gameId": 486,
+      "latinName": "Salmo salar morph baltic"
+    },
+    {
+      "id": 207,
+      "gameId": 487,
+      "latinName": "Salmo salar"
+    },
+    {
+      "id": 208,
+      "gameId": 488,
+      "latinName": "Osmerus mordax"
+    },
+    {
+      "id": 211,
+      "gameId": 491,
+      "latinName": "Thymallus thymallus"
+    },
+    {
+      "id": 212,
+      "gameId": 492,
+      "latinName": "Astacus astacus"
+    },
+    {
+      "id": 217,
+      "gameId": 498,
+      "latinName": "Chanodichthys erythropterus"
+    },
+    {
+      "id": 218,
+      "gameId": 499,
+      "latinName": "Misgurnus anguillicaudatus"
+    },
+    {
+      "id": 219,
+      "gameId": 500,
+      "latinName": "Platichthys stellatus"
+    },
+    {
+      "id": 222,
+      "gameId": 504,
+      "latinName": "Salmo trutta morpha saimen"
+    },
+    {
+      "id": 223,
+      "gameId": 506,
+      "latinName": "Alosa caspia tanaica"
+    },
+    {
+      "id": 225,
+      "gameId": 508,
+      "latinName": "Sander vitreus"
+    },
+    {
+      "id": 226,
+      "gameId": 509,
+      "latinName": "Sander canadensis"
+    },
+    {
+      "id": 227,
+      "gameId": 510,
+      "latinName": "Perca flavescens"
+    },
+    {
+      "id": 228,
+      "gameId": 511,
+      "latinName": "Acipenser fulvescens"
+    },
+    {
+      "id": 229,
+      "gameId": 512,
+      "latinName": "Mugil cephalus"
+    },
+    {
+      "id": 230,
+      "gameId": 513,
+      "latinName": "Chelon auratus"
+    },
+    {
+      "id": 231,
+      "gameId": 514,
+      "latinName": "Planiliza haematocheilus"
+    },
+    {
+      "id": 232,
+      "gameId": 515,
+      "latinName": "Dicentrarchus labrax"
+    },
+    {
+      "id": 233,
+      "gameId": 517,
+      "latinName": "Thunnus alalunga"
+    },
+    {
+      "id": 234,
+      "gameId": 516,
+      "latinName": "Micropterus dolomieu"
+    },
+    {
+      "id": 235,
+      "gameId": 518,
+      "latinName": "Acipenser persicus"
+    },
+    {
+      "id": 236,
+      "gameId": 519,
+      "latinName": "Barbus borysthenicus"
+    },
+    {
+      "id": 237,
+      "gameId": 520,
+      "latinName": "Lepomis gibbosus"
+    },
+    {
+      "id": 238,
+      "gameId": 521,
+      "latinName": "Salmo caspius"
+    },
+    {
+      "id": 239,
+      "gameId": 522,
+      "latinName": "Sander marinus"
+    },
+    {
+      "id": 240,
+      "gameId": 523,
+      "latinName": "Morone saxatilis"
+    },
+    {
+      "id": 241,
+      "gameId": 524,
+      "latinName": "Sparus aurata"
+    },
+    {
+      "id": 242,
+      "gameId": 525,
+      "latinName": "Sparus aurata"
+    },
+    {
+      "id": 243,
+      "gameId": 526,
+      "latinName": "Sparus aurata"
+    },
+    {
+      "id": 244,
+      "gameId": 527,
+      "latinName": "Pomatomus saltatrix"
+    },
+    {
+      "id": 245,
+      "gameId": 528,
+      "latinName": "Alosa fallax"
+    },
+    {
+      "id": 246,
+      "gameId": 529,
+      "latinName": "Alosa alosa"
+    },
+    {
+      "id": 247,
+      "gameId": 530,
+      "latinName": "Chelon ramada"
+    },
+    {
+      "id": 248,
+      "gameId": 531,
+      "latinName": "Chelon labrosus"
+    },
+    {
+      "id": 249,
+      "gameId": 532,
+      "latinName": "Cyprinus carpio x Carassius carassius"
+    },
+    {
+      "id": 250,
+      "gameId": 533,
+      "latinName": "Salmo marmoratus"
+    },
+    {
+      "id": 251,
+      "gameId": 534,
+      "latinName": "Silurus glanis аlbino"
+    },
+    {
+      "id": 252,
+      "gameId": 535,
+      "latinName": "Gadus morhua"
+    },
+    {
+      "id": 253,
+      "gameId": 536,
+      "latinName": "Scophthalmus maximus"
+    },
+    {
+      "id": 254,
+      "gameId": 537,
+      "latinName": "Salmo ferox"
+    },
+    {
+      "id": 255,
+      "gameId": 538,
+      "latinName": "Salvelinus killinensis"
+    },
+    {
+      "id": 256,
+      "gameId": 539,
+      "latinName": "Coregonus clupeoides"
+    },
+    {
+      "id": 257,
+      "gameId": 540,
+      "latinName": "Perca fluviatilis"
+    },
+    {
+      "id": 258,
+      "gameId": 541,
+      "latinName": "Salvelinus inframundus"
+    },
+    {
+      "id": 259,
+      "gameId": 542,
+      "latinName": "Coregonus vandesius"
+    },
+    {
+      "id": 260,
+      "gameId": 543,
+      "latinName": "Salvelinus namaycush"
+    },
+    {
+      "id": 261,
+      "gameId": 544,
+      "latinName": "Esox masquinongy"
+    },
+    {
+      "id": 262,
+      "gameId": 545,
+      "latinName": "Salmo trutta trutta"
+    },
+    {
+      "id": 263,
+      "gameId": 546,
+      "latinName": "Pomoxis nigromaculatus"
+    },
+    {
+      "id": 264,
+      "gameId": 547,
+      "latinName": "Notemigonus crysoleucas"
+    },
+    {
+      "id": 265,
+      "gameId": 548,
+      "latinName": "Alosa sapidissima"
+    },
+    {
+      "id": 266,
+      "gameId": 549,
+      "latinName": "Morone chrysops"
+    },
+    {
+      "id": 267,
+      "gameId": 550,
+      "latinName": "Catostomus commersonii"
+    },
+    {
+      "id": 268,
+      "gameId": 551,
+      "latinName": "Ictalurus furcatus"
+    },
+    {
+      "id": 269,
+      "gameId": 552,
+      "latinName": "Salmo salar"
+    },
+    {
+      "id": 270,
+      "gameId": 553,
+      "latinName": "Cyprinus rubrofuscus"
+    },
+    {
+      "id": 271,
+      "gameId": 554,
+      "latinName": "Cyprinus tinca auratus"
+    },
+    {
+      "id": 272,
+      "gameId": 555,
+      "latinName": "Pacifastacus leniusculus"
+    },
+    {
+      "id": 273,
+      "gameId": 556,
+      "latinName": "Salmo salar morpha sebago"
+    },
+    {
+      "id": 274,
+      "gameId": 557,
+      "latinName": "Ignota species"
+    },
+    {
+      "id": 275,
+      "gameId": 558,
+      "latinName": "Ignota species"
+    },
+    {
+      "id": 276,
+      "gameId": 559,
+      "latinName": "Pleuronectes flesus luscus"
+    },
+    {
+      "id": 277,
+      "gameId": 560,
+      "latinName": "Belone belone"
+    },
+    {
+      "id": 278,
+      "gameId": 561,
+      "latinName": "Thunnus thynnus"
+    },
+    {
+      "id": 279,
+      "gameId": 562,
+      "latinName": "Makaira nigricans"
+    },
+    {
+      "id": 280,
+      "gameId": 563,
+      "latinName": "Acanthocybium solandri"
+    },
+    {
+      "id": 281,
+      "gameId": 564,
+      "latinName": "Conger conger"
+    },
+    {
+      "id": 282,
+      "gameId": 565,
+      "latinName": "Sarda sarda"
+    },
+    {
+      "id": 283,
+      "gameId": 566,
+      "latinName": "Scomber scombrus"
+    },
+    {
+      "id": 284,
+      "gameId": 567,
+      "latinName": "Sphyraena barracuda"
+    },
+    {
+      "id": 285,
+      "gameId": 568,
+      "latinName": "Scarus coelestinus"
+    },
+    {
+      "id": 286,
+      "gameId": 569,
+      "latinName": "Pagellus bogaraveo"
+    },
+    {
+      "id": 287,
+      "gameId": 570,
+      "latinName": "Pagrus pagrus"
+    },
+    {
+      "id": 288,
+      "gameId": 571,
+      "latinName": "Diplodus sargus"
+    },
+    {
+      "id": 289,
+      "gameId": 572,
+      "latinName": "Boops boops"
+    },
+    {
+      "id": 290,
+      "gameId": 573,
+      "latinName": "Ponticola syrman"
+    },
+    {
+      "id": 291,
+      "gameId": 574,
+      "latinName": "Leuciscus idus orfus"
+    },
+    {
+      "id": 292,
+      "gameId": 575,
+      "latinName": "Coregonus Fera"
+    },
+    {
+      "id": 293,
+      "gameId": 576,
+      "latinName": "Salvelinus umbla"
+    },
+    {
+      "id": 294,
+      "gameId": 577,
+      "latinName": "Parachondrostoma toxostoma"
+    },
+    {
+      "id": 295,
+      "gameId": 578,
+      "latinName": "Salmo rhodanensis"
+    },
+    {
+      "id": 296,
+      "gameId": 579,
+      "latinName": "Neogobius melanostomus"
+    },
+    {
+      "id": 297,
+      "gameId": 580,
+      "latinName": "Proterorhinus marmoratus"
+    },
+    {
+      "id": 298,
+      "gameId": 581,
+      "latinName": "Chelon saliens"
+    },
+    {
+      "id": 299,
+      "gameId": 582,
+      "latinName": "Alosa saposchnikowii"
+    },
+    {
+      "id": 300,
+      "gameId": 583,
+      "latinName": "Mullus barbatus"
+    },
+    {
+      "id": 301,
+      "gameId": 584,
+      "latinName": "Cyprinus rubrofuscus"
+    },
+    {
+      "id": 302,
+      "gameId": 585,
+      "latinName": "Cyprinus rubrofuscus"
+    },
+    {
+      "id": 303,
+      "gameId": 586,
+      "latinName": "Cyprinus rubrofuscus"
+    },
+    {
+      "id": 304,
+      "gameId": 587,
+      "latinName": "Oreochromis aureus"
+    },
+    {
+      "id": 305,
+      "gameId": 588,
+      "latinName": "Megalobrama amblycephala"
+    },
+    {
+      "id": 306,
+      "gameId": 589,
+      "latinName": "Cirrhinus molitorella"
+    },
+    {
+      "id": 307,
+      "gameId": 590,
+      "latinName": "Acipenser sinensis"
+    },
+    {
+      "id": 308,
+      "gameId": 591,
+      "latinName": "Pleurogrammus monopterygius"
+    },
+    {
+      "id": 309,
+      "gameId": 592,
+      "latinName": "Pollachius virens"
+    },
+    {
+      "id": 310,
+      "gameId": 593,
+      "latinName": "Merlangius merlangus"
+    },
+    {
+      "id": 311,
+      "gameId": 594,
+      "latinName": "Anarhichas minor"
+    },
+    {
+      "id": 312,
+      "gameId": 595,
+      "latinName": "Ophiodon elongatus"
+    },
+    {
+      "id": 313,
+      "gameId": 596,
+      "latinName": "Lamna ditropis"
+    },
+    {
+      "id": 314,
+      "gameId": 597,
+      "latinName": "Katsuwonus pelamis"
+    },
+    {
+      "id": 315,
+      "gameId": 598,
+      "latinName": "Raja clavata"
+    },
+    {
+      "id": 316,
+      "gameId": 599,
+      "latinName": "Bathyraja spinicauda"
+    },
+    {
+      "id": 317,
+      "gameId": 600,
+      "latinName": "Alburnus mento"
+    },
+    {
+      "id": 318,
+      "gameId": 601,
+      "latinName": "Salmo Balcanicus"
+    },
+    {
+      "id": 319,
+      "gameId": 602,
+      "latinName": "Lophius piscatorius"
+    },
+    {
+      "id": 320,
+      "gameId": 603,
+      "latinName": "Mitsukurina owstoni"
+    },
+    {
+      "id": 321,
+      "gameId": 604,
+      "latinName": "Unknown"
+    },
+    {
+      "id": 322,
+      "gameId": 605,
+      "latinName": "Unknown"
+    },
+    {
+      "id": 323,
+      "gameId": 606,
+      "latinName": "Cottus poecilopus"
+    },
+    {
+      "id": 324,
+      "gameId": 607,
+      "latinName": "Brosme brosme"
+    },
+    {
+      "id": 325,
+      "gameId": 608,
+      "latinName": "Molva molva"
+    },
+    {
+      "id": 326,
+      "gameId": 610,
+      "latinName": "Oncorhynchus gorbuscha"
+    },
+    {
+      "id": 327,
+      "gameId": 611,
+      "latinName": "Zoarces viviparus"
+    },
+    {
+      "id": 328,
+      "gameId": 615,
+      "latinName": "Gobio lozanoi"
+    },
+    {
+      "id": 329,
+      "gameId": 616,
+      "latinName": "Luciobarbus terrasancristinae"
+    },
+    {
+      "id": 330,
+      "gameId": 617,
+      "latinName": "Luciobarbus microcephalus"
+    },
+    {
+      "id": 331,
+      "gameId": 618,
+      "latinName": "Luciobarbus bocagei"
+    },
+    {
+      "id": 333,
+      "gameId": 622,
+      "latinName": "Luciobarbus sclateri"
+    },
+    {
+      "id": 334,
+      "gameId": 623,
+      "latinName": "Salmo trutta lacustris"
+    },
+    {
+      "id": 335,
+      "gameId": 624,
+      "latinName": "Esox aquitanicus"
+    },
+    {
+      "id": 336,
+      "gameId": 625,
+      "latinName": "Acipenser naccarii"
+    },
+    {
+      "id": 337,
+      "gameId": 626,
+      "latinName": "Iberochondrostoma lemmingii"
+    },
+    {
+      "id": 338,
+      "gameId": 627,
+      "latinName": "Phoxinus bigerri"
+    },
+    {
+      "id": 339,
+      "gameId": 629,
+      "latinName": "Cyprinus carpio albino"
+    },
+    {
+      "id": 340,
+      "gameId": 630,
+      "latinName": "Procambarus clarkii"
+    },
+    {
+      "id": 341,
+      "gameId": 631,
+      "latinName": "Unknown"
+    },
+    {
+      "id": 342,
+      "gameId": 632,
+      "latinName": "Sebastes alutus"
+    },
+    {
+      "id": 343,
+      "gameId": 633,
+      "latinName": "Sebastes glaucus"
+    },
+    {
+      "id": 344,
+      "gameId": 634,
+      "latinName": "Sebastes rastrelliger"
+    },
+    {
+      "id": 345,
+      "gameId": 635,
+      "latinName": "Paralithodes camtschaticus"
+    },
+    {
+      "id": 346,
+      "gameId": 339,
+      "latinName": "Unknown"
+    },
+    {
+      "id": 347,
+      "gameId": 414,
+      "latinName": "Unknown"
+    },
+    {
+      "id": 348,
+      "gameId": 122,
+      "latinName": "Unknown"
+    },
+    {
+      "id": 349,
+      "gameId": 131,
+      "latinName": "Unknown"
+    },
+    {
+      "id": 350,
+      "gameId": 146,
+      "latinName": "Unknown"
+    },
+    {
+      "id": 351,
+      "gameId": 141,
+      "latinName": "Unknown"
+    },
+    {
+      "id": 354,
+      "gameId": 420,
+      "latinName": null
+    },
+    {
+      "id": 355,
+      "gameId": 12,
+      "latinName": "Unknown"
+    }
+  ],
+  "maps": [
+    {
+      "id": 4,
+      "gameId": 6,
+      "x1": 0,
+      "y1": 0,
+      "x2": 200,
+      "y2": 200,
+      "fishIds": [
+        11,
+        17,
+        19,
+        24,
+        25,
+        26,
+        34,
+        40,
+        41,
+        53,
+        59,
+        62,
+        64,
+        84,
+        95,
+        102,
+        103
+      ]
+    },
+    {
+      "id": 5,
+      "gameId": 8,
+      "x1": 0,
+      "y1": 0,
+      "x2": 200,
+      "y2": 200,
+      "fishIds": [
+        12,
+        18,
+        34,
+        35,
+        37,
+        39,
+        53,
+        64,
+        73,
+        96,
+        101,
+        102,
+        103,
+        108,
+        113,
+        159,
+        211
+      ]
+    },
+    {
+      "id": 6,
+      "gameId": 2,
+      "x1": 0,
+      "y1": 0,
+      "x2": 300,
+      "y2": 300,
+      "fishIds": [
+        12,
+        17,
+        18,
+        19,
+        22,
+        24,
+        25,
+        26,
+        34,
+        39,
+        41,
+        43,
+        48,
+        53,
+        59,
+        62,
+        64,
+        70,
+        82,
+        84,
+        87,
+        88,
+        95,
+        101,
+        102,
+        103,
+        159
+      ]
+    },
+    {
+      "id": 7,
+      "gameId": 1,
+      "x1": 0,
+      "y1": 0,
+      "x2": 410,
+      "y2": 410,
+      "fishIds": [
+        3,
+        13,
+        17,
+        19,
+        24,
+        26,
+        34,
+        37,
+        39,
+        41,
+        53,
+        62,
+        64,
+        73,
+        76,
+        84,
+        88,
+        94,
+        95,
+        102,
+        162,
+        296
+      ]
+    },
+    {
+      "id": 8,
+      "gameId": 25,
+      "x1": 0,
+      "y1": 0,
+      "x2": 103,
+      "y2": 103,
+      "fishIds": [
+        4,
+        12,
+        39,
+        53,
+        61,
+        64,
+        70,
+        74,
+        76,
+        95,
+        96,
+        101,
+        102,
+        113,
+        119,
+        120,
+        121,
+        124,
+        159,
+        317,
+        318
+      ]
+    },
+    {
+      "id": 9,
+      "gameId": 14,
+      "x1": 0,
+      "y1": 0,
+      "x2": 200,
+      "y2": 200,
+      "fishIds": [
+        1,
+        17,
+        19,
+        39,
+        53,
+        64,
+        74,
+        75,
+        80,
+        82,
+        88,
+        93,
+        94,
+        102,
+        103,
+        111,
+        140,
+        143,
+        229,
+        230,
+        245,
+        246,
+        247,
+        248,
+        249,
+        257
+      ]
+    },
+    {
+      "id": 10,
+      "gameId": 12,
+      "x1": 0,
+      "y1": 0,
+      "x2": 200,
+      "y2": 200,
+      "fishIds": [
+        11,
+        12,
+        17,
+        25,
+        26,
+        34,
+        40,
+        41,
+        52,
+        53,
+        64,
+        84,
+        91,
+        92,
+        94,
+        102,
+        126,
+        162,
+        228,
+        270,
+        271
+      ]
+    },
+    {
+      "id": 11,
+      "gameId": 5,
+      "x1": 0,
+      "y1": 0,
+      "x2": 320,
+      "y2": 320,
+      "fishIds": [
+        1,
+        3,
+        6,
+        9,
+        11,
+        17,
+        19,
+        20,
+        25,
+        34,
+        39,
+        40,
+        41,
+        43,
+        53,
+        59,
+        64,
+        70,
+        71,
+        74,
+        76,
+        79,
+        84,
+        87,
+        88,
+        90,
+        91,
+        95,
+        99,
+        102,
+        103,
+        128,
+        159,
+        223,
+        229,
+        231,
+        235,
+        236,
+        237,
+        244,
+        276,
+        277
+      ]
+    },
+    {
+      "id": 12,
+      "gameId": 3,
+      "x1": 0,
+      "y1": 0,
+      "x2": 300,
+      "y2": 300,
+      "fishIds": [
+        3,
+        5,
+        19,
+        25,
+        26,
+        39,
+        40,
+        43,
+        52,
+        59,
+        64,
+        70,
+        84,
+        92,
+        94,
+        100,
+        102,
+        111,
+        126,
+        128,
+        162,
+        163,
+        234,
+        251
+      ]
+    },
+    {
+      "id": 13,
+      "gameId": 7,
+      "x1": 0,
+      "y1": 0,
+      "x2": 205,
+      "y2": 205,
+      "fishIds": [
+        12,
+        22,
+        25,
+        53,
+        76,
+        84,
+        88,
+        94,
+        96,
+        137,
+        140,
+        142,
+        143,
+        199,
+        229,
+        230,
+        231,
+        232,
+        233,
+        234,
+        241,
+        242,
+        243,
+        244,
+        253
+      ]
+    },
+    {
+      "id": 14,
+      "gameId": 22,
+      "x1": 0,
+      "y1": 0,
+      "x2": 200,
+      "y2": 200,
+      "fishIds": [
+        12,
+        14,
+        35,
+        37,
+        53,
+        61,
+        73,
+        80,
+        102,
+        124,
+        199,
+        211,
+        260,
+        292,
+        293,
+        294,
+        295
+      ]
+    },
+    {
+      "id": 15,
+      "gameId": 4,
+      "x1": 0,
+      "y1": 0,
+      "x2": 400,
+      "y2": 400,
+      "fishIds": [
+        12,
+        14,
+        17,
+        18,
+        19,
+        22,
+        33,
+        35,
+        37,
+        39,
+        41,
+        48,
+        54,
+        61,
+        64,
+        74,
+        75,
+        80,
+        82,
+        88,
+        93,
+        103,
+        109,
+        206,
+        207,
+        211,
+        222,
+        260,
+        271,
+        272,
+        273
+      ]
+    },
+    {
+      "id": 16,
+      "gameId": 9,
+      "x1": 0,
+      "y1": 0,
+      "x2": 800,
+      "y2": 800,
+      "fishIds": [
+        2,
+        3,
+        4,
+        12,
+        17,
+        20,
+        22,
+        25,
+        34,
+        35,
+        39,
+        41,
+        53,
+        56,
+        64,
+        76,
+        78,
+        84,
+        87,
+        88,
+        94,
+        95,
+        102,
+        103,
+        111,
+        113,
+        118,
+        119,
+        120,
+        121,
+        124,
+        125,
+        127,
+        159,
+        211,
+        212
+      ]
+    },
+    {
+      "id": 17,
+      "gameId": 21,
+      "x1": 0,
+      "y1": 0,
+      "x2": 600,
+      "y2": 600,
+      "fishIds": [
+        1,
+        2,
+        3,
+        4,
+        11,
+        12,
+        17,
+        18,
+        20,
+        22,
+        24,
+        25,
+        26,
+        34,
+        39,
+        41,
+        48,
+        50,
+        53,
+        74,
+        76,
+        79,
+        82,
+        84,
+        87,
+        88,
+        90,
+        95,
+        100,
+        101,
+        102,
+        103,
+        125,
+        128,
+        159,
+        162,
+        194,
+        212,
+        223,
+        235,
+        290,
+        291
+      ]
+    },
+    {
+      "id": 18,
+      "gameId": 19,
+      "x1": 0,
+      "y1": 0,
+      "x2": 600,
+      "y2": 600,
+      "fishIds": [
+        1,
+        14,
+        16,
+        19,
+        21,
+        22,
+        23,
+        24,
+        33,
+        35,
+        45,
+        47,
+        48,
+        49,
+        50,
+        51,
+        53,
+        54,
+        57,
+        60,
+        61,
+        64,
+        67,
+        68,
+        70,
+        75,
+        86,
+        87,
+        88,
+        89,
+        102,
+        103,
+        109,
+        211,
+        269
+      ]
+    },
+    {
+      "id": 19,
+      "gameId": 17,
+      "x1": 0,
+      "y1": 0,
+      "x2": 700,
+      "y2": 700,
+      "fishIds": [
+        13,
+        14,
+        19,
+        35,
+        37,
+        48,
+        53,
+        61,
+        64,
+        75,
+        93,
+        97,
+        109,
+        207,
+        246,
+        250,
+        254,
+        255,
+        256,
+        258,
+        259
+      ]
+    },
+    {
+      "id": 20,
+      "gameId": 18,
+      "x1": 0,
+      "y1": 0,
+      "x2": 410,
+      "y2": 410,
+      "fishIds": [
+        3,
+        9,
+        15,
+        17,
+        19,
+        25,
+        34,
+        39,
+        41,
+        43,
+        53,
+        70,
+        76,
+        84,
+        100,
+        101,
+        102,
+        164,
+        173,
+        188,
+        191,
+        193,
+        194,
+        195,
+        196,
+        198,
+        200,
+        201,
+        202,
+        203,
+        204,
+        205
+      ]
+    },
+    {
+      "id": 21,
+      "gameId": 10,
+      "x1": 0,
+      "y1": 0,
+      "x2": 800,
+      "y2": 800,
+      "fishIds": [
+        2,
+        6,
+        9,
+        29,
+        50,
+        56,
+        60,
+        72,
+        78,
+        79,
+        87,
+        125,
+        140,
+        194,
+        223,
+        229,
+        230,
+        231,
+        235,
+        238,
+        239,
+        240,
+        296,
+        297,
+        298,
+        299,
+        300
+      ]
+    },
+    {
+      "id": 22,
+      "gameId": null,
+      "x1": 0,
+      "y1": 0,
+      "x2": 820,
+      "y2": 820,
+      "fishIds": [
+        16,
+        42,
+        114,
+        130,
+        136,
+        137,
+        138,
+        140,
+        142,
+        144,
+        148,
+        151,
+        152,
+        154,
+        166,
+        207,
+        219,
+        232,
+        233,
+        252,
+        253,
+        283,
+        309,
+        310,
+        311,
+        312,
+        319,
+        324,
+        325,
+        326,
+        327,
+        345
+      ]
+    },
+    {
+      "id": 23,
+      "gameId": 28,
+      "x1": 0,
+      "y1": 0,
+      "x2": 400,
+      "y2": 400,
+      "fishIds": [
+        13,
+        14,
+        16,
+        19,
+        33,
+        35,
+        39,
+        48,
+        53,
+        60,
+        61,
+        64,
+        73,
+        75,
+        80,
+        86,
+        93,
+        103,
+        109,
+        207,
+        211,
+        273,
+        323
+      ]
+    },
+    {
+      "id": 24,
+      "gameId": null,
+      "x1": 0,
+      "y1": 0,
+      "x2": 820,
+      "y2": 820,
+      "fishIds": [
+        136,
+        137,
+        142,
+        151,
+        232,
+        233,
+        241,
+        242,
+        243,
+        252,
+        253,
+        276,
+        278,
+        279,
+        280,
+        281,
+        282,
+        283,
+        284,
+        285,
+        286,
+        287,
+        288,
+        289,
+        320
+      ]
+    },
+    {
+      "id": 25,
+      "gameId": 29,
+      "x1": 0,
+      "y1": 0,
+      "x2": 820,
+      "y2": 820,
+      "fishIds": [
+        5,
+        25,
+        26,
+        34,
+        39,
+        53,
+        84,
+        88,
+        94,
+        102,
+        126,
+        162,
+        212,
+        237,
+        328,
+        329,
+        330,
+        331,
+        333,
+        334,
+        335,
+        336,
+        337,
+        338,
+        339,
+        340
+      ]
+    },
+    {
+      "id": 26,
+      "gameId": 24,
+      "x1": 0,
+      "y1": 0,
+      "x2": 820,
+      "y2": 820,
+      "fishIds": [
+        42,
+        114,
+        130,
+        131,
+        133,
+        134,
+        136,
+        138,
+        141,
+        142,
+        144,
+        151,
+        152,
+        154,
+        166,
+        219,
+        245,
+        252,
+        253,
+        283,
+        309,
+        311,
+        312,
+        313,
+        314,
+        315,
+        316
+      ]
+    },
+    {
+      "id": 27,
+      "gameId": 13,
+      "x1": 0,
+      "y1": 0,
+      "x2": 400,
+      "y2": 400,
+      "fishIds": [
+        5,
+        16,
+        35,
+        37,
+        48,
+        61,
+        93,
+        94,
+        117,
+        126,
+        139,
+        161,
+        185,
+        207,
+        208,
+        225,
+        226,
+        227,
+        228,
+        234,
+        237,
+        260,
+        261,
+        262,
+        263,
+        264,
+        265,
+        266,
+        267,
+        268
+      ]
+    },
+    {
+      "id": 28,
+      "gameId": 16,
+      "x1": 0,
+      "y1": 0,
+      "x2": 400,
+      "y2": 400,
+      "fishIds": [
+        14,
+        23,
+        25,
+        31,
+        45,
+        47,
+        48,
+        50,
+        51,
+        53,
+        54,
+        57,
+        60,
+        64,
+        67,
+        68,
+        87,
+        89,
+        102,
+        185
+      ]
+    },
+    {
+      "id": 29,
+      "gameId": 23,
+      "x1": 0,
+      "y1": 0,
+      "x2": 410,
+      "y2": 410,
+      "fishIds": [
+        26,
+        41,
+        58,
+        62,
+        71,
+        91,
+        94,
+        100,
+        128,
+        162,
+        172,
+        173,
+        178,
+        179,
+        180,
+        181,
+        183,
+        198,
+        203,
+        217,
+        218,
+        270,
+        301,
+        302,
+        303,
+        304,
+        305,
+        306,
+        307
+      ]
+    },
+    {
+      "id": 30,
+      "gameId": 101,
+      "x1": 0,
+      "y1": 0,
+      "x2": 200,
+      "y2": 200,
+      "fishIds": [
+        11,
+        24,
+        25,
+        26,
+        41,
+        64,
+        71,
+        95,
+        102
+      ]
+    },
+    {
+      "id": 31,
+      "gameId": 100,
+      "x1": 0,
+      "y1": 0,
+      "x2": 100,
+      "y2": 100,
+      "fishIds": [
+        11,
+        12,
+        17,
+        18,
+        24,
+        26,
+        34,
+        35,
+        39,
+        48,
+        53,
+        64,
+        73,
+        74,
+        84,
+        88,
+        95,
+        101,
+        102,
+        159,
+        162,
+        206,
+        211
+      ]
+    },
+    {
+      "id": 32,
+      "gameId": 180,
+      "x1": null,
+      "y1": null,
+      "x2": null,
+      "y2": null,
+      "fishIds": [
+        14,
+        33,
+        37,
+        39,
+        48,
+        54,
+        74,
+        75,
+        80,
+        82,
+        109,
+        211,
+        273,
+        274,
+        275
+      ]
+    },
+    {
+      "id": 33,
+      "gameId": 185,
+      "x1": null,
+      "y1": null,
+      "x2": null,
+      "y2": null,
+      "fishIds": [
+        114,
+        115,
+        130,
+        133,
+        134,
+        137,
+        142,
+        144,
+        145,
+        148,
+        151,
+        153,
+        166,
+        219,
+        252,
+        308,
+        309
+      ]
+    },
+    {
+      "id": 34,
+      "gameId": 15,
+      "x1": 0,
+      "y1": 0,
+      "x2": 200,
+      "y2": 200,
+      "fishIds": [
+        15,
+        59,
+        71,
+        84,
+        99,
+        107,
+        126,
+        173,
+        251,
+        321,
+        322,
+        341,
+        346,
+        347,
+        348,
+        349,
+        350,
+        351,
+        354,
+        355
+      ]
+    },
+    {
+      "id": 35,
+      "gameId": 27,
+      "x1": 0,
+      "y1": 0,
+      "x2": 200,
+      "y2": 200,
+      "fishIds": [
+        14,
+        19,
+        37,
+        64,
+        73,
+        109,
+        211,
+        260,
+        273,
+        293,
+        294
+      ]
+    }
+  ]
+}
