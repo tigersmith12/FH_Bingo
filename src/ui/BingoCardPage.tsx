@@ -112,7 +112,8 @@ function BingoSquare({
   onToggle: () => void;
 }) {
   // When Latin names are on we never load real textures — show the ? fish instead.
-  const texUrl = preferLatin ? null : useTextureUrl(fs, texPath, fallbackTexPath, publicTexUrl, publicFallbackTexUrl);
+  const texUrlFromFs = useTextureUrl(fs, texPath, fallbackTexPath, publicTexUrl, publicFallbackTexUrl);
+  const texUrl = preferLatin ? null : texUrlFromFs;
   const [imgFailed, setImgFailed] = useState(false);
   const [triedFallback, setTriedFallback] = useState(false);
 
