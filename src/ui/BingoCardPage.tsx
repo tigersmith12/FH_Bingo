@@ -159,16 +159,12 @@ function BingoSquare({
               }}
             />
           ) : (
-            preferLatin && publicUnknownTexUrl ? (
-              <img
-                className="bingo-thumb"
-                src={publicUnknownTexUrl}
-                alt=""
-                loading="lazy"
-              />
-            ) : (
-              <span className="bingo-thumb-placeholder" aria-hidden="true">🐟</span>
-            )
+            <img
+              className="bingo-thumb"
+              src={publicUnknownTexUrl ?? `./assets/unknown-fish/unknown-0.png`}
+              alt=""
+              loading="lazy"
+            />
           )}
           <span className="bingo-label">{label}</span>
         </>
@@ -316,13 +312,11 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
     ctx.fillStyle = '#0d1117';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Preload unknown-fish placeholders when Latin names are on
+    // Preload unknown-fish placeholders (used as fallback when textures are missing)
     const unknownImgs: HTMLImageElement[] = [];
-    if (preferLatin) {
-      for (let i = 0; i < 2; i++) {
-        const img = await loadImage(`./assets/unknown-fish/unknown-${i}.png`);
-        if (img) unknownImgs.push(img);
-      }
+    for (let i = 0; i < 2; i++) {
+      const img = await loadImage(`./assets/unknown-fish/unknown-${i}.png`);
+      if (img) unknownImgs.push(img);
     }
 
     // Border
@@ -400,10 +394,21 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
             }
           }
 
-            if (preferLatin && unknownImgs.length > 0) {
-              const unknownImg = unknownImgs[(cell.sizeVariant ?? 0) % unknownImgs.length];
-              if (unknownImg) {
-                ctx.drawImage(unknownImg, x + lineWidth + 4, y + lineWidth + 4, inner - 8, inner - 8);
+            if (texUrl) {
+              const img = await loadImage(texUrl);
+              if (img) {
+                ctx.drawImage(img, x + lineWidth + 4, y + lineWidth + 4, inner - 8, inner - 8);
+              } else if (unknownImgs.length > 0) {
+                const unknownImg = unknownImgs[(cell.sizeVariant ?? 0) % unknownImgs.length];
+                if (unknownImg) {
+                  ctx.drawImage(unknownImg, x + lineWidth + 4, y + lineWidth + 4, inner - 8, inner - 8);
+                } else {
+                  ctx.fillStyle = '#ffffff';
+                  ctx.font = '32px system-ui, sans-serif';
+                  ctx.textAlign = 'center';
+                  ctx.textBaseline = 'middle';
+                  ctx.fillText('🐟', x + cellSize / 2, y + cellSize / 2 + 4);
+                }
               } else {
                 ctx.fillStyle = '#ffffff';
                 ctx.font = '32px system-ui, sans-serif';
@@ -411,10 +416,10 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
                 ctx.textBaseline = 'middle';
                 ctx.fillText('🐟', x + cellSize / 2, y + cellSize / 2 + 4);
               }
-            } else if (texUrl) {
-              const img = await loadImage(texUrl);
-              if (img) {
-                ctx.drawImage(img, x + lineWidth + 4, y + lineWidth + 4, inner - 8, inner - 8);
+            } else if (unknownImgs.length > 0) {
+              const unknownImg = unknownImgs[(cell.sizeVariant ?? 0) % unknownImgs.length];
+              if (unknownImg) {
+                ctx.drawImage(unknownImg, x + lineWidth + 4, y + lineWidth + 4, inner - 8, inner - 8);
               } else {
                 ctx.fillStyle = '#ffffff';
                 ctx.font = '32px system-ui, sans-serif';
@@ -705,7 +710,7 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
               ? `./local-assets/Textures/Fish/${species.gameId}_${cell.sizeVariant}.png`
               : publicFallbackTexUrl;
           const publicUnknownTexUrl =
-            preferLatin ? `./assets/unknown-fish/unknown-${cell.sizeVariant ?? 0}.png` : null;
+            species ? `./assets/unknown-fish/unknown-${cell.sizeVariant ?? 0}.png` : null;
           return (
             <BingoSquare
               key={`${card.seed}-${index}`}
