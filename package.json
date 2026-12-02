@@ -22,7 +22,8 @@
     "dev": "vite",
     "build": "tsc -p tsconfig.json && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "names:verify": "node --experimental-strip-types scripts/verify-localization.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

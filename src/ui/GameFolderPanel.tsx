@@ -5,31 +5,45 @@ import {
   FALLBACK_MOUNTS,
   LocalFsError,
   discoverLanguages,
+  loadLanguageFiles,
   textureCoverage,
   verifyGameLayout,
   type LocalFs,
   type MountedFileList,
   type TextureCoverage,
 } from '../local/localFs.ts';
+import {
+  describeLanguages,
+  nameCoverage,
+  parseLocalization,
+  type LanguageOption,
+  type LocalizationTables,
+  type NameCoverage,
+} from '../local/localization.ts';
 import { mountFromInput, mountsToLocalFs, pickGameFolder, supportsDirectoryPicker } from '../local/picker.ts';
 import { SETTINGS_KEYS, browserStorage, readSetting, writeSetting } from '../state/settings.ts';
 
 const PATHS = gamePaths();
 
-type Status =
-  | { state: 'idle' }
-  | { state: 'picking' }
-  | { state: 'error'; message: string }
-  | {
-      state: 'ready';
-      fs: LocalFs;
-      languages: string[];
-      language: string;
-      coverage: TextureCoverage | null;
-    };
+type NamesState =
+  | { status: 'loading' }
+  | { status: 'ready'; tables: LocalizationTables; coverage: NameCoverage | null }
+  | { status: 'error'; message: string };
+
+interface Ready {
+  fs: LocalFs;
+  languages: LanguageOption[];
+  language: string;
+  textures: TextureCoverage | null;
+  names: NamesState;
+}
+
+type Status = { state: 'idle' } | { state: 'picking' } | { state: 'error'; message: string } | { state: 'ready'; ready: Ready };
 
 interface Props {
   catalog: Catalog | null;
+  /** Called whenever names for the chosen language are (re)loaded — the grid will consume these. */
+  onNamesLoaded?: (ready: Ready) => void;
 }
 
 function describeError(error: unknown): string {
@@ -37,32 +51,56 @@ function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** Verify → discover languages → count textures. Throws (LocalFsError) on any problem. */
-async function inspect(fs: LocalFs, catalog: Catalog | null, preferredLanguage: string | null): Promise<Status> {
+/** Verify → discover languages (+ labels) → count textures. Throws on any problem. */
+async function inspect(fs: LocalFs, catalog: Catalog | null): Promise<Ready> {
   await verifyGameLayout(fs, PATHS);
-  const languages = await discoverLanguages(fs, PATHS);
-  if (languages.length === 0) {
+  const folders = await discoverLanguages(fs, PATHS);
+  if (folders.length === 0) {
     throw new LocalFsError(
       'NOT_A_GAME_INSTALL',
       'No language folders with fishLang.txt and maps.txt were found under theFisher_Data/StreamingAssets/Localization.',
     );
   }
-  const language = preferredLanguage && languages.includes(preferredLanguage) ? preferredLanguage : languages[0];
-  if (language === undefined) throw new LocalFsError('NOT_A_GAME_INSTALL', 'No languages found.');
-  const coverage = catalog ? await textureCoverage(fs, PATHS, catalog) : null;
-  return { state: 'ready', fs, languages, language, coverage };
+  const languages = await describeLanguages(fs, PATHS, folders);
+  const preferred = readSetting(browserStorage(), SETTINGS_KEYS.gameLanguage);
+  const language =
+    preferred && languages.some((option) => option.folder === preferred)
+      ? preferred
+      : (languages[0]?.folder ?? '');
+  const textures = catalog ? await textureCoverage(fs, PATHS, catalog) : null;
+  return { fs, languages, language, textures, names: { status: 'loading' } };
 }
 
-export function GameFolderPanel({ catalog }: Props) {
+/** Reads and parses the three files of the chosen language; never another language. */
+async function loadNames(fs: LocalFs, language: string, catalog: Catalog | null): Promise<NamesState> {
+  try {
+    const files = await loadLanguageFiles(fs, PATHS, language);
+    const { tables } = parseLocalization(files);
+    return { status: 'ready', tables, coverage: catalog ? nameCoverage(tables, catalog) : null };
+  } catch (error) {
+    return { status: 'error', message: describeError(error) };
+  }
+}
+
+export function GameFolderPanel({ catalog, onNamesLoaded }: Props) {
   const [status, setStatus] = useState<Status>({ state: 'idle' });
   const [canPick] = useState(() => supportsDirectoryPicker());
   const fallbackMounts = useRef<(MountedFileList | null)[]>(FALLBACK_MOUNTS.map(() => null));
   const [fallbackCount, setFallbackCount] = useState(0);
 
+  async function loadNamesInto(ready: Ready): Promise<void> {
+    const names = await loadNames(ready.fs, ready.language, catalog);
+    const next: Ready = { ...ready, names };
+    setStatus({ state: 'ready', ready: next });
+    if (names.status === 'ready') onNamesLoaded?.(next);
+  }
+
   async function inspectAndSet(fs: LocalFs): Promise<void> {
     setStatus({ state: 'picking' });
     try {
-      setStatus(await inspect(fs, catalog, readSetting(browserStorage(), SETTINGS_KEYS.gameLanguage)));
+      const ready = await inspect(fs, catalog);
+      setStatus({ state: 'ready', ready });
+      await loadNamesInto(ready);
     } catch (error) {
       setStatus({ state: 'error', message: describeError(error) });
     }
@@ -81,8 +119,7 @@ export function GameFolderPanel({ catalog }: Props) {
   }
 
   function onFallbackInput(subpath: string, index: number, files: FileList | null): void {
-    fallbackMounts.current[index] =
-      files && files.length > 0 ? mountFromInput(subpath, files) : null;
+    fallbackMounts.current[index] = files && files.length > 0 ? mountFromInput(subpath, files) : null;
     const count = fallbackMounts.current.filter((mount) => mount !== null).length;
     setFallbackCount(count);
     if (count === FALLBACK_MOUNTS.length) void inspectAndSet(mountsToLocalFs(fallbackMounts.current));
@@ -90,10 +127,15 @@ export function GameFolderPanel({ catalog }: Props) {
 
   function onLanguageChange(language: string): void {
     writeSetting(browserStorage(), SETTINGS_KEYS.gameLanguage, language);
-    setStatus((current) => (current.state === 'ready' ? { ...current, language } : current));
+    if (status.state !== 'ready') return;
+    const next: Ready = { ...status.ready, language, names: { status: 'loading' } };
+    setStatus({ state: 'ready', ready: next });
+    void loadNamesInto(next);
   }
 
-  const ready = status.state === 'ready' ? status : null;
+  const ready = status.state === 'ready' ? status.ready : null;
+  const names = ready?.names;
+  const selected = ready?.languages.find((option) => option.folder === ready.language);
 
   return (
     <section className="card" aria-labelledby="game-folder-heading">
@@ -135,24 +177,42 @@ export function GameFolderPanel({ catalog }: Props) {
 
       {ready && (
         <div className="status-block" role="status">
-          <p className="ok">✓ Fisher Online install found</p>
+          <p className="ok">
+            ✓ Fisher Online install found — {ready.languages.length} language{ready.languages.length === 1 ? '' : 's'}
+          </p>
           <label className="field">
             <span>Language</span>
             <select value={ready.language} onChange={(event) => onLanguageChange(event.target.value)}>
-              {ready.languages.map((language) => (
-                <option key={language} value={language}>
-                  {language}
+              {ready.languages.map((option) => (
+                <option key={option.folder} value={option.folder}>
+                  {option.label}
                 </option>
               ))}
             </select>
           </label>
-          {ready.coverage && (
+
+          {ready.textures && (
             <p>
-              Textures found: fish {ready.coverage.fish.found}/{ready.coverage.fish.total} · maps{' '}
-              {ready.coverage.maps.found}/{ready.coverage.maps.total}
-              {(ready.coverage.fish.found < ready.coverage.fish.total ||
-                ready.coverage.maps.found < ready.coverage.maps.total) &&
+              Textures: fish {ready.textures.fish.found}/{ready.textures.fish.total} · maps{' '}
+              {ready.textures.maps.found}/{ready.textures.maps.total}
+              {(ready.textures.fish.found < ready.textures.fish.total ||
+                ready.textures.maps.found < ready.textures.maps.total) &&
                 ' — some textures are missing from this install'}
+            </p>
+          )}
+
+          {names?.status === 'loading' && <p>Loading names ({selected?.label ?? ready.language})…</p>}
+          {names?.status === 'error' && (
+            <p className="error" role="alert">
+              Could not read the {selected?.label ?? ready.language} files: {names.message}
+            </p>
+          )}
+          {names?.status === 'ready' && names.coverage && (
+            <p>
+              Names ({selected?.label ?? ready.language}): fish {names.coverage.fish.named}/
+              {names.coverage.fish.total} · maps {names.coverage.maps.named}/{names.coverage.maps.total}
+              {names.coverage.fish.named < names.coverage.fish.total &&
+                ` — ${names.coverage.fish.total - names.coverage.fish.named} fish show their Latin name instead`}
             </p>
           )}
         </div>
