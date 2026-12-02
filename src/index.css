@@ -290,6 +290,129 @@ button:focus-visible {
   color: var(--muted);
 }
 
+.bingo-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.bingo-header h2 {
+  margin: 0;
+}
+
+.bingo-meta {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.bingo-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+  margin-bottom: 1rem;
+}
+
+.control-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+}
+
+.control-field select,
+.control-field input {
+  padding: 0.4rem 0.6rem;
+  border-radius: 6px;
+  border: 1px solid var(--border, #444);
+  background: var(--bg, #111);
+  color: inherit;
+  font: inherit;
+}
+
+.bingo-note {
+  margin: 0 0 0.75rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.bingo-banner {
+  padding: 0.65rem 0.9rem;
+  margin-bottom: 1rem;
+  border-radius: 8px;
+  background: rgba(46, 160, 67, 0.2);
+  border: 1px solid var(--ok, #2ea043);
+  color: var(--ok, #2ea043);
+  font-weight: 600;
+}
+
+.bingo-grid {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.bingo-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.5rem 0.35rem;
+  min-height: 5.5rem;
+  border-radius: 8px;
+  border: 1px solid var(--border, #444);
+  background: rgba(255, 255, 255, 0.03);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: center;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.bingo-cell:hover:not(:disabled) {
+  border-color: var(--accent, #58a6ff);
+}
+
+.bingo-cell.is-marked {
+  background: rgba(46, 160, 67, 0.22);
+  border-color: var(--ok, #2ea043);
+}
+
+.bingo-cell.is-winning {
+  box-shadow: 0 0 0 2px var(--ok, #2ea043);
+}
+
+.bingo-cell.is-free {
+  cursor: default;
+}
+
+.bingo-free-badge {
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--ok, #2ea043);
+}
+
+.bingo-thumb {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+}
+
+.bingo-thumb-placeholder {
+  font-size: 1.5rem;
+  line-height: 48px;
+}
+
+.bingo-label {
+  font-size: 0.78rem;
+  line-height: 1.2;
+  word-break: break-word;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;

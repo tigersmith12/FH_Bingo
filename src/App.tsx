@@ -3,6 +3,7 @@ import { parseCatalog } from './domain/catalog.ts';
 import type { Catalog } from './domain/types.ts';
 import { useGameFolder } from './state/useGameFolder.ts';
 import { AssetGalleryPage } from './ui/AssetGalleryPage.tsx';
+import { BingoCardPage } from './ui/BingoCardPage.tsx';
 import { GameFolderPanel } from './ui/GameFolderPanel.tsx';
 import { routeHref, type Route } from './ui/hashRoute.ts';
 import { useHashRoute } from './ui/useHashRoute.ts';
@@ -27,6 +28,7 @@ async function loadCatalog(signal: AbortSignal): Promise<Catalog> {
 
 const NAV: readonly { route: Route; label: string }[] = [
   { route: 'home', label: 'Home' },
+  { route: 'card', label: 'Bingo Card' },
   { route: 'gallery', label: 'Assets & names' },
 ];
 
@@ -104,6 +106,19 @@ export default function App() {
                 <li>Map-scope card sizes: owner decision pending (5×5 fits 17 of 32 maps)</li>
               </ul>
             </section>
+          </>
+        )}
+
+        {route === 'card' && catalog && (
+          <>
+            <GameFolderPanel game={game} />
+            <BingoCardPage catalog={catalog} game={game} />
+          </>
+        )}
+        {route === 'card' && !catalog && (
+          <>
+            <GameFolderPanel game={game} />
+            <CatalogCard status={catalogStatus} />
           </>
         )}
 
