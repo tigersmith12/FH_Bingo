@@ -46,6 +46,16 @@ public class BingoMod : MelonMod
             LoggerInstance.Warning("[FH_BingoMod] Failed to load settings: " + ex.Message);
         }
 
+        // Ensure an EventSystem exists so UI input events (clicks, dropdowns, toggles) are dispatched
+        if (UnityEngine.Object.FindObjectOfType<UnityEngine.EventSystems.EventSystem>() == null)
+        {
+            var esGo = new GameObject("EventSystem");
+            esGo.AddComponent<UnityEngine.EventSystems.EventSystem>();
+            esGo.AddComponent<UnityEngine.EventSystems.StandaloneInputModule>();
+            UnityEngine.Object.DontDestroyOnLoad(esGo);
+            LoggerInstance.Msg("[FH_BingoMod] Created EventSystem for UI input.");
+        }
+
         // Initialize settings UI
         _settingsUI = new SettingsUI(this, _settings);
 

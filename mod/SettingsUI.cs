@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace FH_BingoMod;
@@ -315,8 +316,9 @@ public class SettingsUI
         txt.alignment = TextAnchor.MiddleCenter;
         txt.color = Color.white;
         txtGo.transform.SetParent(go.transform, false);
-        // TODO: wire up Button.onClick — UnityEngine.Events.UnityAction is not a real .NET delegate in IL2CPP
-        // Settings buttons (Save/Cancel) are visual only until click handling is implemented.
+        // Wire up click via ClickHandler (IPointerClickHandler) since UnityAction is not a real delegate in IL2CPP
+        var clickHandler = go.AddComponent<BingoUI.ClickHandler>();
+        clickHandler.OnClick = onClick;
         var rt = go.GetComponent<RectTransform>();
         rt.sizeDelta = new Vector2(140, 32);
         return btn;

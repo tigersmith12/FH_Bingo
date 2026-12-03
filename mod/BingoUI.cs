@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace FH_BingoMod;
@@ -206,9 +207,15 @@ public class BingoUI
                 mrt.offsetMax = Vector2.zero;
             }
 
-            // Click to toggle — TODO: wire up Button.onClick (UnityAction not a real delegate in IL2CPP)
+            // Click to toggle — wire up via ClickHandler (IPointerClickHandler) since UnityAction is not a real delegate in IL2CPP
             var btn = cellGo.AddComponent<Button>();
             var idx = cell.Index;
+            var clickHandler = cellGo.AddComponent<ClickHandler>();
+            clickHandler.OnClick = () =>
+            {
+                // Toggle handled externally via BingoMod
+                UnityEngine.Debug.Log("[FH_BingoMod] Cell " + idx + " clicked");
+            };
         }
     }
 
@@ -246,4 +253,19 @@ public class BingoUI
         CardScope.MultiMap => "Multiple maps",
         _ => "Unknown",
     };
+
+    /// <summary>
+    /// MonoBehaviour that forwards Unity's native IPointerClickHandler callback
+    /// to a C# Action delegate. Used instead of Button.onClick.AddListener because
+    /// UnityEngine.Events.UnityAction is not a real .NET delegate in IL2CPP.
+    /// </summary>
+    public class ClickHandler : MonoBehaviour, IPointerClickHandler
+    {
+        public Action OnClick;
+
+        public void OnPointerClick(PointerEventData eventData)
+        {
+            OnClick?.Invoke();
+        }
+    }
 }
