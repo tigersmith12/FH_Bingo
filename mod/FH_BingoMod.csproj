@@ -64,6 +64,10 @@
   </Target>
 
   <ItemGroup>
+    <PackageReference Include="System.Text.Json" Version="8.0.4" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Reference Include="UnityEngine.CoreModule">
       <HintPath>$(GameInstallPath)\MelonLoader\UnityEngine.CoreModule.dll</HintPath>
       <Private>false</Private>

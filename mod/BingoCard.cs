@@ -11,11 +11,11 @@ namespace FH_BingoMod;
 /// </summary>
 public class BingoCard
 {
-    public int Size { get; init; }
-    public CardScope Scope { get; init; }
-    public uint Seed { get; init; }
-    public List<BingoCell> Cells { get; init; } = new();
-    public DateTime GeneratedAt { get; init; } = DateTime.UtcNow;
+    public int Size { get; set; }
+    public CardScope Scope { get; set; }
+    public uint Seed { get; set; }
+    public List<BingoCell> Cells { get; set; } = new();
+    public DateTime GeneratedAt { get; set; } = DateTime.UtcNow;
 
     public bool IsBlackout => Cells.All(c => c.IsFree || c.Marked);
     public int DaubedCount => Cells.Count(c => c.Marked);
@@ -24,10 +24,10 @@ public class BingoCard
 
 public class BingoCell
 {
-    public int Index { get; init; }
-    public int? SpeciesId { get; init; } // null = FREE centre on odd sizes
-    public int? MapId { get; init; }     // optional map scope filter
-    public int? SizeVariant { get; init; } // 0..4 = Tiny..Trophy
+    public int Index { get; set; }
+    public int? SpeciesId { get; set; } // null = FREE centre on odd sizes
+    public int? MapId { get; set; }     // optional map scope filter
+    public int? SizeVariant { get; set; } // 0..4 = Tiny..Trophy
     public bool Marked { get; set; }
     public bool IsFree => SpeciesId is null;
 }
