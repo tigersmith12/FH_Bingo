@@ -126,7 +126,20 @@ public class BingoMod : MelonMod
     {
         if (_ui != null) return;
 
-        _ui = _uiHost.AddComponent<BingoUI>();
+        if (_uiHost == null)
+        {
+            _uiHost = new GameObject("FH_BingoMod_UIHost");
+            UnityEngine.Object.DontDestroyOnLoad(_uiHost);
+        }
+
+        try
+        {
+            _ui = _uiHost.AddComponent<BingoUI>();
+        }
+        catch (Exception ex)
+        {
+            LoggerInstance.Error("[FH_BingoMod] Failed to add BingoUI component: " + ex.Message);
+        }
     }
 
     /// <summary>
