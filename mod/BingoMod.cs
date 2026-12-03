@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Web.Script.Serialization;
 using MelonLoader;
 using UnityEngine;
 
@@ -272,13 +271,12 @@ public class BingoMod : MelonMod
         var fishNames = new Dictionary<int, string>();
         var mapNames = new Dictionary<int, string>();
 
-        var serializer = new JavaScriptSerializer();
         foreach (var file in cacheFiles)
         {
             try
             {
                 var json = File.ReadAllText(file);
-                var data = serializer.DeserializeObject(json) as Dictionary<string, object>;
+                var data = MiniJson.Decode(json) as Dictionary<string, object>;
                 if (data == null || !data.TryGetValue("mappings", out var mappingsObj)) continue;
 
                 var mappings = mappingsObj as List<object>;
@@ -384,24 +382,60 @@ public class BingoMod : MelonMod
         if (!File.Exists(path)) return;
 
         var json = File.ReadAllText(path);
-        var dto = new JavaScriptSerializer().Deserialize<ModSettingsDto>(json);
-        if (dto == null) return;
+        var obj = MiniJson.Decode(json) as Dictionary<string, object>;
+        if (obj == null) return;
 
         _settings = new ModSettings
         {
-            ScopeKind = (CardScope)Enum.Parse(typeof(CardScope), dto.ScopeKind, true),
-            MapId = dto.MapId,
-            SelectedMapIds = dto.SelectedMapIds ?? new List<int>(),
-            Size = dto.Size,
-            IncludeSizes = dto.IncludeSizes,
-            PreferLatin = dto.PreferLatin,
-            Seed = dto.Seed,
-            ToggleKey = (KeyCode)Enum.Parse(typeof(KeyCode), dto.ToggleKey, true),
-            DraftsFolderPath = string.IsNullOrWhiteSpace(dto.DraftsFolderPath)
+            ScopeKind = (CardScope)Enum.Parse(typeof(CardScope), GetStr(obj, "ScopeKind", "Global"), true),
+            MapId = GetInt(obj, "MapId", 0),
+            SelectedMapIds = GetIntList(obj, "SelectedMapIds"),
+            Size = GetInt(obj, "Size", 5),
+            IncludeSizes = GetBool(obj, "IncludeSizes", false),
+            PreferLatin = GetBool(obj, "PreferLatin", false),
+            Seed = GetStr(obj, "Seed", string.Empty),
+            ToggleKey = (KeyCode)Enum.Parse(typeof(KeyCode), GetStr(obj, "ToggleKey", "F1"), true),
+            DraftsFolderPath = string.IsNullOrWhiteSpace(GetStr(obj, "DraftsFolderPath", string.Empty))
                 ? ModSettings.DefaultDraftsPath
-                : dto.DraftsFolderPath,
-            AutoMarkEnabled = dto.AutoMarkEnabled,
+                : GetStr(obj, "DraftsFolderPath", ModSettings.DefaultDraftsPath),
+            AutoMarkEnabled = GetBool(obj, "AutoMarkEnabled", false),
         };
+    }
+
+    private static string GetStr(Dictionary<string, object> d, string key, string def)
+    {
+        if (d.TryGetValue(key, out var v) && v is string s) return s;
+        return def;
+    }
+
+    private static int GetInt(Dictionary<string, object> d, string key, int def)
+    {
+        if (d.TryGetValue(key, out var v))
+        {
+            if (v is int i) return i;
+            if (v is double dbl) return (int)dbl;
+        }
+        return def;
+    }
+
+    private static bool GetBool(Dictionary<string, object> d, string key, bool def)
+    {
+        if (d.TryGetValue(key, out var v) && v is bool b) return b;
+        return def;
+    }
+
+    private static List<int> GetIntList(Dictionary<string, object> d, string key)
+    {
+        var result = new List<int>();
+        if (d.TryGetValue(key, out var v) && v is System.Collections.IList list)
+        {
+            foreach (var item in list)
+            {
+                if (item is int i) result.Add(i);
+                else if (item is double dbl) result.Add((int)dbl);
+            }
+        }
+        return result;
     }
 
     public void SaveSettings()
@@ -412,21 +446,21 @@ public class BingoMod : MelonMod
             Directory.CreateDirectory(dir);
             var path = Path.Combine(dir, SettingsFileName);
 
-            var dto = new ModSettingsDto
+            var dto = new Dictionary<string, object>
             {
-                ScopeKind = _settings.ScopeKind.ToString(),
-                MapId = _settings.MapId,
-                SelectedMapIds = _settings.SelectedMapIds ?? new List<int>(),
-                Size = _settings.Size,
-                IncludeSizes = _settings.IncludeSizes,
-                PreferLatin = _settings.PreferLatin,
-                Seed = _settings.Seed,
-                ToggleKey = _settings.ToggleKey.ToString(),
-                DraftsFolderPath = _settings.DraftsFolderPath,
-                AutoMarkEnabled = _settings.AutoMarkEnabled,
+                ["ScopeKind"] = _settings.ScopeKind.ToString(),
+                ["MapId"] = _settings.MapId,
+                ["SelectedMapIds"] = _settings.SelectedMapIds ?? new List<int>(),
+                ["Size"] = _settings.Size,
+                ["IncludeSizes"] = _settings.IncludeSizes,
+                ["PreferLatin"] = _settings.PreferLatin,
+                ["Seed"] = _settings.Seed,
+                ["ToggleKey"] = _settings.ToggleKey.ToString(),
+                ["DraftsFolderPath"] = _settings.DraftsFolderPath,
+                ["AutoMarkEnabled"] = _settings.AutoMarkEnabled,
             };
 
-            var json = new JavaScriptSerializer().Serialize(dto);
+            var json = MiniJson.Encode(dto);
             File.WriteAllText(path, json);
         }
         catch (Exception ex)

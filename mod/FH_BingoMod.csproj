@@ -70,10 +70,6 @@
   </Target>
 
   <ItemGroup>
-    <Reference Include="System.Web.Extensions" />
-  </ItemGroup>
-
-  <ItemGroup>
     <!-- Il2Cpp mscorlib for Object type (needed by UnityEngine.CoreModule) -->
     <Reference Include="Il2Cppmscorlib">
       <HintPath>$(GameInstallPath)\MelonLoader\Il2CppAssemblies\Il2Cppmscorlib.dll</HintPath>

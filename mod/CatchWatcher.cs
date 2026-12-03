@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Web.Script.Serialization;
 
 namespace FH_BingoMod;
 
@@ -44,8 +43,7 @@ public static class CatchWatcher
     {
         try
         {
-            var serializer = new JavaScriptSerializer();
-            var obj = serializer.Deserialize<object>(text) as Dictionary<string, object>;
+            var obj = MiniJson.Decode(text) as Dictionary<string, object>;
             if (obj == null) return default;
 
             if (!obj.TryGetValue("snapshot", out var snapshotObj)) return default;
