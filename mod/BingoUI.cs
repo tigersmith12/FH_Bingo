@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Il2CppInterop.Runtime;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -26,14 +25,13 @@ public class BingoUI
     private Dictionary<int, string> _fishLatin = new();
     private Dictionary<int, string> _mapNames = new();
 
-    // Click listener polls for mouse clicks and dispatches to registered rect/action pairs
-    private UIClickListener _clickListener;
+    // Clickables registered here are polled from BingoMod.OnUpdate (no custom MonoBehaviour needed)
+    private readonly List<(RectTransform rect, Action onClick)> _clickables = new();
 
     public BingoUI()
     {
         _root = new GameObject("FH_Bingo_Overlay");
         UnityEngine.Object.DontDestroyOnLoad(_root);
-        _clickListener = _root.AddComponent(Il2CppType.Of<UIClickListener>()) as UIClickListener;
         CreateRoot();
     }
 
@@ -68,6 +66,29 @@ public class BingoUI
         }
     }
 
+    /// <summary>
+    /// Poll for mouse clicks and dispatch to registered RectTransform/Action pairs.
+    /// Called from BingoMod.OnUpdate each frame — no custom MonoBehaviour required.
+    /// </summary>
+    public void CheckClicks()
+    {
+        if (!Input.GetMouseButtonDown(0)) return;
+        foreach (var (rect, onClick) in _clickables.ToList())
+        {
+            if (rect != null &&
+                RectTransformUtility.RectangleContainsScreenPoint(rect, Input.mousePosition, null))
+            {
+                onClick?.Invoke();
+                break;
+            }
+        }
+    }
+
+    public void RegisterClickable(RectTransform rect, Action onClick)
+    {
+        _clickables.Add((rect, onClick));
+    }
+
     private void Rebuild()
     {
         if (_root != null)
@@ -77,7 +98,7 @@ public class BingoUI
         }
         _canvas = null;
         _grid = null;
-        _clickListener = _root.AddComponent(Il2CppType.Of<UIClickListener>()) as UIClickListener;
+        _clickables.Clear();
         CreateRoot();
         RenderCard();
     }
@@ -211,9 +232,9 @@ public class BingoUI
                 mrt.offsetMax = Vector2.zero;
             }
 
-            // Click to toggle — register with UIClickListener for IL2CPP-compatible input
+            // Click to toggle — register with clickables list (polled from BingoMod.OnUpdate)
             var idx = cell.Index;
-            _clickListener.Register(crt, () =>
+            RegisterClickable(crt, () =>
             {
                 UnityEngine.Debug.Log("[FH_BingoMod] Cell " + idx + " clicked");
             });
@@ -254,33 +275,4 @@ public class BingoUI
         CardScope.MultiMap => "Multiple maps",
         _ => "Unknown",
     };
-
-    /// <summary>
-    /// MonoBehaviour that polls for mouse clicks and dispatches to registered
-    /// RectTransform/Action pairs. Used instead of Button.onClick.AddListener because
-    /// UnityEngine.Events.UnityAction is not a real .NET delegate in IL2CPP.
-    /// </summary>
-    public class UIClickListener : MonoBehaviour
-    {
-        private List<(RectTransform rect, Action onClick)> _clickables = new();
-
-        public void Register(RectTransform rect, Action onClick)
-        {
-            _clickables.Add((rect, onClick));
-        }
-
-        private void Update()
-        {
-            if (!Input.GetMouseButtonDown(0)) return;
-            foreach (var (rect, onClick) in _clickables.ToList())
-            {
-                if (rect != null &&
-                    RectTransformUtility.RectangleContainsScreenPoint(rect, Input.mousePosition, null))
-                {
-                    onClick?.Invoke();
-                    break;
-                }
-            }
-        }
-    }
 }

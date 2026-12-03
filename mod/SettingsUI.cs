@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using Il2CppInterop.Runtime;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -28,8 +27,8 @@ public class SettingsUI
     private Toggle _preferLatinToggle = null;
     private Toggle _autoMarkToggle = null;
 
-    // Click listener for button interactions (IL2CPP-compatible, no UnityAction needed)
-    private BingoUI.UIClickListener _clickListener;
+    // Clickables registered here are polled from BingoMod.OnUpdate (no custom MonoBehaviour needed)
+    private readonly List<(RectTransform rect, Action onClick)> _clickables = new();
 
     public SettingsUI(BingoMod mod, ModSettings settings)
     {
@@ -37,7 +36,6 @@ public class SettingsUI
         _settings = settings;
         _root = new GameObject("FH_Bingo_Settings");
         UnityEngine.Object.DontDestroyOnLoad(_root);
-        _clickListener = _root.AddComponent(Il2CppType.Of<BingoUI.UIClickListener>()) as BingoUI.UIClickListener;
         CreateRoot();
     }
 
@@ -57,6 +55,29 @@ public class SettingsUI
             UnityEngine.Object.Destroy(_root);
             _root = null;
         }
+    }
+
+    /// <summary>
+    /// Poll for mouse clicks and dispatch to registered RectTransform/Action pairs.
+    /// Called from BingoMod.OnUpdate each frame — no custom MonoBehaviour required.
+    /// </summary>
+    public void CheckClicks()
+    {
+        if (!Input.GetMouseButtonDown(0)) return;
+        foreach (var (rect, onClick) in _clickables.ToList())
+        {
+            if (rect != null &&
+                RectTransformUtility.RectangleContainsScreenPoint(rect, Input.mousePosition, null))
+            {
+                onClick?.Invoke();
+                break;
+            }
+        }
+    }
+
+    public void RegisterClickable(RectTransform rect, Action onClick)
+    {
+        _clickables.Add((rect, onClick));
     }
 
     private void PopulateFields()
@@ -167,7 +188,7 @@ public class SettingsUI
         var trt = titleGo.GetComponent<RectTransform>();
         trt.sizeDelta = new Vector2(460, 40);
 
-        void AddField(string labelText, GameObject control, RectTransform controlRect)
+        void AddField(string labelText, GameObject control)
         {
             var row = new GameObject("Row");
             row.transform.SetParent(layout.transform, false);
@@ -198,35 +219,35 @@ public class SettingsUI
         {
             "All maps (Global)", "Single map", "Multiple maps"
         }, (int)_settings.ScopeKind);
-        AddField("Scope:", _scopeDropdown.gameObject, _scopeDropdown.GetComponent<RectTransform>());
+        AddField("Scope:", _scopeDropdown.gameObject);
 
         // Size dropdown
         _sizeDropdown = MakeDropdown(new[] { "3×3", "4×4", "5×5", "6×6", "7×7" },
             Array.IndexOf(new[] { 3, 4, 5, 6, 7 }, _settings.Size) < 0 ? 2 : Array.IndexOf(new[] { 3, 4, 5, 6, 7 }, _settings.Size));
-        AddField("Card size:", _sizeDropdown.gameObject, _sizeDropdown.GetComponent<RectTransform>());
+        AddField("Card size:", _sizeDropdown.gameObject);
 
         // Toggle key dropdown
         var keyOptions = new[] { "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12" };
         var keyIdx = Array.IndexOf(keyOptions, _settings.ToggleKey.ToString());
         if (keyIdx < 0) keyIdx = 0;
         _keyDropdown = MakeDropdown(keyOptions, keyIdx);
-        AddField("Toggle key:", _keyDropdown.gameObject, _keyDropdown.GetComponent<RectTransform>());
+        AddField("Toggle key:", _keyDropdown.gameObject);
 
         // Drafts folder path input
         _draftsPathInput = MakeInputField(_settings.DraftsFolderPath);
-        AddField("Drafts folder:", _draftsPathInput.gameObject, _draftsPathInput.GetComponent<RectTransform>());
+        AddField("Drafts folder:", _draftsPathInput.gameObject);
 
         // Checkboxes
         _includeSizesToggle = MakeToggle("Include fish sizes (Tiny–Trophy)", _settings.IncludeSizes);
-        AddField("", _includeSizesToggle.gameObject, _includeSizesToggle.GetComponent<RectTransform>());
+        AddField("", _includeSizesToggle.gameObject);
 
         _preferLatinToggle = MakeToggle("Show Latin names", _settings.PreferLatin);
-        AddField("", _preferLatinToggle.gameObject, _preferLatinToggle.GetComponent<RectTransform>());
+        AddField("", _preferLatinToggle.gameObject);
 
         _autoMarkToggle = MakeToggle("Auto-mark from FisherHUB drafts", _settings.AutoMarkEnabled);
-        AddField("", _autoMarkToggle.gameObject, _autoMarkToggle.GetComponent<RectTransform>());
+        AddField("", _autoMarkToggle.gameObject);
 
-        // Buttons
+        // Buttons — register with clickables list (polled from BingoMod.OnUpdate)
         var btnRow = new GameObject("ButtonRow");
         btnRow.transform.SetParent(layout.transform, false);
         var brl = btnRow.AddComponent<HorizontalLayoutGroup>();
@@ -239,11 +260,11 @@ public class SettingsUI
 
         var saveBtn = MakeButton("Save", () => { ApplyFields(); SetVisible(false); });
         saveBtn.transform.SetParent(btnRow.transform, false);
-        _clickListener.Register(saveBtn.GetComponent<RectTransform>(), () => { ApplyFields(); SetVisible(false); });
+        RegisterClickable(saveBtn.GetComponent<RectTransform>(), () => { ApplyFields(); SetVisible(false); });
 
         var cancelBtn = MakeButton("Cancel", () => SetVisible(false));
         cancelBtn.transform.SetParent(btnRow.transform, false);
-        _clickListener.Register(cancelBtn.GetComponent<RectTransform>(), () => SetVisible(false));
+        RegisterClickable(cancelBtn.GetComponent<RectTransform>(), () => SetVisible(false));
     }
 
     private Dropdown MakeDropdown(string[] options, int selectedIndex)
@@ -323,7 +344,7 @@ public class SettingsUI
         txt.alignment = TextAnchor.MiddleCenter;
         txt.color = Color.white;
         txtGo.transform.SetParent(go.transform, false);
-        // Button click handled by UIClickListener (UnityAction not a real delegate in IL2CPP)
+        // Button click handled by RegisterClickable + CheckClicks (UnityAction not a real delegate in IL2CPP)
         var rt = go.GetComponent<RectTransform>();
         rt.sizeDelta = new Vector2(140, 32);
         return btn;

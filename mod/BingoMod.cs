@@ -103,6 +103,12 @@ public class BingoMod : MelonMod
             LoggerInstance.Msg("[FH_BingoMod] Bingo card " + (visible ? "shown" : "hidden"));
         }
 
+        // Poll UI clicks (SettingsUI buttons, BingoUI cells) — no custom MonoBehaviour needed
+        if (_settingsUI != null)
+            _settingsUI.CheckClicks();
+        if (_ui != null)
+            _ui.CheckClicks();
+
         // Periodic draft scan
         if (_settings.AutoMarkEnabled && DateTime.UtcNow - _lastDraftScan >= _scanInterval)
         {
