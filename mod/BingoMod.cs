@@ -306,11 +306,28 @@ public class BingoMod : MelonMod
                     if (map == null) continue;
 
                     var ns = map["namespace"] as string;
-                    var gameIdStr = map["gameId"] as string;
                     var gameName = map["gameName"] as string;
                     var siteIdObj = map["siteId"];
 
-                    if (string.IsNullOrEmpty(gameIdStr) || !int.TryParse(gameIdStr, out var gameId)) continue;
+                    // gameId can be string or number in JSON
+                    int gameId;
+                    var gameIdRaw = map["gameId"];
+                    if (gameIdRaw is string gameIdStr)
+                    {
+                        if (!int.TryParse(gameIdStr, out gameId)) continue;
+                    }
+                    else if (gameIdRaw is double gameIdDbl)
+                    {
+                        gameId = (int)gameIdDbl;
+                    }
+                    else if (gameIdRaw is int gameIdInt)
+                    {
+                        gameId = gameIdInt;
+                    }
+                    else
+                    {
+                        continue;
+                    }
 
                     int catalogId = gameId; // fallback to gameId when siteId is null
                     if (siteIdObj != null)
