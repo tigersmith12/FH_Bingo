@@ -132,8 +132,8 @@ public class BingoUI : MonoBehaviour
         _grid.transform.SetParent(layout.transform, false);
         _grid.cellSize = new Vector2(CellSize, CellSize);
         _grid.spacing = new Vector2(4, 4);
-        _grid.startCorner = UnityEngine.UI.GridCorner.UpperLeft;
-        _grid.startAxis = UnityEngine.UI.GridAxis.Horizontal;
+        _grid.startCorner = GridLayoutGroup.Corner.UpperLeft;
+        _grid.startAxis = GridLayoutGroup.Axis.Horizontal;
         _grid.childAlignment = TextAnchor.MiddleCenter;
         var grt = _grid.GetComponent<RectTransform>();
         grt.sizeDelta = new Vector2(_card.Size * CellSize + (_card.Size - 1) * 4,
