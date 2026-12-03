@@ -342,6 +342,10 @@ public class BingoMod : MelonMod
 
         SetCatalogData(fishNames, new Dictionary<int, string>(), mapNames, gameIdToCatalogId);
         LoggerInstance.Msg("[FH_BingoMod] Catalog loaded: " + gameIdToCatalogId.Count + " fish mappings, " + mapNames.Count + " map mappings, " + _mapFishIds.Count + " maps with fish data.");
+
+        // Debug: log first 20 mapped gameIds for troubleshooting
+        var sample = gameIdToCatalogId.Keys.OrderBy(k => k).Take(20).ToList();
+        LoggerInstance.Msg("[FH_BingoMod] Sample gameId→catalogId: " + string.Join(", ", sample));
     }
 
     /// <summary>
