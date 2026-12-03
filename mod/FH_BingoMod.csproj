@@ -16,11 +16,16 @@
     Order:
       1. -p:GameInstallPath="..." (command line)
       2. FH_Bingo_GamePath environment variable
-      3. Common Steam library paths (Program Files, Program Files x86, D:, E:)
-      4. Folder name variants: TheFisher, TheFisher Online, theFisher Online, Fisher Online
+      3. Default Steam location: %ProgramFiles(x86)%\Steam\steamapps\common\theFisher Online
+      4. Other common Steam library paths
   -->
   <PropertyGroup Condition="'$(GameInstallPath)' == '' And '$(FH_Bingo_GamePath)' != ''">
     <GameInstallPath>$(FH_Bingo_GamePath)</GameInstallPath>
+  </PropertyGroup>
+
+  <!-- Default Steam location (most common) -->
+  <PropertyGroup Condition="'$(GameInstallPath)' == '' And Exists('$(ProgramFiles(x86))\Steam\steamapps\common\theFisher Online\MelonLoader\MelonLoader.dll')">
+    <GameInstallPath>$(ProgramFiles(x86))\Steam\steamapps\common\theFisher Online</GameInstallPath>
   </PropertyGroup>
 
   <!-- Standard Steam locations -->
@@ -39,7 +44,7 @@
     <GameInstallPath>E:\SteamLibrary\steamapps\common\TheFisher</GameInstallPath>
   </PropertyGroup>
 
-  <!-- Double steamapps + folder name variants (e.g. E:\SteamLibrary\steamapps\steamapps\common\theFisher Online) -->
+  <!-- Double steamapps + folder name variants -->
   <PropertyGroup Condition="'$(GameInstallPath)' == '' And Exists('D:\SteamLibrary\steamapps\steamapps\common\theFisher Online\MelonLoader\MelonLoader.dll')">
     <GameInstallPath>D:\SteamLibrary\steamapps\steamapps\common\theFisher Online</GameInstallPath>
   </PropertyGroup>
@@ -55,7 +60,7 @@
 
   <Target Name="CheckGameInstallPath" BeforeTargets="Build">
     <Error Condition="'$(GameInstallPath)' == ''"
-           Text="Could not auto-detect Fisher Online install path. Your game folder is not in a standard Steam location.&#x0a;&#x0a;Find your Steam library paths in:&#x0a;  &lt;SteamInstall&gt;\steamapps\libraryfolders.vdf&#x0a;&#x0a;Then set the FH_Bingo_GamePath environment variable to your game folder, e.g.&#x0a;  setx FH_Bingo_GamePath &quot;E:\SteamLibrary\steamapps\steamapps\common\theFisher Online&quot;&#x0a;or pass it on the command line:&#x0a;  dotnet build -p:GameInstallPath=&quot;E:\SteamLibrary\steamapps\steamapps\common\theFisher Online&quot;" />
+           Text="Could not auto-detect Fisher Online install path. Your game folder is not in a standard Steam location.&#x0a;&#x0a;Find your Steam library paths in:&#x0a;  &lt;SteamInstall&gt;\steamapps\libraryfolders.vdf&#x0a;&#x0a;Then set the FH_Bingo_GamePath environment variable to your game folder, e.g.&#x0a;  setx FH_Bingo_GamePath &quot;C:\Program Files (x86)\Steam\steamapps\common\theFisher Online&quot;&#x0a;or pass it on the command line:&#x0a;  dotnet build -p:GameInstallPath=&quot;C:\Program Files (x86)\Steam\steamapps\common\theFisher Online&quot;" />
   </Target>
 
   <ItemGroup>
