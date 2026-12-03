@@ -48,9 +48,17 @@ public class SettingsUI
         _mod = mod;
         _settings = settings;
         _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        _root = new GameObject("FH_Bingo_Settings");
+        _root = new GameObject("FH_Bingo_Settings", typeof(RectTransform));
         UnityEngine.Object.DontDestroyOnLoad(_root);
-        CreateRoot();
+        try
+        {
+            CreateRoot();
+        }
+        catch (Exception ex)
+        {
+            UnityEngine.Debug.LogError("[FH_BingoMod] SettingsUI.CreateRoot failed: " + ex);
+            throw;
+        }
     }
 
     public void ToggleVisible()
@@ -158,87 +166,65 @@ public class SettingsUI
         var raycaster = _root.AddComponent<GraphicRaycaster>();
 
         // Dim background
-        var bg = new GameObject("Background");
-        bg.transform.SetParent(_root.transform, false);
+        var bg = NewUI("Background", _root.transform);
         var bgImg = bg.AddComponent<Image>();
         bgImg.color = new Color(0, 0, 0, 0.6f);
-        var brt = bg.GetComponent<RectTransform>();
-        brt.anchorMin = Vector2.zero;
-        brt.anchorMax = Vector2.one;
-        brt.offsetMin = Vector2.zero;
-        brt.offsetMax = Vector2.zero;
+        SetRect(bg, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: Vector2.zero, offsetMax: Vector2.zero);
 
         // Panel
-        var panel = new GameObject("Panel");
-        panel.transform.SetParent(_root.transform, false);
+        var panel = NewUI("Panel", _root.transform);
         var panelImg = panel.AddComponent<Image>();
         panelImg.color = new Color(0.1f, 0.13f, 0.16f, 0.98f);
-        var prt = panel.GetComponent<RectTransform>();
-        prt.anchorMin = new Vector2(0.5f, 0.5f);
-        prt.anchorMax = new Vector2(0.5f, 0.5f);
-        prt.anchoredPosition = Vector2.zero;
-        prt.sizeDelta = new Vector2(520, 720);
+        SetRect(panel, anchorMin: new Vector2(0.5f, 0.5f), anchorMax: new Vector2(0.5f, 0.5f),
+            anchoredPos: Vector2.zero, sizeDelta: new Vector2(520, 720));
 
-        var layout = new GameObject("Layout");
-        layout.transform.SetParent(panel.transform, false);
+        var layout = NewUI("Layout", panel.transform);
         var vl = layout.AddComponent<VerticalLayoutGroup>();
         vl.childAlignment = TextAnchor.MiddleCenter;
         vl.childForceExpandWidth = true;
         vl.childForceExpandHeight = false;
         vl.padding = new RectOffset(30, 30, 30, 30);
         vl.spacing = 12;
-        var lrt = layout.GetComponent<RectTransform>();
-        lrt.anchorMin = Vector2.zero;
-        lrt.anchorMax = Vector2.one;
-        lrt.offsetMin = Vector2.zero;
-        lrt.offsetMax = Vector2.zero;
+        SetRect(layout, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: Vector2.zero, offsetMax: Vector2.zero);
 
         // Title
-        var titleGo = new GameObject("Title");
-        titleGo.transform.SetParent(layout.transform, false);
+        var titleGo = NewUI("Title", layout.transform);
         var titleTxt = titleGo.AddComponent<Text>();
         titleTxt.text = "FH_BingoMod Settings";
         titleTxt.font = _font;
         titleTxt.fontSize = 22;
         titleTxt.alignment = TextAnchor.MiddleCenter;
         titleTxt.color = Color.white;
-        var trt = titleGo.GetComponent<RectTransform>();
-        trt.sizeDelta = new Vector2(460, 40);
+        SetRect(titleGo, sizeDelta: new Vector2(460, 40));
 
         // Version note
-        var verGo = new GameObject("Version");
-        verGo.transform.SetParent(layout.transform, false);
+        var verGo = NewUI("Version", layout.transform);
         var verTxt = verGo.AddComponent<Text>();
         verTxt.text = "v1.0.0";
         verTxt.font = _font;
         verTxt.fontSize = 12;
         verTxt.alignment = TextAnchor.MiddleCenter;
         verTxt.color = new Color(0.5f, 0.55f, 0.6f);
-        var vrt = verGo.GetComponent<RectTransform>();
-        vrt.sizeDelta = new Vector2(460, 20);
+        SetRect(verGo, sizeDelta: new Vector2(460, 20));
 
         void AddField(string labelText, GameObject control)
         {
-            var row = new GameObject("Row");
-            row.transform.SetParent(layout.transform, false);
+            var row = NewUI("Row", layout.transform);
             var rl = row.AddComponent<HorizontalLayoutGroup>();
             rl.childAlignment = TextAnchor.MiddleLeft;
             rl.childForceExpandWidth = true;
             rl.childForceExpandHeight = false;
             rl.spacing = 12;
-            var rrt = row.GetComponent<RectTransform>();
-            rrt.sizeDelta = new Vector2(460, 44);
+            SetRect(row, sizeDelta: new Vector2(460, 44));
 
-            var labGo = new GameObject("Label");
-            labGo.transform.SetParent(row.transform, false);
+            var labGo = NewUI("Label", row.transform);
             var labTxt = labGo.AddComponent<Text>();
             labTxt.text = labelText;
             labTxt.font = _font;
             labTxt.fontSize = 14;
             labTxt.alignment = TextAnchor.MiddleLeft;
             labTxt.color = new Color(0.8f, 0.85f, 0.9f);
-            var lrt2 = labGo.GetComponent<RectTransform>();
-            lrt2.sizeDelta = new Vector2(160, 32);
+            SetRect(labGo, sizeDelta: new Vector2(160, 32));
 
             control.transform.SetParent(row.transform, false);
         }
@@ -264,16 +250,14 @@ public class SettingsUI
         // Drafts folder path (read-only display)
         var draftsCtrl = MakeTextDisplay(_settings.DraftsFolderPath);
         AddField("Drafts folder:", draftsCtrl);
-        var draftsNote = new GameObject("DraftsNote");
-        draftsNote.transform.SetParent(layout.transform, false);
+        var draftsNote = NewUI("DraftsNote", layout.transform);
         var draftsNoteTxt = draftsNote.AddComponent<Text>();
         draftsNoteTxt.text = "Edit fh_bingo_mod_settings.json to change the drafts folder path.";
         draftsNoteTxt.font = _font;
         draftsNoteTxt.fontSize = 10;
         draftsNoteTxt.alignment = TextAnchor.MiddleLeft;
         draftsNoteTxt.color = new Color(0.5f, 0.55f, 0.6f);
-        var dnrt = draftsNote.GetComponent<RectTransform>();
-        dnrt.sizeDelta = new Vector2(460, 20);
+        SetRect(draftsNote, sizeDelta: new Vector2(460, 20));
 
         // Checkboxes (custom toggles)
         var incSizesRow = MakeToggleCtrl("Include fish sizes (Tiny–Trophy)", _includeSizes,
@@ -289,21 +273,17 @@ public class SettingsUI
         AddField("", autoMarkRow);
 
         // Spacer
-        var spacer = new GameObject("Spacer");
-        spacer.transform.SetParent(layout.transform, false);
-        var srt = spacer.GetComponent<RectTransform>();
-        srt.sizeDelta = new Vector2(460, 20);
+        var spacer = NewUI("Spacer", layout.transform);
+        SetRect(spacer, sizeDelta: new Vector2(460, 20));
 
         // Buttons — custom drawn
-        var btnRow = new GameObject("ButtonRow");
-        btnRow.transform.SetParent(layout.transform, false);
+        var btnRow = NewUI("ButtonRow", layout.transform);
         var brl = btnRow.AddComponent<HorizontalLayoutGroup>();
         brl.childAlignment = TextAnchor.MiddleCenter;
         brl.childForceExpandWidth = true;
         brl.childForceExpandHeight = false;
         brl.spacing = 16;
-        var brrt = btnRow.GetComponent<RectTransform>();
-        brrt.sizeDelta = new Vector2(460, 40);
+        SetRect(btnRow, sizeDelta: new Vector2(460, 40));
 
         var saveBtn = MakeButton("Save", () => { SyncToSettings(); SetVisible(false); });
         saveBtn.transform.SetParent(btnRow.transform, false);
@@ -314,32 +294,50 @@ public class SettingsUI
         RegisterClickable(cancelBtn, () => SetVisible(false));
     }
 
+    /// <summary>Create a UI GameObject with a RectTransform and optional parent.</summary>
+    private static GameObject NewUI(string name, Transform parent = null)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        if (parent != null)
+            go.transform.SetParent(parent, false);
+        return go;
+    }
+
+    /// <summary>Set common RectTransform properties (only those provided).</summary>
+    private static void SetRect(GameObject go,
+        Vector2? anchorMin = null, Vector2? anchorMax = null,
+        Vector2? anchoredPos = null, Vector2? sizeDelta = null,
+        Vector2? offsetMin = null, Vector2? offsetMax = null)
+    {
+        var rt = go.GetComponent<RectTransform>();
+        if (anchorMin.HasValue) rt.anchorMin = anchorMin.Value;
+        if (anchorMax.HasValue) rt.anchorMax = anchorMax.Value;
+        if (anchoredPos.HasValue) rt.anchoredPosition = anchoredPos.Value;
+        if (sizeDelta.HasValue) rt.sizeDelta = sizeDelta.Value;
+        if (offsetMin.HasValue) rt.offsetMin = offsetMin.Value;
+        if (offsetMax.HasValue) rt.offsetMax = offsetMax.Value;
+    }
+
     /// <summary>
     /// Custom dropdown: Image background + Text value. Click cycles through options.
     /// Returns the control GameObject (already registered as clickable) and sets out valueText.
     /// </summary>
     private GameObject MakeDropdownCtrl(string[] options, int selectedIndex, out Text valueText, Action onClick)
     {
-        var go = new GameObject("Dropdown");
+        var go = NewUI("Dropdown");
         var bg = go.AddComponent<Image>();
         bg.color = new Color(0.18f, 0.21f, 0.25f, 1f);
 
-        var txtGo = new GameObject("Text");
-        txtGo.transform.SetParent(go.transform, false);
+        var txtGo = NewUI("Text", go.transform);
         var txt = txtGo.AddComponent<Text>();
         txt.text = options[Mathf.Clamp(selectedIndex, 0, options.Length - 1)];
         txt.font = _font;
         txt.fontSize = 14;
         txt.alignment = TextAnchor.MiddleLeft;
         txt.color = Color.white;
-        var trt = txtGo.GetComponent<RectTransform>();
-        trt.anchorMin = Vector2.zero;
-        trt.anchorMax = Vector2.one;
-        trt.offsetMin = new Vector2(8, 0);
-        trt.offsetMax = new Vector2(-8, 0);
+        SetRect(txtGo, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: new Vector2(8, 0), offsetMax: new Vector2(-8, 0));
 
-        var rt = go.GetComponent<RectTransform>();
-        rt.sizeDelta = new Vector2(280, 32);
+        SetRect(go, sizeDelta: new Vector2(280, 32));
 
         // Ensure the control has explicit size so layout groups don't collapse it
         var le = go.AddComponent<LayoutElement>();
@@ -358,26 +356,20 @@ public class SettingsUI
     /// </summary>
     private GameObject MakeTextDisplay(string text)
     {
-        var go = new GameObject("TextDisplay");
+        var go = NewUI("TextDisplay");
         var bg = go.AddComponent<Image>();
         bg.color = new Color(0.18f, 0.21f, 0.25f, 1f);
 
-        var txtGo = new GameObject("Text");
-        txtGo.transform.SetParent(go.transform, false);
+        var txtGo = NewUI("Text", go.transform);
         var txt = txtGo.AddComponent<Text>();
         txt.text = text;
         txt.font = _font;
         txt.fontSize = 12;
         txt.alignment = TextAnchor.MiddleLeft;
         txt.color = new Color(0.8f, 0.85f, 0.9f);
-        var trt = txtGo.GetComponent<RectTransform>();
-        trt.anchorMin = Vector2.zero;
-        trt.anchorMax = Vector2.one;
-        trt.offsetMin = new Vector2(8, 0);
-        trt.offsetMax = new Vector2(-8, 0);
+        SetRect(txtGo, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: new Vector2(8, 0), offsetMax: new Vector2(-8, 0));
 
-        var rt = go.GetComponent<RectTransform>();
-        rt.sizeDelta = new Vector2(280, 32);
+        SetRect(go, sizeDelta: new Vector2(280, 32));
 
         var le = go.AddComponent<LayoutElement>();
         le.minWidth = 280;
@@ -394,21 +386,18 @@ public class SettingsUI
     /// </summary>
     private GameObject MakeToggleCtrl(string label, bool isOn, Action onClick)
     {
-        var row = new GameObject("ToggleRow");
+        var row = NewUI("ToggleRow");
         var rl = row.AddComponent<HorizontalLayoutGroup>();
         rl.childAlignment = TextAnchor.MiddleLeft;
         rl.childForceExpandWidth = true;
         rl.childForceExpandHeight = false;
         rl.spacing = 8;
-        var rrt = row.GetComponent<RectTransform>();
-        rrt.sizeDelta = new Vector2(280, 32);
+        SetRect(row, sizeDelta: new Vector2(280, 32));
 
-        var bgGo = new GameObject("Bg");
-        bgGo.transform.SetParent(row.transform, false);
+        var bgGo = NewUI("Bg", row.transform);
         var bgImg = bgGo.AddComponent<Image>();
         bgImg.color = isOn ? new Color(0.2f, 0.45f, 0.8f, 1f) : new Color(0.15f, 0.18f, 0.22f, 1f);
-        var brt = bgGo.GetComponent<RectTransform>();
-        brt.sizeDelta = new Vector2(24, 24);
+        SetRect(bgGo, sizeDelta: new Vector2(24, 24));
 
         var leBg = bgGo.AddComponent<LayoutElement>();
         leBg.minWidth = 24;
@@ -416,30 +405,23 @@ public class SettingsUI
         leBg.preferredWidth = 24;
         leBg.preferredHeight = 24;
 
-        var checkGo = new GameObject("Check");
-        checkGo.transform.SetParent(bgGo.transform, false);
+        var checkGo = NewUI("Check", bgGo.transform);
         var checkTxt = checkGo.AddComponent<Text>();
         checkTxt.text = isOn ? "✓" : "✗";
         checkTxt.font = _font;
         checkTxt.fontSize = 14;
         checkTxt.alignment = TextAnchor.MiddleCenter;
         checkTxt.color = Color.white;
-        var crt = checkGo.GetComponent<RectTransform>();
-        crt.anchorMin = Vector2.zero;
-        crt.anchorMax = Vector2.one;
-        crt.offsetMin = Vector2.zero;
-        crt.offsetMax = Vector2.zero;
+        SetRect(checkGo, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: Vector2.zero, offsetMax: Vector2.zero);
 
-        var labelGo = new GameObject("Label");
-        labelGo.transform.SetParent(row.transform, false);
+        var labelGo = NewUI("Label", row.transform);
         var txt = labelGo.AddComponent<Text>();
         txt.text = label;
         txt.font = _font;
         txt.fontSize = 13;
         txt.alignment = TextAnchor.MiddleLeft;
         txt.color = Color.white;
-        var lrt = labelGo.GetComponent<RectTransform>();
-        lrt.sizeDelta = new Vector2(220, 32);
+        SetRect(labelGo, sizeDelta: new Vector2(220, 32));
 
         RegisterClickable(bgGo, onClick);
         RegisterClickable(labelGo, onClick);
@@ -451,26 +433,20 @@ public class SettingsUI
     /// </summary>
     private GameObject MakeButton(string text, Action onClick)
     {
-        var go = new GameObject("Button");
+        var go = NewUI("Button");
         var bg = go.AddComponent<Image>();
         bg.color = new Color(0.2f, 0.45f, 0.8f, 1f);
 
-        var txtGo = new GameObject("Text");
-        txtGo.transform.SetParent(go.transform, false);
+        var txtGo = NewUI("Text", go.transform);
         var txt = txtGo.AddComponent<Text>();
         txt.text = text;
         txt.font = _font;
         txt.fontSize = 14;
         txt.alignment = TextAnchor.MiddleCenter;
         txt.color = Color.white;
-        var trt = txtGo.GetComponent<RectTransform>();
-        trt.anchorMin = Vector2.zero;
-        trt.anchorMax = Vector2.one;
-        trt.offsetMin = Vector2.zero;
-        trt.offsetMax = Vector2.zero;
+        SetRect(txtGo, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: Vector2.zero, offsetMax: Vector2.zero);
 
-        var rt = go.GetComponent<RectTransform>();
-        rt.sizeDelta = new Vector2(140, 32);
+        SetRect(go, sizeDelta: new Vector2(140, 32));
 
         var le = go.AddComponent<LayoutElement>();
         le.minWidth = 140;

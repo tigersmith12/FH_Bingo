@@ -31,7 +31,7 @@ public class BingoUI
 
     public BingoUI()
     {
-        _root = new GameObject("FH_Bingo_Overlay");
+        _root = new GameObject("FH_Bingo_Overlay", typeof(RectTransform));
         UnityEngine.Object.DontDestroyOnLoad(_root);
         CreateRoot();
     }
@@ -132,64 +132,50 @@ public class BingoUI
 
         var raycaster = _root.AddComponent<GraphicRaycaster>();
 
-        var panel = new GameObject("CardPanel");
-        panel.transform.SetParent(_root.transform, false);
+        var panel = NewUI("CardPanel", _root.transform);
         var panelImg = panel.AddComponent<Image>();
         panelImg.color = new Color(0.05f, 0.07f, 0.09f, 0.95f);
-        var rt = panel.GetComponent<RectTransform>();
-        rt.anchorMin = Vector2.zero;
-        rt.anchorMax = Vector2.one;
-        rt.offsetMin = Vector2.zero;
-        rt.offsetMax = Vector2.zero;
+        SetRect(panel, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: Vector2.zero, offsetMax: Vector2.zero);
 
-        var layout = new GameObject("CardLayout");
-        layout.transform.SetParent(panel.transform, false);
+        var layout = NewUI("CardLayout", panel.transform);
         var vl = layout.AddComponent<VerticalLayoutGroup>();
         vl.childAlignment = TextAnchor.MiddleCenter;
         vl.childForceExpandWidth = false;
         vl.childForceExpandHeight = false;
         vl.padding = new RectOffset(Pad, Pad, Pad, Pad);
         vl.spacing = 16;
-        var lrt = layout.GetComponent<RectTransform>();
-        lrt.anchorMin = new Vector2(0.5f, 0.5f);
-        lrt.anchorMax = new Vector2(0.5f, 0.5f);
-        lrt.anchoredPosition = Vector2.zero;
+        SetRect(layout, anchorMin: new Vector2(0.5f, 0.5f), anchorMax: new Vector2(0.5f, 0.5f), anchoredPos: Vector2.zero);
 
         // Title
-        var titleGo = new GameObject("Title");
-        titleGo.transform.SetParent(layout.transform, false);
+        var titleGo = NewUI("Title", layout.transform);
         var titleTxt = titleGo.AddComponent<Text>();
         titleTxt.text = "FH_Bingo — " + _card.Size + "×" + _card.Size + " · Seed " + _card.Seed;
         titleTxt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         titleTxt.fontSize = 24;
         titleTxt.alignment = TextAnchor.MiddleCenter;
         titleTxt.color = Color.white;
-        var trt = titleGo.GetComponent<RectTransform>();
-        trt.sizeDelta = new Vector2(400, 40);
+        SetRect(titleGo, sizeDelta: new Vector2(400, 40));
 
         // Scope label
-        var scopeGo = new GameObject("Scope");
-        scopeGo.transform.SetParent(layout.transform, false);
+        var scopeGo = NewUI("Scope", layout.transform);
         var scopeTxt = scopeGo.AddComponent<Text>();
         scopeTxt.text = ScopeLabel(_card.Scope);
         scopeTxt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         scopeTxt.fontSize = 16;
         scopeTxt.alignment = TextAnchor.MiddleCenter;
         scopeTxt.color = new Color(0.7f, 0.75f, 0.8f);
-        var srt = scopeGo.GetComponent<RectTransform>();
-        srt.sizeDelta = new Vector2(400, 24);
+        SetRect(scopeGo, sizeDelta: new Vector2(400, 24));
 
         // Grid
-        _grid = new GameObject("Grid").AddComponent<GridLayoutGroup>();
-        _grid.transform.SetParent(layout.transform, false);
+        _grid = NewUI("Grid", layout.transform).AddComponent<GridLayoutGroup>();
         _grid.cellSize = new Vector2(CellSize, CellSize);
         _grid.spacing = new Vector2(4, 4);
         _grid.startCorner = GridLayoutGroup.Corner.UpperLeft;
         _grid.startAxis = GridLayoutGroup.Axis.Horizontal;
         _grid.childAlignment = TextAnchor.MiddleCenter;
-        var grt = _grid.GetComponent<RectTransform>();
-        grt.sizeDelta = new Vector2(_card.Size * CellSize + (_card.Size - 1) * 4,
-                                     _card.Size * CellSize + (_card.Size - 1) * 4);
+        SetRect(_grid.gameObject, sizeDelta: new Vector2(
+            _card.Size * CellSize + (_card.Size - 1) * 4,
+            _card.Size * CellSize + (_card.Size - 1) * 4));
     }
 
     private void RenderCard()
@@ -202,20 +188,17 @@ public class BingoUI
 
         foreach (var cell in _card.Cells.OrderBy(c => c.Index))
         {
-            var cellGo = new GameObject("Cell_" + cell.Index);
-            cellGo.transform.SetParent(_grid.transform, false);
+            var cellGo = NewUI("Cell_" + cell.Index, _grid.transform);
 
             var img = cellGo.AddComponent<Image>();
             img.color = cell.IsFree ? new Color(0.12f, 0.43f, 0.92f, 1f)
                 : cell.Marked ? new Color(0.14f, 0.53f, 0.21f, 1f)
                 : new Color(0.08f, 0.11f, 0.13f, 1f);
 
-            var crt = cellGo.GetComponent<RectTransform>();
-            crt.sizeDelta = new Vector2(CellSize - 8, CellSize - 8);
+            SetRect(cellGo, sizeDelta: new Vector2(CellSize - 8, CellSize - 8));
 
             // Label
-            var labelGo = new GameObject("Label");
-            labelGo.transform.SetParent(cellGo.transform, false);
+            var labelGo = NewUI("Label", cellGo.transform);
             var labelTxt = labelGo.AddComponent<Text>();
             labelTxt.text = CellLabel(cell);
             labelTxt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -225,28 +208,19 @@ public class BingoUI
             labelTxt.resizeTextForBestFit = true;
             labelTxt.resizeTextMinSize = 8;
             labelTxt.resizeTextMaxSize = 14;
-            var lrt = labelGo.GetComponent<RectTransform>();
-            lrt.anchorMin = Vector2.zero;
-            lrt.anchorMax = Vector2.one;
-            lrt.offsetMin = Vector2.zero;
-            lrt.offsetMax = Vector2.zero;
+            SetRect(labelGo, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: Vector2.zero, offsetMax: Vector2.zero);
 
             // Mark indicator (✓)
             if (cell.Marked && !cell.IsFree)
             {
-                var markGo = new GameObject("Mark");
-                markGo.transform.SetParent(cellGo.transform, false);
+                var markGo = NewUI("Mark", cellGo.transform);
                 var markTxt = markGo.AddComponent<Text>();
                 markTxt.text = "✓";
                 markTxt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
                 markTxt.fontSize = 24;
                 markTxt.alignment = TextAnchor.MiddleRight;
                 markTxt.color = Color.white;
-                var mrt = markGo.GetComponent<RectTransform>();
-                mrt.anchorMin = Vector2.zero;
-                mrt.anchorMax = Vector2.one;
-                mrt.offsetMin = new Vector2(-4, 0);
-                mrt.offsetMax = Vector2.zero;
+                SetRect(markGo, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: new Vector2(-4, 0), offsetMax: Vector2.zero);
             }
 
             // Click to toggle — register cell GameObject for click detection via EventSystem raycast
@@ -292,4 +266,28 @@ public class BingoUI
         CardScope.MultiMap => "Multiple maps",
         _ => "Unknown",
     };
+
+    /// <summary>Create a UI GameObject with a RectTransform and optional parent.</summary>
+    private static GameObject NewUI(string name, Transform parent = null)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        if (parent != null)
+            go.transform.SetParent(parent, false);
+        return go;
+    }
+
+    /// <summary>Set common RectTransform properties (only those provided).</summary>
+    private static void SetRect(GameObject go,
+        Vector2? anchorMin = null, Vector2? anchorMax = null,
+        Vector2? anchoredPos = null, Vector2? sizeDelta = null,
+        Vector2? offsetMin = null, Vector2? offsetMax = null)
+    {
+        var rt = go.GetComponent<RectTransform>();
+        if (anchorMin.HasValue) rt.anchorMin = anchorMin.Value;
+        if (anchorMax.HasValue) rt.anchorMax = anchorMax.Value;
+        if (anchoredPos.HasValue) rt.anchoredPosition = anchoredPos.Value;
+        if (sizeDelta.HasValue) rt.sizeDelta = sizeDelta.Value;
+        if (offsetMin.HasValue) rt.offsetMin = offsetMin.Value;
+        if (offsetMax.HasValue) rt.offsetMax = offsetMax.Value;
+    }
 }

@@ -48,7 +48,15 @@ public class BingoMod : MelonMod
         }
 
         // Initialize settings UI (do not show yet — wait for game to finish loading)
-        _settingsUI = new SettingsUI(this, _settings);
+        try
+        {
+            _settingsUI = new SettingsUI(this, _settings);
+        }
+        catch (Exception ex)
+        {
+            LoggerInstance.Error("[FH_BingoMod] Failed to create SettingsUI: " + ex);
+            _settingsUI = null;
+        }
 
         // Flag first-run popup to show after the game scene is loaded
         if (!_settingsFileExisted)
