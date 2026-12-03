@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -64,12 +65,12 @@ public class SettingsUI
     public void CheckClicks()
     {
         if (!Input.GetMouseButtonDown(0)) return;
-        foreach (var (rect, onClick) in _clickables.ToList())
+        foreach (var pair in _clickables.ToList())
         {
-            if (rect != null &&
-                RectTransformUtility.RectangleContainsScreenPoint(rect, Input.mousePosition, null))
+            if (pair.rect != null &&
+                RectTransformUtility.RectangleContainsScreenPoint(pair.rect, Input.mousePosition, null))
             {
-                onClick?.Invoke();
+                pair.onClick?.Invoke();
                 break;
             }
         }
