@@ -3,6 +3,7 @@ import { FISH_SIZE_LABELS, generateCard, generateVariantCard, requiredSpeciesCou
 import { buildPool } from '../domain/catalog.ts';
 import { parseDraftText, resolveCatches, type DraftCatch } from '../domain/draft.ts';
 import { normalizeSeed } from '../domain/rng.ts';
+import { resolveFallbackMapName } from '../local/fallback-map-names.ts';
 import type { Card, CardScope, Catalog } from '../domain/types.ts';
 import { clearCardMarks, daubedCount, isBlackout, isDaubed, toggleCellMark, winningLines } from '../domain/win.ts';
 import { FISH_TEXTURES_SUBPATH } from '../local/gamePaths.ts';
@@ -374,7 +375,9 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
     ctx.font = '18px system-ui, sans-serif';
     ctx.fillStyle = '#8b949e';
     const mapName = scopeKind === 'map' && selectedMap
-      ? (names ? resolveMapName(names, selectedMap) : `Map #${selectedMap.id}`)
+      ? names
+        ? resolveMapName(names, selectedMap)
+        : resolveFallbackMapName(selectedMap.gameId ?? selectedMap.id) ?? `Map #${selectedMap.id}`
       : scopeKind === 'multi-map' && selectedMapIds.length > 0
         ? `${selectedMapIds.length} maps`
         : 'All maps (Global)';
@@ -648,7 +651,9 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
             <select value={selectedMap.id} onChange={(e) => setMapId(Number(e.target.value))}>
               {catalog.maps.map((m) => (
                 <option key={m.id} value={m.id}>
-                  {names ? resolveMapName(names, m) : `Map #${m.id}`} ({m.fishIds.length})
+                  {names
+                    ? resolveMapName(names, m)
+                    : resolveFallbackMapName(m.gameId ?? m.id) ?? `Map #${m.id}`} ({m.fishIds.length})
                 </option>
               ))}
             </select>
@@ -712,7 +717,9 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
                       }
                     }}
                   />
-                  <span>{names ? resolveMapName(names, m) : `Map #${m.id}`} ({m.fishIds.length})</span>
+                  <span>{names
+                    ? resolveMapName(names, m)
+                    : resolveFallbackMapName(m.gameId ?? m.id) ?? `Map #${m.id}`} ({m.fishIds.length})</span>
                 </label>
               );
             })}
