@@ -61,6 +61,9 @@ public class BingoMod : MelonMod
         // Hook input
         MelonCoroutines.Start(InputRoutine());
 
+        // Load catalog data from FisherHUB cache (gameId→catalogId, fish/map names)
+        LoadCatalogData();
+
         // Start auto-mark scan if enabled
         if (_settings.AutoMarkEnabled)
             MelonCoroutines.Start(DraftWatchRoutine());
@@ -225,6 +228,85 @@ public class BingoMod : MelonMod
     {
         // TODO: replace with real map→fish mapping from game catalog
         return allFish; // placeholder
+    }
+
+    /// <summary>
+    /// Load catalog data from FisherHUB catalog cache files.
+    /// Builds gameId→catalogId lookups and name dictionaries for fish and maps.
+    /// </summary>
+    private void LoadCatalogData()
+    {
+        var cacheDir = Path.Combine(GetModSettingsDirectory(), "catalog-cache");
+        if (!Directory.Exists(cacheDir))
+        {
+            LoggerInstance.Warning("[FH_BingoMod] Catalog cache directory not found: " + cacheDir);
+            return;
+        }
+
+        var cacheFiles = Directory.GetFiles(cacheDir, "*.json");
+        if (cacheFiles.Length == 0)
+        {
+            LoggerInstance.Warning("[FH_BingoMod] No catalog cache files found in: " + cacheDir);
+            return;
+        }
+
+        var gameIdToCatalogId = new Dictionary<int, int>();
+        var fishNames = new Dictionary<int, string>();
+        var mapNames = new Dictionary<int, string>();
+
+        var serializer = new JavaScriptSerializer();
+        foreach (var file in cacheFiles)
+        {
+            try
+            {
+                var json = File.ReadAllText(file);
+                var data = serializer.DeserializeObject(json) as Dictionary<string, object>;
+                if (data == null || !data.TryGetValue("mappings", out var mappingsObj)) continue;
+
+                var mappings = mappingsObj as List<object>;
+                if (mappings == null) continue;
+
+                foreach (var mappingObj in mappings)
+                {
+                    var map = mappingObj as Dictionary<string, object>;
+                    if (map == null) continue;
+
+                    var ns = map["namespace"] as string;
+                    var gameIdStr = map["gameId"] as string;
+                    var gameName = map["gameName"] as string;
+                    var siteIdObj = map["siteId"];
+
+                    if (string.IsNullOrEmpty(gameIdStr) || !int.TryParse(gameIdStr, out var gameId)) continue;
+
+                    int catalogId = gameId; // fallback to gameId when siteId is null
+                    if (siteIdObj != null)
+                    {
+                        if (siteIdObj is long siteIdLong) catalogId = (int)siteIdLong;
+                        else if (siteIdObj is double siteIdDouble) catalogId = (int)siteIdDouble;
+                        else if (int.TryParse(siteIdObj.ToString(), out var siteIdInt)) catalogId = siteIdInt;
+                    }
+
+                    if (ns == "fish")
+                    {
+                        gameIdToCatalogId[gameId] = catalogId;
+                        if (!string.IsNullOrEmpty(gameName) && !fishNames.ContainsKey(catalogId))
+                            fishNames[catalogId] = gameName;
+                    }
+                    else if (ns == "map")
+                    {
+                        if (!string.IsNullOrEmpty(gameName) && !mapNames.ContainsKey(catalogId))
+                            mapNames[catalogId] = gameName;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                LoggerInstance.Warning("[FH_BingoMod] Failed to read catalog cache " + file + ": " + ex.Message);
+            }
+        }
+
+        SetCatalogData(fishNames, new Dictionary<int, string>(), mapNames, gameIdToCatalogId);
+        LoggerInstance.Msg("[FH_BingoMod] Catalog loaded: " + gameIdToCatalogId.Count + " fish mappings, " + mapNames.Count + " map mappings.");
     }
 
     private static uint SeedHash(string input)
