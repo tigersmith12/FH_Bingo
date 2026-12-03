@@ -104,6 +104,13 @@ public class BingoMod : MelonMod
                 LoggerInstance.Msg("[FH_BingoMod] Settings closed.");
         }
 
+        // ESC closes settings
+        if (Input.GetKeyDown(KeyCode.Escape) && _settingsUI != null && _settingsUI.IsVisible)
+        {
+            _settingsUI.SetVisible(false);
+            LoggerInstance.Msg("[FH_BingoMod] Settings closed.");
+        }
+
         // Toggle key — only if settings is not open
         if (Input.GetKeyDown(_settings.ToggleKey) && (_settingsUI == null || !_settingsUI.IsVisible))
         {

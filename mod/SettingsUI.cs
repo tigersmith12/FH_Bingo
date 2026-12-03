@@ -87,13 +87,20 @@ public class SettingsUI
 
         foreach (var result in results)
         {
-            foreach (var pair in _clickables.ToList())
+            // Walk up the hierarchy — RaycastResult may hit a child (e.g. Text inside a dropdown),
+            // not the parent GameObject we registered
+            var go = result.gameObject;
+            while (go != null)
             {
-                if (result.gameObject == pair.go)
+                foreach (var pair in _clickables.ToList())
                 {
-                    pair.onClick?.Invoke();
-                    return;
+                    if (go == pair.go)
+                    {
+                        pair.onClick?.Invoke();
+                        return;
+                    }
                 }
+                go = go.transform.parent?.gameObject;
             }
         }
     }
