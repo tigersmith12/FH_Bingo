@@ -15,7 +15,6 @@ public class BingoMod : MelonMod
 
     private BingoUI _ui;
     private SettingsUI _settingsUI;
-    private GameObject _uiHost;
     private BingoCard _card = new() { Size = 5, Scope = CardScope.Global, Seed = 0, Cells = new() };
     private Dictionary<int, string> _fishNames = new();
     private Dictionary<int, string> _fishLatin = new();
