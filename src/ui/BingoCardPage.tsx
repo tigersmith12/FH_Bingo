@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FISH_SIZE_LABELS, generateCard, generateVariantCard, requiredSpeciesCount } from '../domain/card.ts';
 import { buildPool } from '../domain/catalog.ts';
+import { parseDraftText, resolveCatches, type DraftCatch } from '../domain/draft.ts';
 import { normalizeSeed } from '../domain/rng.ts';
 import type { Card, CardScope, Catalog } from '../domain/types.ts';
 import { clearCardMarks, daubedCount, isBlackout, isDaubed, toggleCellMark, winningLines } from '../domain/win.ts';
@@ -185,6 +186,12 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
   const [size, setSize] = useState<CardSize>(savedSettings?.size ?? 5);
   const [seedInput, setSeedInput] = useState<string>('');
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [importResult, setImportResult] = useState<{
+    marked: number;
+    total: number;
+    unresolved: number[];
+  } | null>(null);
   const [card, setCard] = useState<Card>(() => {
     const existing = loadCard();
     if (existing) return existing;
@@ -265,6 +272,7 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
       : generateCard({ size, pool: activePool, seed, scope: activeScope });
     setCard(next);
     saveCard(next);
+    setImportResult(null);
   }
 
   function handleToggleCell(index: number) {
@@ -295,6 +303,40 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2000);
     }).catch(() => {});
+  }
+
+  function handleImportCatchData() {
+    fileInputRef.current?.click();
+  }
+
+  async function handleFilesSelected(files: FileList | null) {
+    if (!files || files.length === 0) return;
+
+    const rawCatches: DraftCatch[] = [];
+    for (const file of files) {
+      const text = await file.text();
+      const c = parseDraftText(text);
+      if (c) rawCatches.push(c);
+    }
+
+    const { resolved, unresolved } = resolveCatches(rawCatches, catalog);
+    const caughtIds = new Set(resolved.map((c) => c.catalogId));
+
+    let marked = 0;
+    const next = {
+      ...card,
+      cells: card.cells.map((cell) => {
+        if (cell.speciesId !== null && !cell.marked && caughtIds.has(cell.speciesId)) {
+          marked++;
+          return { ...cell, marked: true };
+        }
+        return cell;
+      }),
+    };
+
+    setCard(next);
+    saveCard(next);
+    setImportResult({ marked, total: resolved.length, unresolved });
   }
 
   async function handleShareImage() {
@@ -549,10 +591,21 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
           <button type="button" className="btn-secondary" onClick={handleShareImage}>
             Share as image
           </button>
+          <button type="button" className="btn-secondary" onClick={handleImportCatchData}>
+            Import catch data
+          </button>
           <button type="button" className="btn-secondary" onClick={handleResetMarks}>
             Reset marks
           </button>
         </div>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".json"
+          multiple
+          hidden
+          onChange={(e) => handleFilesSelected(e.target.files)}
+        />
       </div>
 
       <div className="bingo-controls">
@@ -678,6 +731,11 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
         <div className="bingo-banner" role="status">
           {blackout ? 'BLACKOUT! Every square marked.' : `BINGO! ${lines.length} ${lines.length === 1 ? 'line' : 'lines'} completed.`}
         </div>
+      )}
+      {importResult && (
+        <p className="bingo-note" role="status">
+          Imported {importResult.marked} of {importResult.total} caught fish marked on this card.{importResult.unresolved.length > 0 ? ` ${importResult.unresolved.length} fish not in catalog.` : ''}
+        </p>
       )}
 
       <div
