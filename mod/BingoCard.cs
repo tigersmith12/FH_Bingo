@@ -25,11 +25,11 @@ public class BingoCard
 public class BingoCell
 {
     public int Index { get; set; }
-    public int? SpeciesId { get; set; } // null = FREE centre on odd sizes
-    public int? MapId { get; set; }     // optional map scope filter
-    public int? SizeVariant { get; set; } // 0..4 = Tiny..Trophy
+    public int SpeciesId { get; set; } = -1; // -1 = FREE centre on odd sizes
+    public int MapId { get; set; } = -1;     // -1 = no map filter
+    public int SizeVariant { get; set; } = -1; // -1 = no size variant
     public bool Marked { get; set; }
-    public bool IsFree => SpeciesId is null;
+    public bool IsFree => SpeciesId == -1;
 }
 
 public static class CardGenerator

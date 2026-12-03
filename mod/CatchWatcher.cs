@@ -22,15 +22,15 @@ public class DraftCatch
 
     /// <summary>In-game map id, if present.</summary>
     [JsonPropertyName("mapId")]
-    public int? MapId { get; set; }
+    public int MapId { get; set; } = -1;
 
     /// <summary>Weight in grams.</summary>
     [JsonPropertyName("weightGrams")]
-    public double? WeightGrams { get; set; }
+    public double WeightGrams { get; set; } = -1;
 
     /// <summary>Length in cm.</summary>
     [JsonPropertyName("lengthCm")]
-    public double? LengthCm { get; set; }
+    public double LengthCm { get; set; } = -1;
 
     /// <summary>ISO timestamp of the catch.</summary>
     [JsonPropertyName("caughtAtUtc")]
@@ -47,7 +47,7 @@ public static class CatchWatcher
     /// Parse a single draft JSON string into a DraftCatch (catalogId unresolved).
     /// Returns null if the file is not a valid draft.
     /// </summary>
-    public static DraftCatch? ParseDraftText(string text)
+    public static DraftCatch ParseDraftText(string text)
     {
         try
         {
@@ -55,18 +55,18 @@ public static class CatchWatcher
             var root = doc.RootElement;
 
             if (!root.TryGetProperty("snapshot", out var snapshot))
-                return null;
+                return default;
 
             var fields = snapshot.GetProperty("fields");
 
             // fishGameId.normalized.id → game id
             var fishGameId = fields.GetProperty("fishGameId").GetProperty("normalized");
             var gameIdRaw = fishGameId.GetProperty("id");
-            if (gameIdRaw.ValueKind != JsonValueKind.Number) return null;
+            if (gameIdRaw.ValueKind != JsonValueKind.Number) return default;
             var gameId = gameIdRaw.GetInt32();
 
             // mapGameId.normalized.id → map id (optional)
-            int? mapId = null;
+            int mapId = -1;
             if (fields.TryGetProperty("mapGameId", out var mapGameId))
             {
                 var normalized = mapGameId.GetProperty("normalized");
@@ -75,13 +75,13 @@ public static class CatchWatcher
             }
 
             // weight / length (optional)
-            double? weight = null;
+            double weight = -1;
             if (fields.TryGetProperty("weightGrams", out var w) &&
                 w.TryGetProperty("normalized", out var wNorm) &&
                 wNorm.ValueKind == JsonValueKind.Number)
                 weight = wNorm.GetDouble();
 
-            double? length = null;
+            double length = -1;
             if (fields.TryGetProperty("lengthCm", out var l) &&
                 l.TryGetProperty("normalized", out var lNorm) &&
                 lNorm.ValueKind == JsonValueKind.Number)
@@ -104,7 +104,7 @@ public static class CatchWatcher
         }
         catch
         {
-            return null;
+            return default;
         }
     }
 
@@ -125,7 +125,7 @@ public static class CatchWatcher
             {
                 var text = File.ReadAllText(file);
                 var c = ParseDraftText(text);
-                if (c != null) catches.Add(c);
+                if (c.GameId != 0) catches.Add(c);
             }
             catch
             {

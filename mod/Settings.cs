@@ -36,9 +36,9 @@ public class ModSettings
     public int Size { get; set; } = 5;
     public bool IncludeSizes { get; set; }
     public bool PreferLatin { get; set; }
-    public string? Seed { get; set; }
+    public string Seed { get; set; } = string.Empty;
     public KeyCode ToggleKey { get; set; } = KeyCode.F1;
-    public string DraftsFolderPath { get; set; }
+    public string DraftsFolderPath { get; set; } = string.Empty;
     public bool AutoMarkEnabled { get; set; } = true;
 }
 
@@ -53,7 +53,7 @@ public class ModSettingsDto
     public int Size { get; set; } = 5;
     public bool IncludeSizes { get; set; }
     public bool PreferLatin { get; set; }
-    public string? Seed { get; set; }
+    public string Seed { get; set; } = string.Empty;
     public string ToggleKey { get; set; } = "F1";
     public string DraftsFolderPath { get; set; } = string.Empty;
     public bool AutoMarkEnabled { get; set; } = true;
