@@ -15,6 +15,7 @@ public class BingoMod : MelonMod
     private const string SettingsFileName = "fh_bingo_mod_settings.json";
 
     private BingoUI? _ui;
+    private SettingsUI? _settingsUI;
     private GameObject? _uiHost;
     private BingoCard _card = new() { Size = 5, Scope = CardScope.Global, Seed = 0, Cells = new() };
     private Dictionary<int, string> _fishNames = new();
@@ -23,12 +24,17 @@ public class BingoMod : MelonMod
     private Dictionary<int, int> _gameIdToCatalogId = new(); // gameId → catalog species id
 
     private ModSettings _settings = new();
+    private bool _settingsFileExisted;
     private DateTime _lastDraftScan = DateTime.MinValue;
     private readonly TimeSpan _scanInterval = TimeSpan.FromSeconds(5);
 
     public override void OnInitializeMelon()
     {
         base.OnInitializeMelon();
+
+        // Detect if settings file already exists (first-run check)
+        var settingsPath = Path.Combine(GetModSettingsDirectory(), SettingsFileName);
+        _settingsFileExisted = File.Exists(settingsPath);
 
         try
         {
@@ -39,6 +45,19 @@ public class BingoMod : MelonMod
             LoggerInstance.Warning($"[FH_BingoMod] Failed to load settings: {ex.Message}");
         }
 
+        // Initialize settings UI
+        _uiHost = new GameObject("FH_BingoMod_UIHost");
+        UnityEngine.Object.DontDestroyOnLoad(_uiHost);
+        _settingsUI = _uiHost.AddComponent<SettingsUI>();
+        _settingsUI.Setup(this, _settings);
+
+        // Show settings popup on first run
+        if (!_settingsFileExisted)
+        {
+            _settingsUI.SetVisible(true);
+            LoggerInstance.Msg("[FH_BingoMod] First run — settings popup opened. Configure and press Save.");
+        }
+
         // Hook input
         MelonCoroutines.Start(InputRoutine());
 
@@ -46,19 +65,29 @@ public class BingoMod : MelonMod
         if (_settings.AutoMarkEnabled)
             MelonCoroutines.Start(DraftWatchRoutine());
 
-        LoggerInstance.Msg("[FH_BingoMod] Initialized. Press " + _settings.ToggleKey + " to toggle the bingo card.");
+        LoggerInstance.Msg("[FH_BingoMod] Initialized. Press " + _settings.ToggleKey + " to toggle the bingo card, F2 for settings.");
     }
 
     public override void OnUpdate()
     {
         base.OnUpdate();
 
-        // Toggle key
-        if (Input.GetKeyDown(_settings.ToggleKey))
+        // F2 toggles settings
+        if (Input.GetKeyDown(KeyCode.F2))
+        {
+            _settingsUI?.ToggleVisible();
+            if (_settingsUI?.IsVisible == true)
+                LoggerInstance.Msg("[FH_BingoMod] Settings opened.");
+            else
+                LoggerInstance.Msg("[FH_BingoMod] Settings closed.");
+        }
+
+        // Toggle key — only if settings is not open
+        if (Input.GetKeyDown(_settings.ToggleKey) && !(_settingsUI?.IsVisible == true))
         {
             EnsureUI();
             _ui?.ToggleVisible();
-            LoggerInstance.Msg($"[FH_BingoMod] Bingo card {( _ui?.IsVisible == true ? "shown" : "hidden")}");
+            LoggerInstance.Msg($"[FH_BingoMod] Bingo card {(_ui?.IsVisible == true ? "shown" : "hidden")}");
         }
 
         // Periodic draft scan
@@ -90,10 +119,10 @@ public class BingoMod : MelonMod
     {
         if (_ui != null) return;
 
-        _uiHost = new GameObject("FH_BingoMod_UIHost");
-        UnityEngine.Object.DontDestroyOnLoad(_uiHost);
-        _ui = _uiHost.AddComponent<BingoUI>();
+        _ui = _uiHost!.AddComponent<BingoUI>();
     }
+
+    // (no init helper needed — SettingsUI.Setup is called directly above)
 
     /// <summary>
     /// Called by external code (e.g. a settings UI or catalog loader) to set
