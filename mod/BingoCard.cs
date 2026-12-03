@@ -67,7 +67,7 @@ public static class CardGenerator
         {
             if (i == freeIndex)
             {
-                cells.Add(new BingoCell { Index = i, SpeciesId = null, Marked = true });
+                cells.Add(new BingoCell { Index = i, SpeciesId = -1, Marked = true });
             }
             else
             {
@@ -224,8 +224,8 @@ public static class CardGenerator
         for (int i = 0; i < nextCells.Count; i++)
         {
             var c = nextCells[i];
-            if (c.Marked || c.IsFree || c.SpeciesId is null) continue;
-            if (caughtCatalogIds.Contains(c.SpeciesId.Value))
+            if (c.Marked || c.IsFree) continue;
+            if (caughtCatalogIds.Contains(c.SpeciesId))
             {
                 marked++;
                 nextCells[i] = new BingoCell

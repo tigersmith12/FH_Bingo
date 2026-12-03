@@ -249,14 +249,14 @@ public class BingoMod : MelonMod
 
         _settings = new ModSettings
         {
-            ScopeKind = Enum.Parse<CardScope>(dto.ScopeKind, true),
+            ScopeKind = (CardScope)Enum.Parse(typeof(CardScope), dto.ScopeKind, true),
             MapId = dto.MapId,
             SelectedMapIds = dto.SelectedMapIds ?? new List<int>(),
             Size = dto.Size,
             IncludeSizes = dto.IncludeSizes,
             PreferLatin = dto.PreferLatin,
             Seed = dto.Seed,
-            ToggleKey = Enum.Parse<KeyCode>(dto.ToggleKey, true),
+            ToggleKey = (KeyCode)Enum.Parse(typeof(KeyCode), dto.ToggleKey, true),
             DraftsFolderPath = string.IsNullOrWhiteSpace(dto.DraftsFolderPath)
                 ? ModSettings.DefaultDraftsPath
                 : dto.DraftsFolderPath,
