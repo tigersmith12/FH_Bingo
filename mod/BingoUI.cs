@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace FH_BingoMod;
@@ -25,8 +26,8 @@ public class BingoUI
     private Dictionary<int, string> _fishLatin = new();
     private Dictionary<int, string> _mapNames = new();
 
-    // Clickables registered here are polled from BingoMod.OnUpdate (no custom MonoBehaviour needed)
-    private readonly List<(RectTransform rect, Action onClick)> _clickables = new();
+    // Clickables registered as GameObject -> Action. Checked via EventSystem raycast in BingoMod.OnUpdate.
+    private readonly List<(GameObject go, Action onClick)> _clickables = new();
 
     public BingoUI()
     {
@@ -67,26 +68,35 @@ public class BingoUI
     }
 
     /// <summary>
-    /// Poll for mouse clicks and dispatch to registered RectTransform/Action pairs.
-    /// Called from BingoMod.OnUpdate each frame — no custom MonoBehaviour required.
+    /// Poll for mouse clicks via EventSystem raycast and dispatch to registered GameObject/Action pairs.
+    /// Called from BingoMod.OnUpdate each frame.
     /// </summary>
     public void CheckClicks()
     {
         if (!Input.GetMouseButtonDown(0)) return;
-        foreach (var pair in _clickables.ToList())
+        if (EventSystem.current == null) return;
+
+        var pointerData = new PointerEventData(EventSystem.current);
+        pointerData.position = Input.mousePosition;
+        var results = new List<RaycastResult>();
+        EventSystem.current.RaycastAll(pointerData, results);
+
+        foreach (var result in results)
         {
-            if (pair.rect != null &&
-                RectTransformUtility.RectangleContainsScreenPoint(pair.rect, Input.mousePosition, null))
+            foreach (var pair in _clickables.ToList())
             {
-                pair.onClick?.Invoke();
-                break;
+                if (result.gameObject == pair.go)
+                {
+                    pair.onClick?.Invoke();
+                    return;
+                }
             }
         }
     }
 
-    public void RegisterClickable(RectTransform rect, Action onClick)
+    public void RegisterClickable(GameObject go, Action onClick)
     {
-        _clickables.Add((rect, onClick));
+        _clickables.Add((go, onClick));
     }
 
     private void Rebuild()
@@ -232,9 +242,9 @@ public class BingoUI
                 mrt.offsetMax = Vector2.zero;
             }
 
-            // Click to toggle — register with clickables list (polled from BingoMod.OnUpdate)
+            // Click to toggle — register cell GameObject for click detection via EventSystem raycast
             var idx = cell.Index;
-            RegisterClickable(crt, () =>
+            RegisterClickable(cellGo, () =>
             {
                 UnityEngine.Debug.Log("[FH_BingoMod] Cell " + idx + " clicked");
             });
