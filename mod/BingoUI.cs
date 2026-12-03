@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace FH_BingoMod;
@@ -26,10 +25,14 @@ public class BingoUI
     private Dictionary<int, string> _fishLatin = new();
     private Dictionary<int, string> _mapNames = new();
 
+    // Click listener polls for mouse clicks and dispatches to registered rect/action pairs
+    private UIClickListener _clickListener;
+
     public BingoUI()
     {
         _root = new GameObject("FH_Bingo_Overlay");
         UnityEngine.Object.DontDestroyOnLoad(_root);
+        _clickListener = _root.AddComponent<UIClickListener>();
         CreateRoot();
     }
 
@@ -66,7 +69,6 @@ public class BingoUI
 
     private void Rebuild()
     {
-        // Destroy all children of root (canvas, grid, etc.) but keep the root GameObject
         if (_root != null)
         {
             foreach (Transform child in _root.transform)
@@ -74,6 +76,7 @@ public class BingoUI
         }
         _canvas = null;
         _grid = null;
+        _clickListener = _root.AddComponent<UIClickListener>();
         CreateRoot();
         RenderCard();
     }
@@ -207,15 +210,12 @@ public class BingoUI
                 mrt.offsetMax = Vector2.zero;
             }
 
-            // Click to toggle — wire up via ClickHandler (IPointerClickHandler) since UnityAction is not a real delegate in IL2CPP
-            var btn = cellGo.AddComponent<Button>();
+            // Click to toggle — register with UIClickListener for IL2CPP-compatible input
             var idx = cell.Index;
-            var clickHandler = cellGo.AddComponent<ClickHandler>();
-            clickHandler.OnClick = () =>
+            _clickListener.Register(crt, () =>
             {
-                // Toggle handled externally via BingoMod
                 UnityEngine.Debug.Log("[FH_BingoMod] Cell " + idx + " clicked");
-            };
+            });
         }
     }
 
@@ -255,17 +255,31 @@ public class BingoUI
     };
 
     /// <summary>
-    /// MonoBehaviour that forwards Unity's native IPointerClickHandler callback
-    /// to a C# Action delegate. Used instead of Button.onClick.AddListener because
+    /// MonoBehaviour that polls for mouse clicks and dispatches to registered
+    /// RectTransform/Action pairs. Used instead of Button.onClick.AddListener because
     /// UnityEngine.Events.UnityAction is not a real .NET delegate in IL2CPP.
     /// </summary>
-    public class ClickHandler : MonoBehaviour, IPointerClickHandler
+    public class UIClickListener : MonoBehaviour
     {
-        public Action OnClick;
+        private List<(RectTransform rect, Action onClick)> _clickables = new();
 
-        public void OnPointerClick(PointerEventData eventData)
+        public void Register(RectTransform rect, Action onClick)
         {
-            OnClick?.Invoke();
+            _clickables.Add((rect, onClick));
+        }
+
+        private void Update()
+        {
+            if (!Input.GetMouseButtonDown(0)) return;
+            foreach (var (rect, onClick) in _clickables.ToList())
+            {
+                if (rect != null &&
+                    RectTransformUtility.RectangleContainsScreenPoint(rect, Input.mousePosition, null))
+                {
+                    onClick?.Invoke();
+                    break;
+                }
+            }
         }
     }
 }

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace FH_BingoMod;
@@ -28,12 +27,16 @@ public class SettingsUI
     private Toggle _preferLatinToggle = null;
     private Toggle _autoMarkToggle = null;
 
+    // Click listener for button interactions (IL2CPP-compatible, no UnityAction needed)
+    private BingoUI.UIClickListener _clickListener;
+
     public SettingsUI(BingoMod mod, ModSettings settings)
     {
         _mod = mod;
         _settings = settings;
         _root = new GameObject("FH_Bingo_Settings");
         UnityEngine.Object.DontDestroyOnLoad(_root);
+        _clickListener = _root.AddComponent<BingoUI.UIClickListener>();
         CreateRoot();
     }
 
@@ -163,7 +166,7 @@ public class SettingsUI
         var trt = titleGo.GetComponent<RectTransform>();
         trt.sizeDelta = new Vector2(460, 40);
 
-        void AddField(string labelText, GameObject control)
+        void AddField(string labelText, GameObject control, RectTransform controlRect)
         {
             var row = new GameObject("Row");
             row.transform.SetParent(layout.transform, false);
@@ -194,33 +197,33 @@ public class SettingsUI
         {
             "All maps (Global)", "Single map", "Multiple maps"
         }, (int)_settings.ScopeKind);
-        AddField("Scope:", _scopeDropdown.gameObject);
+        AddField("Scope:", _scopeDropdown.gameObject, _scopeDropdown.GetComponent<RectTransform>());
 
         // Size dropdown
         _sizeDropdown = MakeDropdown(new[] { "3×3", "4×4", "5×5", "6×6", "7×7" },
             Array.IndexOf(new[] { 3, 4, 5, 6, 7 }, _settings.Size) < 0 ? 2 : Array.IndexOf(new[] { 3, 4, 5, 6, 7 }, _settings.Size));
-        AddField("Card size:", _sizeDropdown.gameObject);
+        AddField("Card size:", _sizeDropdown.gameObject, _sizeDropdown.GetComponent<RectTransform>());
 
         // Toggle key dropdown
         var keyOptions = new[] { "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12" };
         var keyIdx = Array.IndexOf(keyOptions, _settings.ToggleKey.ToString());
         if (keyIdx < 0) keyIdx = 0;
         _keyDropdown = MakeDropdown(keyOptions, keyIdx);
-        AddField("Toggle key:", _keyDropdown.gameObject);
+        AddField("Toggle key:", _keyDropdown.gameObject, _keyDropdown.GetComponent<RectTransform>());
 
         // Drafts folder path input
         _draftsPathInput = MakeInputField(_settings.DraftsFolderPath);
-        AddField("Drafts folder:", _draftsPathInput.gameObject);
+        AddField("Drafts folder:", _draftsPathInput.gameObject, _draftsPathInput.GetComponent<RectTransform>());
 
         // Checkboxes
         _includeSizesToggle = MakeToggle("Include fish sizes (Tiny–Trophy)", _settings.IncludeSizes);
-        AddField("", _includeSizesToggle.gameObject);
+        AddField("", _includeSizesToggle.gameObject, _includeSizesToggle.GetComponent<RectTransform>());
 
         _preferLatinToggle = MakeToggle("Show Latin names", _settings.PreferLatin);
-        AddField("", _preferLatinToggle.gameObject);
+        AddField("", _preferLatinToggle.gameObject, _preferLatinToggle.GetComponent<RectTransform>());
 
         _autoMarkToggle = MakeToggle("Auto-mark from FisherHUB drafts", _settings.AutoMarkEnabled);
-        AddField("", _autoMarkToggle.gameObject);
+        AddField("", _autoMarkToggle.gameObject, _autoMarkToggle.GetComponent<RectTransform>());
 
         // Buttons
         var btnRow = new GameObject("ButtonRow");
@@ -235,8 +238,11 @@ public class SettingsUI
 
         var saveBtn = MakeButton("Save", () => { ApplyFields(); SetVisible(false); });
         saveBtn.transform.SetParent(btnRow.transform, false);
+        _clickListener.Register(saveBtn.GetComponent<RectTransform>(), () => { ApplyFields(); SetVisible(false); });
+
         var cancelBtn = MakeButton("Cancel", () => SetVisible(false));
         cancelBtn.transform.SetParent(btnRow.transform, false);
+        _clickListener.Register(cancelBtn.GetComponent<RectTransform>(), () => SetVisible(false));
     }
 
     private Dropdown MakeDropdown(string[] options, int selectedIndex)
@@ -316,9 +322,7 @@ public class SettingsUI
         txt.alignment = TextAnchor.MiddleCenter;
         txt.color = Color.white;
         txtGo.transform.SetParent(go.transform, false);
-        // Wire up click via ClickHandler (IPointerClickHandler) since UnityAction is not a real delegate in IL2CPP
-        var clickHandler = go.AddComponent<BingoUI.ClickHandler>();
-        clickHandler.OnClick = onClick;
+        // Button click handled by UIClickListener (UnityAction not a real delegate in IL2CPP)
         var rt = go.GetComponent<RectTransform>();
         rt.sizeDelta = new Vector2(140, 32);
         return btn;
