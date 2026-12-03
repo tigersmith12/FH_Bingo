@@ -24,37 +24,37 @@
   </PropertyGroup>
 
   <!-- Default Steam location (most common) -->
-  <PropertyGroup Condition="'$(GameInstallPath)' == '' And Exists('$(ProgramFiles(x86))\Steam\steamapps\common\theFisher Online\MelonLoader\MelonLoader.dll')">
+  <PropertyGroup Condition="'$(GameInstallPath)' == '' And Exists('$(ProgramFiles(x86))\Steam\steamapps\common\theFisher Online\MelonLoader\Il2CppAssemblies\UnityEngine.CoreModule.dll')">
     <GameInstallPath>$(ProgramFiles(x86))\Steam\steamapps\common\theFisher Online</GameInstallPath>
   </PropertyGroup>
 
   <!-- Standard Steam locations -->
-  <PropertyGroup Condition="'$(GameInstallPath)' == '' And Exists('$(ProgramFiles)\Steam\steamapps\common\TheFisher\MelonLoader\MelonLoader.dll')">
+  <PropertyGroup Condition="'$(GameInstallPath)' == '' And Exists('$(ProgramFiles)\Steam\steamapps\common\TheFisher\MelonLoader\Il2CppAssemblies\UnityEngine.CoreModule.dll')">
     <GameInstallPath>$(ProgramFiles)\Steam\steamapps\common\TheFisher</GameInstallPath>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(GameInstallPath)' == '' And Exists('$(ProgramFiles(x86))\Steam\steamapps\common\TheFisher\MelonLoader\MelonLoader.dll')">
+  <PropertyGroup Condition="'$(GameInstallPath)' == '' And Exists('$(ProgramFiles(x86))\Steam\steamapps\common\TheFisher\MelonLoader\Il2CppAssemblies\UnityEngine.CoreModule.dll')">
     <GameInstallPath>$(ProgramFiles(x86))\Steam\steamapps\common\TheFisher</GameInstallPath>
   </PropertyGroup>
 
   <!-- SteamLibrary on other drives -->
-  <PropertyGroup Condition="'$(GameInstallPath)' == '' And Exists('D:\SteamLibrary\steamapps\common\TheFisher\MelonLoader\MelonLoader.dll')">
+  <PropertyGroup Condition="'$(GameInstallPath)' == '' And Exists('D:\SteamLibrary\steamapps\common\TheFisher\MelonLoader\Il2CppAssemblies\UnityEngine.CoreModule.dll')">
     <GameInstallPath>D:\SteamLibrary\steamapps\common\TheFisher</GameInstallPath>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(GameInstallPath)' == '' And Exists('E:\SteamLibrary\steamapps\common\TheFisher\MelonLoader\MelonLoader.dll')">
+  <PropertyGroup Condition="'$(GameInstallPath)' == '' And Exists('E:\SteamLibrary\steamapps\common\TheFisher\MelonLoader\Il2CppAssemblies\UnityEngine.CoreModule.dll')">
     <GameInstallPath>E:\SteamLibrary\steamapps\common\TheFisher</GameInstallPath>
   </PropertyGroup>
 
   <!-- Double steamapps + folder name variants -->
-  <PropertyGroup Condition="'$(GameInstallPath)' == '' And Exists('D:\SteamLibrary\steamapps\steamapps\common\theFisher Online\MelonLoader\MelonLoader.dll')">
+  <PropertyGroup Condition="'$(GameInstallPath)' == '' And Exists('D:\SteamLibrary\steamapps\steamapps\common\theFisher Online\MelonLoader\Il2CppAssemblies\UnityEngine.CoreModule.dll')">
     <GameInstallPath>D:\SteamLibrary\steamapps\steamapps\common\theFisher Online</GameInstallPath>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(GameInstallPath)' == '' And Exists('E:\SteamLibrary\steamapps\steamapps\common\theFisher Online\MelonLoader\MelonLoader.dll')">
+  <PropertyGroup Condition="'$(GameInstallPath)' == '' And Exists('E:\SteamLibrary\steamapps\steamapps\common\theFisher Online\MelonLoader\Il2CppAssemblies\UnityEngine.CoreModule.dll')">
     <GameInstallPath>E:\SteamLibrary\steamapps\steamapps\common\theFisher Online</GameInstallPath>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(GameInstallPath)' == '' And Exists('$(ProgramFiles)\SteamLibrary\steamapps\steamapps\common\theFisher Online\MelonLoader\MelonLoader.dll')">
+  <PropertyGroup Condition="'$(GameInstallPath)' == '' And Exists('$(ProgramFiles)\SteamLibrary\steamapps\steamapps\common\theFisher Online\MelonLoader\Il2CppAssemblies\UnityEngine.CoreModule.dll')">
     <GameInstallPath>$(ProgramFiles)\SteamLibrary\steamapps\steamapps\common\theFisher Online</GameInstallPath>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(GameInstallPath)' == '' And Exists('$(ProgramFiles(x86))\SteamLibrary\steamapps\steamapps\common\theFisher Online\MelonLoader\MelonLoader.dll')">
+  <PropertyGroup Condition="'$(GameInstallPath)' == '' And Exists('$(ProgramFiles(x86))\SteamLibrary\steamapps\steamapps\common\theFisher Online\MelonLoader\Il2CppAssemblies\UnityEngine.CoreModule.dll')">
     <GameInstallPath>$(ProgramFiles(x86))\SteamLibrary\steamapps\steamapps\common\theFisher Online</GameInstallPath>
   </PropertyGroup>
 
@@ -69,15 +69,15 @@
 
   <ItemGroup>
     <Reference Include="UnityEngine.CoreModule">
-      <HintPath>$(GameInstallPath)\MelonLoader\UnityEngine.CoreModule.dll</HintPath>
+      <HintPath>$(GameInstallPath)\MelonLoader\Il2CppAssemblies\UnityEngine.CoreModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.UI">
-      <HintPath>$(GameInstallPath)\MelonLoader\UnityEngine.UI.dll</HintPath>
+      <HintPath>$(GameInstallPath)\MelonLoader\Il2CppAssemblies\UnityEngine.UI.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="MelonLoader">
-      <HintPath>$(GameInstallPath)\MelonLoader\MelonLoader.dll</HintPath>
+      <HintPath>$(GameInstallPath)\MelonLoader\net6\MelonLoader.dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>
