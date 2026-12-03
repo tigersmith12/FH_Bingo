@@ -200,11 +200,11 @@ public class BingoUI : MonoBehaviour
             // Click to toggle
             var btn = cellGo.AddComponent<Button>();
             var idx = cell.Index;
-            btn.onClick.AddListener(() =>
+            btn.onClick.AddListener(new UnityEngine.Events.UnityAction(() =>
             {
                 // Toggle handled externally via BingoMod
                 Debug.Log("[FH_BingoMod] Cell " + idx + " clicked");
-            });
+            }));
         }
     }
 

@@ -314,7 +314,7 @@ public class SettingsUI : MonoBehaviour
         txt.alignment = TextAnchor.MiddleCenter;
         txt.color = Color.white;
         txtGo.transform.SetParent(go.transform, false);
-        btn.onClick.AddListener(() => onClick());
+        btn.onClick.AddListener(new UnityEngine.Events.UnityAction(() => onClick()));
         var rt = go.GetComponent<RectTransform>();
         rt.sizeDelta = new Vector2(140, 32);
         return btn;
