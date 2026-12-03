@@ -1,0 +1,8 @@
+{
+  "name": "FH_BingoMod",
+  "author": "tigersmith12",
+  "description": "MelonLoader mod that overlays an FH_Bingo bingo card in-game on Fisher Online. Auto-marks cells from FisherHUB draft JSONs.",
+  "version": "1.0.0",
+  "game": "TheFisher",
+  "link": "https://github.com/tigersmith12/FH_Bingo"
+}

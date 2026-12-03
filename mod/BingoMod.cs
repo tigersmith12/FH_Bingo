@@ -1,0 +1,276 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
+using MelonLoader;
+using UnityEngine;
+
+[assembly: MelonInfo(typeof(FH_BingoMod.BingoMod), "FH_BingoMod", "1.0.0", "tigersmith12")]
+[assembly: MelonGame("TheFisher", "TheFisher")]
+
+namespace FH_BingoMod;
+
+public class BingoMod : MelonMod
+{
+    private const string SettingsFileName = "fh_bingo_mod_settings.json";
+
+    private BingoUI? _ui;
+    private GameObject? _uiHost;
+    private BingoCard _card = new() { Size = 5, Scope = CardScope.Global, Seed = 0, Cells = new() };
+    private Dictionary<int, string> _fishNames = new();
+    private Dictionary<int, string> _fishLatin = new();
+    private Dictionary<int, string> _mapNames = new();
+    private Dictionary<int, int> _gameIdToCatalogId = new(); // gameId → catalog species id
+
+    private ModSettings _settings = new();
+    private DateTime _lastDraftScan = DateTime.MinValue;
+    private readonly TimeSpan _scanInterval = TimeSpan.FromSeconds(5);
+
+    public override void OnInitializeMelon()
+    {
+        base.OnInitializeMelon();
+
+        try
+        {
+            LoadSettings();
+        }
+        catch (Exception ex)
+        {
+            LoggerInstance.Warning($"[FH_BingoMod] Failed to load settings: {ex.Message}");
+        }
+
+        // Hook input
+        MelonCoroutines.Start(InputRoutine());
+
+        // Start auto-mark scan if enabled
+        if (_settings.AutoMarkEnabled)
+            MelonCoroutines.Start(DraftWatchRoutine());
+
+        LoggerInstance.Msg("[FH_BingoMod] Initialized. Press " + _settings.ToggleKey + " to toggle the bingo card.");
+    }
+
+    public override void OnUpdate()
+    {
+        base.OnUpdate();
+
+        // Toggle key
+        if (Input.GetKeyDown(_settings.ToggleKey))
+        {
+            EnsureUI();
+            _ui?.ToggleVisible();
+            LoggerInstance.Msg($"[FH_BingoMod] Bingo card {( _ui?.IsVisible == true ? "shown" : "hidden")}");
+        }
+
+        // Periodic draft scan
+        if (_settings.AutoMarkEnabled && DateTime.UtcNow - _lastDraftScan >= _scanInterval)
+        {
+            _lastDraftScan = DateTime.UtcNow;
+            ScanDrafts();
+        }
+    }
+
+    private System.Collections.IEnumerator InputRoutine()
+    {
+        while (true)
+        {
+            yield return new WaitForSeconds(0.1f);
+        }
+    }
+
+    private System.Collections.IEnumerator DraftWatchRoutine()
+    {
+        while (true)
+        {
+            yield return new WaitForSeconds(5f);
+            ScanDrafts();
+        }
+    }
+
+    private void EnsureUI()
+    {
+        if (_ui != null) return;
+
+        _uiHost = new GameObject("FH_BingoMod_UIHost");
+        UnityEngine.Object.DontDestroyOnLoad(_uiHost);
+        _ui = _uiHost.AddComponent<BingoUI>();
+    }
+
+    /// <summary>
+    /// Called by external code (e.g. a settings UI or catalog loader) to set
+    /// fish/map name dictionaries and the gameId→catalogId lookup.
+    /// </summary>
+    public void SetCatalogData(Dictionary<int, string> fishNames,
+        Dictionary<int, string> fishLatin,
+        Dictionary<int, string> mapNames,
+        Dictionary<int, int> gameIdToCatalogId)
+    {
+        _fishNames = fishNames;
+        _fishLatin = fishLatin;
+        _mapNames = mapNames;
+        _gameIdToCatalogId = gameIdToCatalogId;
+
+        RebuildCard();
+    }
+
+    /// <summary>
+    /// Rebuild the card with current settings and push to UI.
+    /// </summary>
+    public void RebuildCard()
+    {
+        var seed = string.IsNullOrEmpty(_settings.Seed)
+            ? (uint)UnityEngine.Random.Range(1, int.MaxValue)
+            : SeedHash(_settings.Seed);
+
+        var pool = BuildPool(_settings.ScopeKind, _settings.MapId, _settings.SelectedMapIds,
+            _settings.IncludeSizes, _gameIdToCatalogId);
+
+        var card = CardGenerator.GenerateCard(_settings.Size, pool, seed, _settings.ScopeKind);
+        _card = card;
+
+        _ui?.SetCard(card, _fishNames, _fishLatin, _mapNames);
+    }
+
+    /// <summary>
+    /// Scan the drafts folder and auto-mark matching cells.
+    /// </summary>
+    public void ScanDrafts()
+    {
+        if (string.IsNullOrWhiteSpace(_settings.DraftsFolderPath)) return;
+
+        var catches = CatchWatcher.ReadDraftsFromFolder(_settings.DraftsFolderPath);
+        var (resolved, unresolved) = CatchWatcher.ResolveCatches(catches, _gameIdToCatalogId);
+
+        var caughtIds = new HashSet<int>(resolved.ConvertAll(c => c.CatalogId));
+        var (newCard, marked) = CardGenerator.AutoMarkCells(_card, caughtIds);
+
+        if (marked > 0)
+        {
+            _card = newCard;
+            _ui?.SetCard(_card, _fishNames, _fishLatin, _mapNames);
+            LoggerInstance.Msg($"[FH_BingoMod] Auto-marked {marked} cells from {resolved.Count} drafts.");
+        }
+
+        if (unresolved.Count > 0)
+            LoggerInstance.Warning($"[FH_BingoMod] {unresolved.Count} fish not in catalog: {string.Join(", ", unresolved)}");
+    }
+
+    /// <summary>
+    /// Build the fish pool for the given scope.
+    /// </summary>
+    private List<int> BuildPool(CardScope scope, int mapId, List<int> selectedMapIds,
+        bool includeSizes, Dictionary<int, int> gameIdToCatalogId)
+    {
+        // TODO: replace with real catalog data from game files
+        var catalogFishIds = new List<int>(_gameIdToCatalogId.Values);
+
+        var pool = scope switch
+        {
+            CardScope.Global => catalogFishIds,
+            CardScope.Map => FilterByMap(mapId, catalogFishIds),
+            CardScope.MultiMap => FilterByMaps(selectedMapIds, catalogFishIds),
+            _ => catalogFishIds,
+        };
+
+        if (includeSizes)
+        {
+            // Each species appears 5 times (Tiny..Trophy variants)
+            var expanded = new List<int>();
+            foreach (var id in pool)
+                for (int v = 0; v < 5; v++) expanded.Add(id);
+            return expanded;
+        }
+
+        return pool;
+    }
+
+    private List<int> FilterByMap(int mapId, List<int> allFish)
+    {
+        // TODO: replace with real map→fish mapping from game catalog
+        return allFish; // placeholder
+    }
+
+    private List<int> FilterByMaps(List<int> mapIds, List<int> allFish)
+    {
+        // TODO: replace with real map→fish mapping from game catalog
+        return allFish; // placeholder
+    }
+
+    private static uint SeedHash(string input)
+    {
+        uint hash = 2166136261;
+        foreach (var c in input)
+        {
+            hash ^= c;
+            hash *= 16777619;
+        }
+        return hash;
+    }
+
+    private void LoadSettings()
+    {
+        var path = Path.Combine(GetModSettingsDirectory(), SettingsFileName);
+        if (!File.Exists(path)) return;
+
+        var json = File.ReadAllText(path);
+        var dto = JsonSerializer.Deserialize<ModSettingsDto>(json);
+        if (dto == null) return;
+
+        _settings = new ModSettings
+        {
+            ScopeKind = Enum.Parse<CardScope>(dto.ScopeKind, true),
+            MapId = dto.MapId,
+            SelectedMapIds = dto.SelectedMapIds ?? new List<int>(),
+            Size = dto.Size,
+            IncludeSizes = dto.IncludeSizes,
+            PreferLatin = dto.PreferLatin,
+            Seed = dto.Seed,
+            ToggleKey = Enum.Parse<KeyCode>(dto.ToggleKey, true),
+            DraftsFolderPath = dto.DraftsFolderPath,
+            AutoMarkEnabled = dto.AutoMarkEnabled,
+        };
+    }
+
+    public void SaveSettings()
+    {
+        try
+        {
+            var dir = GetModSettingsDirectory();
+            Directory.CreateDirectory(dir);
+            var path = Path.Combine(dir, SettingsFileName);
+
+            var dto = new ModSettingsDto
+            {
+                ScopeKind = _settings.ScopeKind.ToString(),
+                MapId = _settings.MapId,
+                SelectedMapIds = _settings.SelectedMapIds ?? new List<int>(),
+                Size = _settings.Size,
+                IncludeSizes = _settings.IncludeSizes,
+                PreferLatin = _settings.PreferLatin,
+                Seed = _settings.Seed,
+                ToggleKey = _settings.ToggleKey.ToString(),
+                DraftsFolderPath = _settings.DraftsFolderPath,
+                AutoMarkEnabled = _settings.AutoMarkEnabled,
+            };
+
+            var json = JsonSerializer.Serialize(dto, new JsonSerializerOptions { WriteIndented = true });
+            File.WriteAllText(path, json);
+        }
+        catch (Exception ex)
+        {
+            LoggerInstance.Warning($"[FH_BingoMod] Failed to save settings: {ex.Message}");
+        }
+    }
+
+    private static string GetModSettingsDirectory()
+    {
+        // FisherHUB\Mod\fh_bingo_mod_settings.json
+        var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return Path.Combine(appData, "FisherHUB", "Mod");
+    }
+
+    public override void OnApplicationQuit()
+    {
+        base.OnApplicationQuit();
+        SaveSettings();
+    }
+}
