@@ -571,6 +571,7 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
           <button type="button" className="btn-secondary" onClick={handleImportCatchData}>
             Import catch data
           </button>
+          <span className="import-hint">drafts: C:\\Users\\&lt;user&gt;\\AppData\\Local\\FisherHUB\\Mod\\drafts</span>
           <button type="button" className="btn-secondary" onClick={handleResetMarks}>
             Reset marks
           </button>
