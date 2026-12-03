@@ -12,7 +12,7 @@ namespace FH_BingoMod;
 /// Opens when the mod first runs or when the user presses the settings key.
 /// All values persist to fh_bingo_mod_settings.json.
 ///
-/// Custom-drawn controls (Image + Text) instead of Unity's Dropdown/InputField/Toggle/Button,
+/// Custom-drawn controls (Image + Text + LayoutElement) instead of Unity's Dropdown/InputField/Toggle/Button,
 /// because those built-in controls require prefab templates that are impractical to build
 /// from code in IL2CPP. All click handling goes through RegisterClickable + RaycastAll.
 /// </summary>
@@ -25,7 +25,6 @@ public class SettingsUI
     private BingoMod _mod;
     private ModSettings _settings = new ModSettings();
 
-    // Font shared by all text
     private Font _font;
 
     // Control state (custom-drawn, not Unity UI controls)
@@ -36,20 +35,13 @@ public class SettingsUI
     private bool _preferLatin;
     private bool _autoMark;
 
-    // Clickables registered as GameObject -> Action. Checked via EventSystem raycast in BingoMod.OnUpdate.
-    private readonly List<(GameObject go, Action onClick)> _clickables = new();
-
-    // Control references for value syncing
+    // Value text references for updating display when settings change
     private Text _scopeValueText = null;
     private Text _sizeValueText = null;
     private Text _keyValueText = null;
-    private Text _draftsPathText = null;
-    private Text _includeSizesText = null;
-    private Text _preferLatinText = null;
-    private Text _autoMarkText = null;
-    private GameObject _includeSizesBg = null;
-    private GameObject _preferLatinBg = null;
-    private GameObject _autoMarkBg = null;
+
+    // Clickables registered as GameObject -> Action. Checked via EventSystem raycast in BingoMod.OnUpdate.
+    private readonly List<(GameObject go, Action onClick)> _clickables = new();
 
     public SettingsUI(BingoMod mod, ModSettings settings)
     {
@@ -123,7 +115,12 @@ public class SettingsUI
         _preferLatin = _settings.PreferLatin;
         _autoMark = _settings.AutoMarkEnabled;
 
-        RefreshControlText();
+        if (_scopeValueText != null)
+            _scopeValueText.text = new[] { "All maps (Global)", "Single map", "Multiple maps" }[Mathf.Clamp(_scopeIdx, 0, 2)];
+        if (_sizeValueText != null)
+            _sizeValueText.text = new[] { "3×3", "4×4", "5×5", "6×6", "7×7" }[Mathf.Clamp(_sizeIdx, 0, 4)];
+        if (_keyValueText != null)
+            _keyValueText.text = keyOptions[Mathf.Clamp(_keyIdx, 0, 11)];
     }
 
     private void SyncToSettings()
@@ -143,40 +140,6 @@ public class SettingsUI
 
         _mod.SaveSettings();
         _mod.RebuildCard();
-    }
-
-    private void RefreshControlText()
-    {
-        if (_scopeValueText != null)
-            _scopeValueText.text = new[] { "All maps (Global)", "Single map", "Multiple maps" }[Mathf.Clamp(_scopeIdx, 0, 2)];
-        if (_sizeValueText != null)
-            _sizeValueText.text = new[] { "3×3", "4×4", "5×5", "6×6", "7×7" }[Mathf.Clamp(_sizeIdx, 0, 4)];
-        if (_keyValueText != null)
-            _keyValueText.text = new[] { "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12" }[Mathf.Clamp(_keyIdx, 0, 11)];
-        if (_draftsPathText != null)
-            _draftsPathText.text = _settings.DraftsFolderPath;
-        if (_includeSizesText != null)
-            _includeSizesText.text = "Include fish sizes (Tiny–Trophy)";
-        if (_preferLatinText != null)
-            _preferLatinText.text = "Show Latin names";
-        if (_autoMarkText != null)
-            _autoMarkText.text = "Auto-mark from FisherHUB drafts";
-
-        if (_includeSizesBg != null)
-        {
-            var img = _includeSizesBg.GetComponent<Image>();
-            img.color = _includeSizes ? new Color(0.2f, 0.45f, 0.8f, 1f) : new Color(0.15f, 0.18f, 0.22f, 1f);
-        }
-        if (_preferLatinBg != null)
-        {
-            var img = _preferLatinBg.GetComponent<Image>();
-            img.color = _preferLatin ? new Color(0.2f, 0.45f, 0.8f, 1f) : new Color(0.15f, 0.18f, 0.22f, 1f);
-        }
-        if (_autoMarkBg != null)
-        {
-            var img = _autoMarkBg.GetComponent<Image>();
-            img.color = _autoMark ? new Color(0.2f, 0.45f, 0.8f, 1f) : new Color(0.15f, 0.18f, 0.22f, 1f);
-        }
     }
 
     private void CreateRoot()
@@ -202,12 +165,12 @@ public class SettingsUI
         var panel = new GameObject("Panel");
         panel.transform.SetParent(_root.transform, false);
         var panelImg = panel.AddComponent<Image>();
-        panelImg.color = new Color(0.1f, 0.13f, 0.16f, 0.95f);
+        panelImg.color = new Color(0.1f, 0.13f, 0.16f, 0.98f);
         var prt = panel.GetComponent<RectTransform>();
         prt.anchorMin = new Vector2(0.5f, 0.5f);
         prt.anchorMax = new Vector2(0.5f, 0.5f);
         prt.anchoredPosition = Vector2.zero;
-        prt.sizeDelta = new Vector2(520, 700);
+        prt.sizeDelta = new Vector2(520, 720);
 
         var layout = new GameObject("Layout");
         layout.transform.SetParent(panel.transform, false);
@@ -216,7 +179,7 @@ public class SettingsUI
         vl.childForceExpandWidth = true;
         vl.childForceExpandHeight = false;
         vl.padding = new RectOffset(30, 30, 30, 30);
-        vl.spacing = 14;
+        vl.spacing = 12;
         var lrt = layout.GetComponent<RectTransform>();
         lrt.anchorMin = Vector2.zero;
         lrt.anchorMax = Vector2.one;
@@ -274,28 +237,25 @@ public class SettingsUI
         }
 
         // Scope dropdown (custom)
-        _scopeValueText = null;
-        var scopeCtrl = MakeDropdownCtrl(new[] { "All maps (Global)", "Single map", "Multiple maps" },
-            _scopeIdx, out _scopeValueText,
-            () => { _scopeIdx = (_scopeIdx + 1) % 3; RefreshControlText(); });
+        var scopeOptions = new[] { "All maps (Global)", "Single map", "Multiple maps" };
+        var scopeCtrl = MakeDropdownCtrl(scopeOptions, _scopeIdx, out _scopeValueText,
+            () => { _scopeIdx = (_scopeIdx + 1) % 3; _scopeValueText.text = scopeOptions[_scopeIdx]; });
         AddField("Scope:", scopeCtrl);
 
         // Card size dropdown (custom)
-        _sizeValueText = null;
-        var sizeCtrl = MakeDropdownCtrl(new[] { "3×3", "4×4", "5×5", "6×6", "7×7" },
-            _sizeIdx, out _sizeValueText,
-            () => { _sizeIdx = (_sizeIdx + 1) % 5; RefreshControlText(); });
+        var sizeOptions = new[] { "3×3", "4×4", "5×5", "6×6", "7×7" };
+        var sizeCtrl = MakeDropdownCtrl(sizeOptions, _sizeIdx, out _sizeValueText,
+            () => { _sizeIdx = (_sizeIdx + 1) % 5; _sizeValueText.text = sizeOptions[_sizeIdx]; });
         AddField("Card size:", sizeCtrl);
 
         // Toggle key dropdown (custom)
         var keyOptions = new[] { "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12" };
-        _keyValueText = null;
         var keyCtrl = MakeDropdownCtrl(keyOptions, _keyIdx, out _keyValueText,
-            () => { _keyIdx = (_keyIdx + 1) % 12; RefreshControlText(); });
+            () => { _keyIdx = (_keyIdx + 1) % 12; _keyValueText.text = keyOptions[_keyIdx]; });
         AddField("Toggle key:", keyCtrl);
 
-        // Drafts folder path input (custom - display only, editable via JSON)
-        var draftsCtrl = MakeTextDisplay(_settings.DraftsFolderPath, out _draftsPathText);
+        // Drafts folder path (read-only display)
+        var draftsCtrl = MakeTextDisplay(_settings.DraftsFolderPath);
         AddField("Drafts folder:", draftsCtrl);
         var draftsNote = new GameObject("DraftsNote");
         draftsNote.transform.SetParent(layout.transform, false);
@@ -309,19 +269,16 @@ public class SettingsUI
         dnrt.sizeDelta = new Vector2(460, 20);
 
         // Checkboxes (custom toggles)
-        _includeSizesBg = null;
-        var incSizesRow = MakeToggleCtrl("Include fish sizes (Tiny–Trophy)", _includeSizes, out _includeSizesText, out _includeSizesBg,
-            () => { _includeSizes = !_includeSizes; RefreshControlText(); });
+        var incSizesRow = MakeToggleCtrl("Include fish sizes (Tiny–Trophy)", _includeSizes,
+            () => { _includeSizes = !_includeSizes; });
         AddField("", incSizesRow);
 
-        _preferLatinBg = null;
-        var prefLatinRow = MakeToggleCtrl("Show Latin names", _preferLatin, out _preferLatinText, out _preferLatinBg,
-            () => { _preferLatin = !_preferLatin; RefreshControlText(); });
+        var prefLatinRow = MakeToggleCtrl("Show Latin names", _preferLatin,
+            () => { _preferLatin = !_preferLatin; });
         AddField("", prefLatinRow);
 
-        _autoMarkBg = null;
-        var autoMarkRow = MakeToggleCtrl("Auto-mark from FisherHUB drafts", _autoMark, out _autoMarkText, out _autoMarkBg,
-            () => { _autoMark = !_autoMark; RefreshControlText(); });
+        var autoMarkRow = MakeToggleCtrl("Auto-mark from FisherHUB drafts", _autoMark,
+            () => { _autoMark = !_autoMark; });
         AddField("", autoMarkRow);
 
         // Spacer
@@ -352,13 +309,13 @@ public class SettingsUI
 
     /// <summary>
     /// Custom dropdown: Image background + Text value. Click cycles through options.
-    /// Returns the control GameObject and sets out valueText for later updates.
+    /// Returns the control GameObject (already registered as clickable) and sets out valueText.
     /// </summary>
     private GameObject MakeDropdownCtrl(string[] options, int selectedIndex, out Text valueText, Action onClick)
     {
         var go = new GameObject("Dropdown");
         var bg = go.AddComponent<Image>();
-        bg.color = new Color(0.2f, 0.23f, 0.26f, 1f);
+        bg.color = new Color(0.18f, 0.21f, 0.25f, 1f);
 
         var txtGo = new GameObject("Text");
         txtGo.transform.SetParent(go.transform, false);
@@ -377,18 +334,26 @@ public class SettingsUI
         var rt = go.GetComponent<RectTransform>();
         rt.sizeDelta = new Vector2(280, 32);
 
+        // Ensure the control has explicit size so layout groups don't collapse it
+        var le = go.AddComponent<LayoutElement>();
+        le.minWidth = 280;
+        le.minHeight = 32;
+        le.preferredWidth = 280;
+        le.preferredHeight = 32;
+
         valueText = txt;
+        RegisterClickable(go, onClick);
         return go;
     }
 
     /// <summary>
     /// Custom read-only text display: Image background + Text value.
     /// </summary>
-    private GameObject MakeTextDisplay(string text, out Text valueText)
+    private GameObject MakeTextDisplay(string text)
     {
         var go = new GameObject("TextDisplay");
         var bg = go.AddComponent<Image>();
-        bg.color = new Color(0.2f, 0.23f, 0.26f, 1f);
+        bg.color = new Color(0.18f, 0.21f, 0.25f, 1f);
 
         var txtGo = new GameObject("Text");
         txtGo.transform.SetParent(go.transform, false);
@@ -407,15 +372,20 @@ public class SettingsUI
         var rt = go.GetComponent<RectTransform>();
         rt.sizeDelta = new Vector2(280, 32);
 
-        valueText = txt;
+        var le = go.AddComponent<LayoutElement>();
+        le.minWidth = 280;
+        le.minHeight = 32;
+        le.preferredWidth = 280;
+        le.preferredHeight = 32;
+
         return go;
     }
 
     /// <summary>
     /// Custom toggle: Image background + checkmark Text + label Text.
-    /// Click flips state. Returns row GameObject and sets out text/bg for updates.
+    /// Click flips state. Returns row GameObject.
     /// </summary>
-    private GameObject MakeToggleCtrl(string label, bool isOn, out Text labelText, out GameObject bg, Action onClick)
+    private GameObject MakeToggleCtrl(string label, bool isOn, Action onClick)
     {
         var row = new GameObject("ToggleRow");
         var rl = row.AddComponent<HorizontalLayoutGroup>();
@@ -432,6 +402,12 @@ public class SettingsUI
         bgImg.color = isOn ? new Color(0.2f, 0.45f, 0.8f, 1f) : new Color(0.15f, 0.18f, 0.22f, 1f);
         var brt = bgGo.GetComponent<RectTransform>();
         brt.sizeDelta = new Vector2(24, 24);
+
+        var leBg = bgGo.AddComponent<LayoutElement>();
+        leBg.minWidth = 24;
+        leBg.minHeight = 24;
+        leBg.preferredWidth = 24;
+        leBg.preferredHeight = 24;
 
         var checkGo = new GameObject("Check");
         checkGo.transform.SetParent(bgGo.transform, false);
@@ -458,8 +434,6 @@ public class SettingsUI
         var lrt = labelGo.GetComponent<RectTransform>();
         lrt.sizeDelta = new Vector2(220, 32);
 
-        bg = bgGo;
-        labelText = txt;
         RegisterClickable(bgGo, onClick);
         RegisterClickable(labelGo, onClick);
         return row;
@@ -490,6 +464,12 @@ public class SettingsUI
 
         var rt = go.GetComponent<RectTransform>();
         rt.sizeDelta = new Vector2(140, 32);
+
+        var le = go.AddComponent<LayoutElement>();
+        le.minWidth = 140;
+        le.minHeight = 32;
+        le.preferredWidth = 140;
+        le.preferredHeight = 32;
 
         RegisterClickable(go, onClick);
         return go;

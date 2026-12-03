@@ -84,7 +84,7 @@ public class BingoMod : MelonMod
         }
 
         // Show first-run settings popup once the game has finished loading
-        if (_firstRunPending && _settingsUI != null && _framesSinceInit > 120)
+        if (_firstRunPending && _settingsUI != null && _framesSinceInit > 300)
         {
             _firstRunPending = false;
             _settingsUI.SetVisible(true);
