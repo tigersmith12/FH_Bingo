@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Il2CppInterop.Runtime;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -32,7 +33,7 @@ public class BingoUI
     {
         _root = new GameObject("FH_Bingo_Overlay");
         UnityEngine.Object.DontDestroyOnLoad(_root);
-        _clickListener = _root.AddComponent<UIClickListener>();
+        _clickListener = _root.AddComponent(Il2CppType.Of<UIClickListener>()) as UIClickListener;
         CreateRoot();
     }
 
@@ -76,7 +77,7 @@ public class BingoUI
         }
         _canvas = null;
         _grid = null;
-        _clickListener = _root.AddComponent<UIClickListener>();
+        _clickListener = _root.AddComponent(Il2CppType.Of<UIClickListener>()) as UIClickListener;
         CreateRoot();
         RenderCard();
     }

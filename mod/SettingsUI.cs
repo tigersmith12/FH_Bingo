@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Il2CppInterop.Runtime;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -36,7 +37,7 @@ public class SettingsUI
         _settings = settings;
         _root = new GameObject("FH_Bingo_Settings");
         UnityEngine.Object.DontDestroyOnLoad(_root);
-        _clickListener = _root.AddComponent<BingoUI.UIClickListener>();
+        _clickListener = _root.AddComponent(Il2CppType.Of<BingoUI.UIClickListener>()) as BingoUI.UIClickListener;
         CreateRoot();
     }
 
