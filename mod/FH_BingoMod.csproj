@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>netstandard2.0</TargetFramework>
+    <TargetFramework>net472</TargetFramework>
     <AssemblyName>FH_BingoMod</AssemblyName>
     <RootNamespace>FH_BingoMod</RootNamespace>
     <LangVersion>latest</LangVersion>
@@ -12,6 +12,10 @@
     <DebugType>none</DebugType>
     <ResolveAssemblyReferenceIgnoreTargetArchitectureMismatch>true</ResolveAssemblyReferenceIgnoreTargetArchitectureMismatch>
   </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="4.7.2" PrivateAssets="all" />
+  </ItemGroup>
 
   <!--
     Auto-detect Fisher Online install path.
@@ -66,7 +70,7 @@
   </Target>
 
   <ItemGroup>
-    <PackageReference Include="System.Text.Json" Version="9.0.0" />
+    <PackageReference Include="System.Text.Json" Version="8.0.4" />
   </ItemGroup>
 
   <ItemGroup>
