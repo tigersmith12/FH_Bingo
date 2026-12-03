@@ -10,24 +10,27 @@ namespace FH_BingoMod;
 /// Unity Canvas overlay that renders the bingo card in-game.
 /// Toggle with the configured key (default F1).
 /// </summary>
-public class BingoUI : MonoBehaviour
+public class BingoUI
 {
     private const int CellSize = 140;
     private const int Pad = 24;
-    private const int HeaderH = 110;
 
-    private GameObject _root = null;
-    private Canvas _canvas = null;
-    private GridLayoutGroup _grid = null;
+    private GameObject _root;
+    private Canvas _canvas;
+    private GridLayoutGroup _grid;
     private bool _visible = false;
 
     private BingoCard _card = new() { Size = 5, Scope = CardScope.Global, Seed = 0, Cells = new() };
     private Dictionary<int, string> _fishNames = new();
     private Dictionary<int, string> _fishLatin = new();
     private Dictionary<int, string> _mapNames = new();
-    // TODO: wire up cell clicks via Unity Button.onClick — UnityEngine.Events.UnityAction
-    // is not a real .NET delegate in this IL2CPP build, so AddListener can't accept a C# lambda.
-    // Cell click handling is a debug nicety only; core marking works via AutoMarkCells.
+
+    public BingoUI(GameObject host)
+    {
+        _root = host;
+        UnityEngine.Object.DontDestroyOnLoad(_root);
+        CreateRoot();
+    }
 
     public void SetCard(BingoCard card,
         Dictionary<int, string> fishNames,
@@ -51,14 +54,7 @@ public class BingoUI : MonoBehaviour
 
     public bool IsVisible => _visible;
 
-    private void Rebuild()
-    {
-        DestroyRoot();
-        CreateRoot();
-        RenderCard();
-    }
-
-    private void DestroyRoot()
+    public void DestroyRoot()
     {
         if (_root != null)
         {
@@ -67,11 +63,21 @@ public class BingoUI : MonoBehaviour
         }
     }
 
+    private void Rebuild()
+    {
+        // Destroy all children of root (canvas, grid, etc.) but keep the root GameObject
+        if (_root != null)
+        {
+            foreach (Transform child in _root.transform)
+                UnityEngine.Object.Destroy(child.gameObject);
+        }
+        _canvas = null;
+        _grid = null;
+        RenderCard();
+    }
+
     private void CreateRoot()
     {
-        _root = new GameObject("FH_Bingo_Overlay");
-        UnityEngine.Object.DontDestroyOnLoad(_root);
-
         _canvas = _root.AddComponent<Canvas>();
         _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         _canvas.sortingOrder = 100;
@@ -239,9 +245,4 @@ public class BingoUI : MonoBehaviour
         CardScope.MultiMap => "Multiple maps",
         _ => "Unknown",
     };
-
-    private void OnDestroy()
-    {
-        DestroyRoot();
-    }
 }

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Il2CppInterop.Runtime;
 using MelonLoader;
 using UnityEngine;
 
@@ -50,8 +49,7 @@ public class BingoMod : MelonMod
         // Initialize settings UI
         _uiHost = new GameObject("FH_BingoMod_UIHost");
         UnityEngine.Object.DontDestroyOnLoad(_uiHost);
-        _settingsUI = _uiHost.AddComponent<SettingsUI>();
-        _settingsUI.Setup(this, _settings);
+        _settingsUI = new SettingsUI(_uiHost, this, _settings);
 
         // Show settings popup on first run
         if (!_settingsFileExisted)
@@ -135,16 +133,14 @@ public class BingoMod : MelonMod
 
         try
         {
-            // IL2CppInterop does not support generic AddComponent<T> for user-defined MonoBehaviours;
-            // use the non-generic overload instead.
-            var comp = _uiHost.AddComponent(Il2CppType.Of<BingoUI>());
-            _ui = comp as BingoUI;
-            if (_ui == null)
-                LoggerInstance.Error("[FH_BingoMod] AddComponent returned non-BingoUI component.");
+            // BingoUI is a plain C# class (not MonoBehaviour), so instantiate directly
+            // instead of AddComponent (which requires IL2CPP class registration).
+            _ui = new BingoUI(_uiHost);
+            _ui.SetCard(_card, _fishNames, _fishLatin, _mapNames);
         }
         catch (Exception ex)
         {
-            LoggerInstance.Error("[FH_BingoMod] Failed to add BingoUI component: " + ex.Message);
+            LoggerInstance.Error("[FH_BingoMod] Failed to create BingoUI: " + ex.Message);
         }
     }
 

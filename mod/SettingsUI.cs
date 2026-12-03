@@ -10,12 +10,10 @@ namespace FH_BingoMod;
 /// Opens when the mod first runs or when the user presses the settings key.
 /// All values persist to fh_bingo_mod_settings.json.
 /// </summary>
-public class SettingsUI : MonoBehaviour
+public class SettingsUI
 {
-    private static readonly string SettingsKey = KeyCode.F2.ToString();
-
-    private GameObject _root = null;
-    private Canvas _canvas = null;
+    private GameObject _root;
+    private Canvas _canvas;
     private bool _visible = false;
 
     private BingoMod _mod;
@@ -29,14 +27,13 @@ public class SettingsUI : MonoBehaviour
     private Toggle _preferLatinToggle = null;
     private Toggle _autoMarkToggle = null;
 
-    public SettingsUI()
-    {
-    }
-
-    public void Setup(BingoMod mod, ModSettings settings)
+    public SettingsUI(GameObject host, BingoMod mod, ModSettings settings)
     {
         _mod = mod;
         _settings = settings;
+        _root = host;
+        UnityEngine.Object.DontDestroyOnLoad(_root);
+        CreateRoot();
     }
 
     public void ToggleVisible()
@@ -47,6 +44,15 @@ public class SettingsUI : MonoBehaviour
     }
 
     public bool IsVisible => _visible;
+
+    public void DestroyRoot()
+    {
+        if (_root != null)
+        {
+            UnityEngine.Object.Destroy(_root);
+            _root = null;
+        }
+    }
 
     private void PopulateFields()
     {
@@ -102,9 +108,6 @@ public class SettingsUI : MonoBehaviour
 
     private void CreateRoot()
     {
-        _root = new GameObject("FH_Bingo_Settings");
-        UnityEngine.Object.DontDestroyOnLoad(_root);
-
         _canvas = _root.AddComponent<Canvas>();
         _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         _canvas.sortingOrder = 200; // above the bingo card
@@ -324,15 +327,4 @@ public class SettingsUI : MonoBehaviour
         _visible = visible;
         if (_root != null) _root.SetActive(_visible);
     }
-
-    public void DestroyRoot()
-    {
-        if (_root != null)
-        {
-            UnityEngine.Object.Destroy(_root);
-            _root = null;
-        }
-    }
-
-    private void OnDestroy() => DestroyRoot();
 }
