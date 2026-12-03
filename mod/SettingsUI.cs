@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.UI;
 
 namespace FH_BingoMod;
@@ -240,7 +241,16 @@ public class SettingsUI : MonoBehaviour
     {
         var go = new GameObject("Dropdown");
         var dd = go.AddComponent<Dropdown>();
-        dd.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        // Dropdown has no direct font property; set up a minimal template with a Text component
+        var templateGo = new GameObject("Template");
+        templateGo.transform.SetParent(go.transform, false);
+        var templateText = templateGo.AddComponent<Text>();
+        templateText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        templateText.fontSize = 14;
+        templateText.alignment = TextAnchor.MiddleLeft;
+        var templateRect = templateGo.GetComponent<RectTransform>();
+        templateRect.sizeDelta = new Vector2(280, 30);
+        dd.template = templateRect;
         foreach (var o in options) dd.options.Add(new Dropdown.OptionData(o));
         dd.value = Mathf.Clamp(selectedIndex, 0, options.Length - 1);
         dd.RefreshShownValue();
@@ -254,7 +264,7 @@ public class SettingsUI : MonoBehaviour
         var go = new GameObject("InputField");
         var input = go.AddComponent<InputField>();
         input.text = text;
-        input.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        // InputField has no direct font property; set via textComponent instead
         input.textComponent = go.AddComponent<Text>();
         input.textComponent.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         input.textComponent.fontSize = 14;

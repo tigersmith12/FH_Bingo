@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.UI;
 
 namespace FH_BingoMod;
@@ -131,8 +132,8 @@ public class BingoUI : MonoBehaviour
         _grid.transform.SetParent(layout.transform, false);
         _grid.cellSize = new Vector2(CellSize, CellSize);
         _grid.spacing = new Vector2(4, 4);
-        _grid.startCorner = GridCorner.UpperLeft;
-        _grid.startAxis = GridAxis.Horizontal;
+        _grid.startCorner = UnityEngine.UI.GridCorner.UpperLeft;
+        _grid.startAxis = UnityEngine.UI.GridAxis.Horizontal;
         _grid.childAlignment = TextAnchor.MiddleCenter;
         var grt = _grid.GetComponent<RectTransform>();
         grt.sizeDelta = new Vector2(_card.Size * CellSize + (_card.Size - 1) * 4,
