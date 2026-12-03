@@ -27,11 +27,11 @@ public class SettingsUI
     private Toggle _preferLatinToggle = null;
     private Toggle _autoMarkToggle = null;
 
-    public SettingsUI(GameObject host, BingoMod mod, ModSettings settings)
+    public SettingsUI(BingoMod mod, ModSettings settings)
     {
         _mod = mod;
         _settings = settings;
-        _root = host;
+        _root = new GameObject("FH_Bingo_Settings");
         UnityEngine.Object.DontDestroyOnLoad(_root);
         CreateRoot();
     }

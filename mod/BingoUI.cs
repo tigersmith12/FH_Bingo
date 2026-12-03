@@ -25,9 +25,9 @@ public class BingoUI
     private Dictionary<int, string> _fishLatin = new();
     private Dictionary<int, string> _mapNames = new();
 
-    public BingoUI(GameObject host)
+    public BingoUI()
     {
-        _root = host;
+        _root = new GameObject("FH_Bingo_Overlay");
         UnityEngine.Object.DontDestroyOnLoad(_root);
         CreateRoot();
     }
@@ -73,6 +73,7 @@ public class BingoUI
         }
         _canvas = null;
         _grid = null;
+        CreateRoot();
         RenderCard();
     }
 

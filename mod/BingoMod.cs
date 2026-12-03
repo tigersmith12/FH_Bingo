@@ -47,9 +47,7 @@ public class BingoMod : MelonMod
         }
 
         // Initialize settings UI
-        _uiHost = new GameObject("FH_BingoMod_UIHost");
-        UnityEngine.Object.DontDestroyOnLoad(_uiHost);
-        _settingsUI = new SettingsUI(_uiHost, this, _settings);
+        _settingsUI = new SettingsUI(this, _settings);
 
         // Show settings popup on first run
         if (!_settingsFileExisted)
@@ -125,17 +123,11 @@ public class BingoMod : MelonMod
     {
         if (_ui != null) return;
 
-        if (_uiHost == null)
-        {
-            _uiHost = new GameObject("FH_BingoMod_UIHost");
-            UnityEngine.Object.DontDestroyOnLoad(_uiHost);
-        }
-
         try
         {
             // BingoUI is a plain C# class (not MonoBehaviour), so instantiate directly
             // instead of AddComponent (which requires IL2CPP class registration).
-            _ui = new BingoUI(_uiHost);
+            _ui = new BingoUI();
             _ui.SetCard(_card, _fishNames, _fishLatin, _mapNames);
         }
         catch (Exception ex)
