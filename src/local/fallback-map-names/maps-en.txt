@@ -1,0 +1,39 @@
+[MAP_NAMES]
+
+1_Name=Germany: Wasserdamm
+2_Name=Russia: r. Pra
+3_Name=France: Perruchet Ponds
+4_Name=Finland: Kulgu Lake
+5_Name=Ukraine: Dnepr Delta
+6_Name=Belarus: Dukora Pond
+7_Name=Italy: r. Po
+8_Name=Poland: r. San
+9_Name=Serbia: r. Danube
+10_Name=Azerbaijan: Caspian Sea
+11_Name=Norway
+12_Name=Czech: Rybaviсy Pond
+13_Name=USA: "Thousand Islands"
+14_Name=Netherlands: Channel
+15_Name=Atom: Wasteland
+16_Name=Siberia: Yenisei
+17_Name=GB Scotland: Loch Maro
+18_Name=Kazakhstan: Zhasymbay
+19_Name=Russia: r. Pechora
+20_Name=Madeira Archipelago
+21_Name=Russia: r. Don
+22_Name=Switzerland: Alps
+23_Name=China: Henan Lake
+24_Name=Greenland: Tiniteqilaaq
+25_Name=Bulgaria: Luda Kamchia
+27_Name=Bavaria: Lech River
+100_Name=Angler's House: Neman
+180_Name=Winter Fairy Tale
+185_Name=Rescue of «Chelyuskin»
+101_Name=Karpinsky's Farm
+26_Name=Russia: Volga River
+28_Name=Russia: r. Kola
+
+29_Name=Spain: Ebro Reservoir
+30_Name=Thailand: Cheo Lan Lake
+31_Name=Cameroon: Chad Lake
+32_Name=Belarus: Yelsky Fish Farm

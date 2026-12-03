@@ -3,11 +3,13 @@ import { FISH_SIZE_LABELS, generateCard, generateVariantCard, requiredSpeciesCou
 import { buildPool } from '../domain/catalog.ts';
 import { parseDraftText, resolveCatches, type DraftCatch } from '../domain/draft.ts';
 import { normalizeSeed } from '../domain/rng.ts';
+import { fallbackLocalizationTables } from '../local/fallback-fish-names.ts';
 import type { Card, CardScope, Catalog } from '../domain/types.ts';
 import { clearCardMarks, daubedCount, isBlackout, isDaubed, toggleCellMark, winningLines } from '../domain/win.ts';
 import { FISH_TEXTURES_SUBPATH } from '../local/gamePaths.ts';
 import type { LocalFs } from '../local/localFs.ts';
-import { parseLocalization, resolveFishName, resolveMapName, type LocalizationTables } from '../local/localization.ts';
+import { resolveFallbackMapName } from '../local/fallback-map-names.ts';
+import { resolveFishName, resolveMapName } from '../local/localization.ts';
 import { loadCard, loadCardSettings, saveCard, saveCardSettings, type CardSize } from '../state/cardStorage.ts';
 import type { useGameFolder } from '../state/useGameFolder.ts';
 
@@ -187,6 +189,8 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
   const [seedInput, setSeedInput] = useState<string>('');
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const folderInputRef = useRef<HTMLInputElement>(null);
+  const [folderImportInProgress, setFolderImportInProgress] = useState(false);
   const [importResult, setImportResult] = useState<{
     marked: number;
     total: number;
@@ -202,35 +206,8 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
   });
 
   const fs = game.status === 'ready' ? (game.folder?.fs ?? null) : null;
-  const [fallbackNames, setFallbackNames] = useState<LocalizationTables | null>(null);
 
-  useEffect(() => {
-    if (game.names.status === 'ready') return;
-    let cancelled = false;
-    Promise.all([
-      fetch('./local-assets/Localization/English/fishLang.txt').then((r) => (r.ok ? r.text() : Promise.reject())),
-      fetch('./local-assets/Localization/English/maps.txt').then((r) => (r.ok ? r.text() : Promise.reject())),
-      fetch('./local-assets/Localization/English/_LANGINFO.xml').then((r) => (r.ok ? r.text() : null)).catch(() => null),
-    ])
-      .then(([fishLangText, mapsText, langInfoText]) => {
-        if (cancelled) return;
-        setFallbackNames(
-          parseLocalization({
-            'fishLang.txt': fishLangText,
-            'maps.txt': mapsText,
-            '_LANGINFO.xml': langInfoText,
-          }).tables,
-        );
-      })
-      .catch(() => {
-        if (!cancelled) setFallbackNames(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [game.names.status]);
-
-  const names = game.names.status === 'ready' ? game.names.tables : fallbackNames;
+  const names = game.names.status === 'ready' ? game.names.tables : fallbackLocalizationTables;
 
   const fishById = useMemo(() => new Map(catalog.fish.map((f) => [f.id, f])), [catalog]);
   const selectedMap = useMemo(() => catalog.maps.find((m) => m.id === mapId) ?? catalog.maps[0], [catalog, mapId]);
@@ -309,16 +286,11 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
     fileInputRef.current?.click();
   }
 
-  async function handleFilesSelected(files: FileList | null) {
-    if (!files || files.length === 0) return;
+  function handleImportDraftsFolder() {
+    folderInputRef.current?.click();
+  }
 
-    const rawCatches: DraftCatch[] = [];
-    for (const file of files) {
-      const text = await file.text();
-      const c = parseDraftText(text);
-      if (c) rawCatches.push(c);
-    }
-
+  async function processRawCatches(rawCatches: DraftCatch[]) {
     const { resolved, unresolved } = resolveCatches(rawCatches, catalog);
     const caughtIds = new Set(resolved.map((c) => c.catalogId));
 
@@ -337,6 +309,41 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
     setCard(next);
     saveCard(next);
     setImportResult({ marked, total: resolved.length, unresolved });
+  }
+
+  async function handleFilesSelected(files: FileList | null) {
+    if (!files || files.length === 0) return;
+
+    const rawCatches: DraftCatch[] = [];
+    for (const file of files) {
+      const text = await file.text();
+      const c = parseDraftText(text);
+      if (c) rawCatches.push(c);
+    }
+
+    await processRawCatches(rawCatches);
+  }
+
+  async function handleFolderSelected(files: FileList | null) {
+    if (!files || files.length === 0) return;
+
+    setFolderImportInProgress(true);
+
+    const rawCatches: DraftCatch[] = [];
+    // Only process .json files from the selected folder
+    for (const file of files) {
+      if (!file.name.endsWith('.json')) continue;
+      try {
+        const text = await file.text();
+        const c = parseDraftText(text);
+        if (c) rawCatches.push(c);
+      } catch {
+        // skip unreadable files
+      }
+    }
+
+    setFolderImportInProgress(false);
+    await processRawCatches(rawCatches);
   }
 
   async function handleShareImage() {
@@ -374,7 +381,9 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
     ctx.font = '18px system-ui, sans-serif';
     ctx.fillStyle = '#8b949e';
     const mapName = scopeKind === 'map' && selectedMap
-      ? (names ? resolveMapName(names, selectedMap) : `Map #${selectedMap.id}`)
+      ? names
+        ? resolveMapName(names, selectedMap)
+        : resolveFallbackMapName(selectedMap.gameId ?? selectedMap.id) ?? `Map #${selectedMap.id}`
       : scopeKind === 'multi-map' && selectedMapIds.length > 0
         ? `${selectedMapIds.length} maps`
         : 'All maps (Global)';
@@ -594,6 +603,10 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
           <button type="button" className="btn-secondary" onClick={handleImportCatchData}>
             Import catch data
           </button>
+          <button type="button" className="btn-secondary" onClick={handleImportDraftsFolder} disabled={folderImportInProgress}>
+            {folderImportInProgress ? 'Importing…' : 'Import drafts folder'}
+          </button>
+          <span className="import-hint">drafts: C:\\Users\\&lt;user&gt;\\AppData\\Local\\FisherHUB\\Mod\\drafts</span>
           <button type="button" className="btn-secondary" onClick={handleResetMarks}>
             Reset marks
           </button>
@@ -605,6 +618,14 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
           multiple
           hidden
           onChange={(e) => handleFilesSelected(e.target.files)}
+        />
+        <input
+          ref={folderInputRef}
+          type="file"
+          webkitdirectory
+          multiple
+          hidden
+          onChange={(e) => handleFolderSelected(e.target.files)}
         />
       </div>
 
@@ -648,7 +669,9 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
             <select value={selectedMap.id} onChange={(e) => setMapId(Number(e.target.value))}>
               {catalog.maps.map((m) => (
                 <option key={m.id} value={m.id}>
-                  {names ? resolveMapName(names, m) : `Map #${m.id}`} ({m.fishIds.length})
+                  {names
+                    ? resolveMapName(names, m)
+                    : resolveFallbackMapName(m.gameId ?? m.id) ?? `Map #${m.id}`} ({m.fishIds.length})
                 </option>
               ))}
             </select>
@@ -712,7 +735,9 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
                       }
                     }}
                   />
-                  <span>{names ? resolveMapName(names, m) : `Map #${m.id}`} ({m.fishIds.length})</span>
+                  <span>{names
+                    ? resolveMapName(names, m)
+                    : resolveFallbackMapName(m.gameId ?? m.id) ?? `Map #${m.id}`} ({m.fishIds.length})</span>
                 </label>
               );
             })}

@@ -1,0 +1,40 @@
+[MAP_NAMES]
+
+1_Name=Deutschland: Wasserdamm 
+2_Name=Russland: Fluss Pra
+3_Name=Frankreich: Perruchet Seen
+4_Name=Finnland: Kulgusee
+5_Name=Ukraine: Dnepr-Delta
+6_Name=Belarus: Dukorasee
+7_Name=Italien: Fluss Po
+8_Name=Polen: Karpaten
+9_Name=Serbien: Fluss Donau
+10_Name=Aserbaidschan: Kaspisches Meer
+11_Name=Norwegen: Neidager Fjord
+12_Name=Tschechien: Rybaviсy Teich
+13_Name=USA / Kanada: Ontario "1000 Inseln"
+14_Name=Niederlande: Am Kanal
+15_Name=Atom: ÖDLAND
+16_Name=Sibirien: Jenissei
+17_Name=Schottland: Loch-Maro
+18_Name=Kasachstan: Zhusymbay-See
+19_Name=Russland: Oberes Petschora
+20_Name=Portugal: Madeira
+21_Name=Russland: Fluss Don
+22_Name=Schweiz: Alpen
+23_Name=China: Henan-See
+24_Name=Grönland: Kangerlussuaq
+25_Name=Bulgarien: Luda Kamchia
+26_Name=Russland: Fluss Wolga
+27_Name=Bayern: Fluss Lech
+28_Name=Russland: Fluss Kola
+
+29_Name=Spanien: Ebro-Stausee 
+30_Name=Thailand: See Cheo Lan  
+31_Name=Kamerun: Tschadsee  
+32_Name=Belarus: Fischzucht Jelskij
+
+100_Name=Fischerhaus
+101_Name=Anwesen der Karpinski
+180_Name=Wintermärchen
+185_Name=Rettung der «Cheliuskin»
