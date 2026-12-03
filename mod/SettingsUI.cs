@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -21,9 +20,6 @@ public class SettingsUI : MonoBehaviour
 
     private BingoMod _mod;
     private ModSettings _settings = new ModSettings();
-    // IL2CPP AddListener expects IntPtr function pointers; keep delegates alive to prevent GC
-    private readonly List<Action> _buttonDelegates = new();
-
     // UI fields
     private Dropdown _scopeDropdown = null;
     private Dropdown _sizeDropdown = null;
@@ -316,8 +312,8 @@ public class SettingsUI : MonoBehaviour
         txt.alignment = TextAnchor.MiddleCenter;
         txt.color = Color.white;
         txtGo.transform.SetParent(go.transform, false);
-        _buttonDelegates.Add(onClick);
-        btn.onClick.AddListener(Marshal.GetFunctionPointerForDelegate(onClick));
+        // TODO: wire up Button.onClick — UnityEngine.Events.UnityAction is not a real .NET delegate in IL2CPP
+        // Settings buttons (Save/Cancel) are visual only until click handling is implemented.
         var rt = go.GetComponent<RectTransform>();
         rt.sizeDelta = new Vector2(140, 32);
         return btn;

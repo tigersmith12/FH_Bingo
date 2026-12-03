@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.InteropServices;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -26,8 +25,9 @@ public class BingoUI : MonoBehaviour
     private Dictionary<int, string> _fishNames = new();
     private Dictionary<int, string> _fishLatin = new();
     private Dictionary<int, string> _mapNames = new();
-    // IL2CPP AddListener expects IntPtr function pointers; keep delegates alive to prevent GC
-    private readonly List<Action> _clickDelegates = new();
+    // TODO: wire up cell clicks via Unity Button.onClick — UnityEngine.Events.UnityAction
+    // is not a real .NET delegate in this IL2CPP build, so AddListener can't accept a C# lambda.
+    // Cell click handling is a debug nicety only; core marking works via AutoMarkCells.
 
     public void SetCard(BingoCard card,
         Dictionary<int, string> fishNames,
@@ -199,16 +199,9 @@ public class BingoUI : MonoBehaviour
                 mrt.offsetMax = Vector2.zero;
             }
 
-            // Click to toggle
+            // Click to toggle — TODO: wire up Button.onClick (UnityAction not a real delegate in IL2CPP)
             var btn = cellGo.AddComponent<Button>();
             var idx = cell.Index;
-            var del = new Action(() =>
-            {
-                // Toggle handled externally via BingoMod
-                Debug.Log("[FH_BingoMod] Cell " + idx + " clicked");
-            });
-            _clickDelegates.Add(del);
-            btn.onClick.AddListener(Marshal.GetFunctionPointerForDelegate(del));
         }
     }
 
