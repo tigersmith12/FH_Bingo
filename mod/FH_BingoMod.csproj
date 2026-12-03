@@ -11,6 +11,31 @@
     <DebugType>none</DebugType>
   </PropertyGroup>
 
+  <!--
+    Auto-detect Fisher Online install path.
+    Order:
+      1. -p:GameInstallPath="..." (command line)
+      2. FH_Bingo_GamePath environment variable
+      3. Steam 64-bit: %ProgramFiles%\Steam\steamapps\common\TheFisher
+      4. Steam 32-bit:  %ProgramFiles(x86)%\Steam\steamapps\common\TheFisher
+  -->
+  <PropertyGroup Condition="'$(GameInstallPath)' == '' And '$(FH_Bingo_GamePath)' != ''">
+    <GameInstallPath>$(FH_Bingo_GamePath)</GameInstallPath>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(GameInstallPath)' == '' And Exists('$(ProgramFiles)\Steam\steamapps\common\TheFisher\MelonLoader\MelonLoader.dll')">
+    <GameInstallPath>$(ProgramFiles)\Steam\steamapps\common\TheFisher</GameInstallPath>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(GameInstallPath)' == '' And Exists('$(ProgramFiles(x86))\Steam\steamapps\common\TheFisher\MelonLoader\MelonLoader.dll')">
+    <GameInstallPath>$(ProgramFiles(x86))\Steam\steamapps\common\TheFisher</GameInstallPath>
+  </PropertyGroup>
+
+  <Target Name="CheckGameInstallPath" BeforeTargets="Build">
+    <Error Condition="'$(GameInstallPath)' == ''"
+           Text="Could not auto-detect Fisher Online install path. Set the FH_Bingo_GamePath environment variable, or pass -p:GameInstallPath=&quot;C:\path\to\TheFisher&quot; on the command line." />
+  </Target>
+
   <ItemGroup>
     <Reference Include="UnityEngine.CoreModule">
       <HintPath>$(GameInstallPath)\MelonLoader\UnityEngine.CoreModule.dll</HintPath>
