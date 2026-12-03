@@ -22,6 +22,8 @@ public class BingoMod : MelonMod
     private Dictionary<int, string> _fishLatin = new();
     private Dictionary<int, string> _mapNames = new();
     private Dictionary<int, int> _gameIdToCatalogId = new(); // gameId → catalog species id
+    private Dictionary<int, int> _mapIdToCatalogId = new();  // gameId → catalog map id
+    private Dictionary<int, HashSet<int>> _mapFishIds = new(); // mapCatalogId → fishCatalogIds available there
 
     private ModSettings _settings = new();
     private bool _settingsFileExisted;
@@ -172,6 +174,10 @@ public class BingoMod : MelonMod
         if (string.IsNullOrWhiteSpace(_settings.DraftsFolderPath)) return;
 
         var catches = CatchWatcher.ReadDraftsFromFolder(_settings.DraftsFolderPath);
+
+        // Refresh map→fish relationships from newly scanned drafts
+        UpdateMapFishFromCatches(catches);
+
         var (resolved, unresolved) = CatchWatcher.ResolveCatches(catches, _gameIdToCatalogId);
 
         var caughtIds = new HashSet<int>(resolved.ConvertAll(c => c.CatalogId));
@@ -220,19 +226,30 @@ public class BingoMod : MelonMod
 
     private List<int> FilterByMap(int mapId, List<int> allFish)
     {
-        // TODO: replace with real map→fish mapping from game catalog
-        return allFish; // placeholder
+        if (!_mapIdToCatalogId.TryGetValue(mapId, out var mapCatalogId)) return allFish;
+        if (!_mapFishIds.TryGetValue(mapCatalogId, out var fishSet)) return allFish;
+
+        return allFish.Where(id => fishSet.Contains(id)).ToList();
     }
 
     private List<int> FilterByMaps(List<int> mapIds, List<int> allFish)
     {
-        // TODO: replace with real map→fish mapping from game catalog
-        return allFish; // placeholder
+        var validFish = new HashSet<int>();
+        foreach (var mapId in mapIds)
+        {
+            if (!_mapIdToCatalogId.TryGetValue(mapId, out var mapCatalogId)) continue;
+            if (!_mapFishIds.TryGetValue(mapCatalogId, out var fishSet)) continue;
+            foreach (var id in fishSet) validFish.Add(id);
+        }
+
+        return allFish.Where(id => validFish.Contains(id)).ToList();
     }
 
     /// <summary>
     /// Load catalog data from FisherHUB catalog cache files.
-    /// Builds gameId→catalogId lookups and name dictionaries for fish and maps.
+    /// Builds gameId→catalogId lookups, map gameId→catalogId lookups,
+    /// and name dictionaries for fish and maps.
+    /// Also pre-scans drafts to build map→fish relationships before building the card.
     /// </summary>
     private void LoadCatalogData()
     {
@@ -251,6 +268,7 @@ public class BingoMod : MelonMod
         }
 
         var gameIdToCatalogId = new Dictionary<int, int>();
+        var mapIdToCatalogId = new Dictionary<int, int>();
         var fishNames = new Dictionary<int, string>();
         var mapNames = new Dictionary<int, string>();
 
@@ -294,6 +312,7 @@ public class BingoMod : MelonMod
                     }
                     else if (ns == "map")
                     {
+                        mapIdToCatalogId[gameId] = catalogId;
                         if (!string.IsNullOrEmpty(gameName) && !mapNames.ContainsKey(catalogId))
                             mapNames[catalogId] = gameName;
                     }
@@ -305,8 +324,47 @@ public class BingoMod : MelonMod
             }
         }
 
+        _mapIdToCatalogId = mapIdToCatalogId;
+
+        // Pre-scan drafts to build map→fish relationships before building the card
+        ScanDraftsForMapFish();
+
         SetCatalogData(fishNames, new Dictionary<int, string>(), mapNames, gameIdToCatalogId);
-        LoggerInstance.Msg("[FH_BingoMod] Catalog loaded: " + gameIdToCatalogId.Count + " fish mappings, " + mapNames.Count + " map mappings.");
+        LoggerInstance.Msg("[FH_BingoMod] Catalog loaded: " + gameIdToCatalogId.Count + " fish mappings, " + mapNames.Count + " map mappings, " + _mapFishIds.Count + " maps with fish data.");
+    }
+
+    /// <summary>
+    /// Scan existing drafts to build map→fish catalog id relationships.
+    /// Each draft contains both a map and a fish, so we can learn which
+    /// species are available on which map.
+    /// </summary>
+    private void ScanDraftsForMapFish()
+    {
+        if (string.IsNullOrWhiteSpace(_settings.DraftsFolderPath)) return;
+
+        var catches = CatchWatcher.ReadDraftsFromFolder(_settings.DraftsFolderPath);
+        UpdateMapFishFromCatches(catches);
+    }
+
+    /// <summary>
+    /// Update the _mapFishIds lookup from a list of parsed draft catches.
+    /// Records which catalog species have been caught on which catalog map.
+    /// </summary>
+    private void UpdateMapFishFromCatches(List<DraftCatch> catches)
+    {
+        foreach (var c in catches)
+        {
+            if (!_gameIdToCatalogId.TryGetValue(c.GameId, out var fishCatalogId)) continue;
+            if (c.MapId <= 0) continue;
+            if (!_mapIdToCatalogId.TryGetValue(c.MapId, out var mapCatalogId)) continue;
+
+            if (!_mapFishIds.TryGetValue(mapCatalogId, out var fishSet))
+            {
+                fishSet = new HashSet<int>();
+                _mapFishIds[mapCatalogId] = fishSet;
+            }
+            fishSet.Add(fishCatalogId);
+        }
     }
 
     private static uint SeedHash(string input)
