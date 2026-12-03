@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Il2CppInterop.Runtime;
 using MelonLoader;
 using UnityEngine;
 
@@ -136,7 +137,7 @@ public class BingoMod : MelonMod
         {
             // IL2CppInterop does not support generic AddComponent<T> for user-defined MonoBehaviours;
             // use the non-generic overload instead.
-            var comp = _uiHost.AddComponent(typeof(BingoUI));
+            var comp = _uiHost.AddComponent(Il2CppType.Of<BingoUI>());
             _ui = comp as BingoUI;
             if (_ui == null)
                 LoggerInstance.Error("[FH_BingoMod] AddComponent returned non-BingoUI component.");
