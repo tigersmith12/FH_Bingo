@@ -14,9 +14,9 @@ public class BingoMod : MelonMod
 {
     private const string SettingsFileName = "fh_bingo_mod_settings.json";
 
-    private BingoUI? _ui;
-    private SettingsUI? _settingsUI;
-    private GameObject? _uiHost;
+    private BingoUI _ui;
+    private SettingsUI _settingsUI;
+    private GameObject _uiHost;
     private BingoCard _card = new() { Size = 5, Scope = CardScope.Global, Seed = 0, Cells = new() };
     private Dictionary<int, string> _fishNames = new();
     private Dictionary<int, string> _fishLatin = new();
@@ -42,7 +42,7 @@ public class BingoMod : MelonMod
         }
         catch (Exception ex)
         {
-            LoggerInstance.Warning($"[FH_BingoMod] Failed to load settings: {ex.Message}");
+            LoggerInstance.Warning("[FH_BingoMod] Failed to load settings: " + ex.Message);
         }
 
         // Initialize settings UI
@@ -75,19 +75,22 @@ public class BingoMod : MelonMod
         // F2 toggles settings
         if (Input.GetKeyDown(KeyCode.F2))
         {
-            _settingsUI?.ToggleVisible();
-            if (_settingsUI?.IsVisible == true)
+            if (_settingsUI != null)
+                _settingsUI.ToggleVisible();
+            if (_settingsUI != null && _settingsUI.IsVisible)
                 LoggerInstance.Msg("[FH_BingoMod] Settings opened.");
             else
                 LoggerInstance.Msg("[FH_BingoMod] Settings closed.");
         }
 
         // Toggle key — only if settings is not open
-        if (Input.GetKeyDown(_settings.ToggleKey) && !(_settingsUI?.IsVisible == true))
+        if (Input.GetKeyDown(_settings.ToggleKey) && (_settingsUI == null || !_settingsUI.IsVisible))
         {
             EnsureUI();
-            _ui?.ToggleVisible();
-            LoggerInstance.Msg($"[FH_BingoMod] Bingo card {(_ui?.IsVisible == true ? "shown" : "hidden")}");
+            if (_ui != null)
+                _ui.ToggleVisible();
+            bool visible = _ui != null && _ui.IsVisible;
+            LoggerInstance.Msg("[FH_BingoMod] Bingo card " + (visible ? "shown" : "hidden"));
         }
 
         // Periodic draft scan
@@ -119,10 +122,8 @@ public class BingoMod : MelonMod
     {
         if (_ui != null) return;
 
-        _ui = _uiHost!.AddComponent<BingoUI>();
+        _ui = _uiHost.AddComponent<BingoUI>();
     }
-
-    // (no init helper needed — SettingsUI.Setup is called directly above)
 
     /// <summary>
     /// Called by external code (e.g. a settings UI or catalog loader) to set
@@ -156,7 +157,8 @@ public class BingoMod : MelonMod
         var card = CardGenerator.GenerateCard(_settings.Size, pool, seed, _settings.ScopeKind);
         _card = card;
 
-        _ui?.SetCard(card, _fishNames, _fishLatin, _mapNames);
+        if (_ui != null)
+            _ui.SetCard(card, _fishNames, _fishLatin, _mapNames);
     }
 
     /// <summary>
@@ -175,12 +177,13 @@ public class BingoMod : MelonMod
         if (marked > 0)
         {
             _card = newCard;
-            _ui?.SetCard(_card, _fishNames, _fishLatin, _mapNames);
-            LoggerInstance.Msg($"[FH_BingoMod] Auto-marked {marked} cells from {resolved.Count} drafts.");
+            if (_ui != null)
+                _ui.SetCard(_card, _fishNames, _fishLatin, _mapNames);
+            LoggerInstance.Msg("[FH_BingoMod] Auto-marked " + marked + " cells from " + resolved.Count + " drafts.");
         }
 
         if (unresolved.Count > 0)
-            LoggerInstance.Warning($"[FH_BingoMod] {unresolved.Count} fish not in catalog: {string.Join(", ", unresolved)}");
+            LoggerInstance.Warning("[FH_BingoMod] " + unresolved.Count + " fish not in catalog: " + string.Join(", ", unresolved));
     }
 
     /// <summary>
@@ -288,7 +291,7 @@ public class BingoMod : MelonMod
         }
         catch (Exception ex)
         {
-            LoggerInstance.Warning($"[FH_BingoMod] Failed to save settings: {ex.Message}");
+            LoggerInstance.Warning("[FH_BingoMod] Failed to save settings: " + ex.Message);
         }
     }
 

@@ -14,21 +14,21 @@ public class SettingsUI : MonoBehaviour
 {
     private static readonly string SettingsKey = KeyCode.F2.ToString();
 
-    private GameObject? _root;
-    private Canvas? _canvas;
+    private GameObject _root = null;
+    private Canvas _canvas = null;
     private bool _visible = false;
 
-    private BingoMod _mod = null!;
-    private ModSettings _settings = null!;
+    private BingoMod _mod;
+    private ModSettings _settings = new ModSettings();
 
     // UI fields
-    private Dropdown? _scopeDropdown;
-    private Dropdown? _sizeDropdown;
-    private Dropdown? _keyDropdown;
-    private InputField? _draftsPathInput;
-    private Toggle? _includeSizesToggle;
-    private Toggle? _preferLatinToggle;
-    private Toggle? _autoMarkToggle;
+    private Dropdown _scopeDropdown = null;
+    private Dropdown _sizeDropdown = null;
+    private Dropdown _keyDropdown = null;
+    private InputField _draftsPathInput = null;
+    private Toggle _includeSizesToggle = null;
+    private Toggle _preferLatinToggle = null;
+    private Toggle _autoMarkToggle = null;
 
     public SettingsUI()
     {
@@ -261,7 +261,7 @@ public class SettingsUI : MonoBehaviour
         input.textComponent.color = Color.white;
         var placeholder = new GameObject("Placeholder");
         var phTxt = placeholder.AddComponent<Text>();
-        phTxt.text = "e.g. E:\\SteamLibrary\\...";
+        phTxt.text = "e.g. E:\\\\SteamLibrary\\\\...";
         phTxt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         phTxt.fontSize = 12;
         phTxt.color = new Color(0.6f, 0.6f, 0.6f);

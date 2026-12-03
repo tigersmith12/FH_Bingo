@@ -16,9 +16,9 @@ public class BingoUI : MonoBehaviour
     private const int Pad = 24;
     private const int HeaderH = 110;
 
-    private GameObject? _root;
-    private Canvas? _canvas;
-    private GridLayoutGroup? _grid;
+    private GameObject _root = null;
+    private Canvas _canvas = null;
+    private GridLayoutGroup _grid = null;
     private bool _visible = false;
 
     private BingoCard _card = new() { Size = 5, Scope = CardScope.Global, Seed = 0, Cells = new() };
@@ -106,7 +106,7 @@ public class BingoUI : MonoBehaviour
         var titleGo = new GameObject("Title");
         titleGo.transform.SetParent(layout.transform, false);
         var titleTxt = titleGo.AddComponent<Text>();
-        titleTxt.text = $"FH_Bingo — {_card.Size}×{_card.Size} · Seed {_card.Seed}";
+        titleTxt.text = "FH_Bingo — " + _card.Size + "×" + _card.Size + " · Seed " + _card.Seed;
         titleTxt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         titleTxt.fontSize = 24;
         titleTxt.alignment = TextAnchor.MiddleCenter;
@@ -149,7 +149,7 @@ public class BingoUI : MonoBehaviour
 
         foreach (var cell in _card.Cells.OrderBy(c => c.Index))
         {
-            var cellGo = new GameObject($"Cell_{cell.Index}");
+            var cellGo = new GameObject("Cell_" + cell.Index);
             cellGo.transform.SetParent(_grid.transform, false);
 
             var img = cellGo.AddComponent<Image>();
@@ -202,7 +202,7 @@ public class BingoUI : MonoBehaviour
             btn.onClick.AddListener(() =>
             {
                 // Toggle handled externally via BingoMod
-                Debug.Log($"[FH_BingoMod] Cell {idx} clicked");
+                Debug.Log("[FH_BingoMod] Cell " + idx + " clicked");
             });
         }
     }
@@ -211,13 +211,14 @@ public class BingoUI : MonoBehaviour
     {
         if (cell.IsFree) return "FREE";
 
-        var name = _fishNames.TryGetValue(cell.SpeciesId ?? -1, out var n)
-            ? n : _fishLatin.TryGetValue(cell.SpeciesId ?? -1, out var l)
-                ? l : $"#{cell.SpeciesId}";
+        var sid = cell.SpeciesId;
+        var name = _fishNames.TryGetValue(sid, out var n)
+            ? n : _fishLatin.TryGetValue(sid, out var l)
+                ? l : "#" + sid;
 
-        if (cell.SizeVariant.HasValue)
+        if (cell.SizeVariant != -1)
         {
-            var sizeLabel = cell.SizeVariant.Value switch
+            var sizeLabel = cell.SizeVariant switch
             {
                 0 => "Tiny",
                 1 => "Small",
@@ -227,7 +228,7 @@ public class BingoUI : MonoBehaviour
                 _ => ""
             };
             if (!string.IsNullOrEmpty(sizeLabel))
-                name += $" ({sizeLabel})";
+                name += " (" + sizeLabel + ")";
         }
 
         return name;
