@@ -189,6 +189,8 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
   const [seedInput, setSeedInput] = useState<string>('');
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const folderInputRef = useRef<HTMLInputElement>(null);
+  const [folderImportInProgress, setFolderImportInProgress] = useState(false);
   const [importResult, setImportResult] = useState<{
     marked: number;
     total: number;
@@ -284,16 +286,11 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
     fileInputRef.current?.click();
   }
 
-  async function handleFilesSelected(files: FileList | null) {
-    if (!files || files.length === 0) return;
+  function handleImportDraftsFolder() {
+    folderInputRef.current?.click();
+  }
 
-    const rawCatches: DraftCatch[] = [];
-    for (const file of files) {
-      const text = await file.text();
-      const c = parseDraftText(text);
-      if (c) rawCatches.push(c);
-    }
-
+  async function processRawCatches(rawCatches: DraftCatch[]) {
     const { resolved, unresolved } = resolveCatches(rawCatches, catalog);
     const caughtIds = new Set(resolved.map((c) => c.catalogId));
 
@@ -312,6 +309,41 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
     setCard(next);
     saveCard(next);
     setImportResult({ marked, total: resolved.length, unresolved });
+  }
+
+  async function handleFilesSelected(files: FileList | null) {
+    if (!files || files.length === 0) return;
+
+    const rawCatches: DraftCatch[] = [];
+    for (const file of files) {
+      const text = await file.text();
+      const c = parseDraftText(text);
+      if (c) rawCatches.push(c);
+    }
+
+    await processRawCatches(rawCatches);
+  }
+
+  async function handleFolderSelected(files: FileList | null) {
+    if (!files || files.length === 0) return;
+
+    setFolderImportInProgress(true);
+
+    const rawCatches: DraftCatch[] = [];
+    // Only process .json files from the selected folder
+    for (const file of files) {
+      if (!file.name.endsWith('.json')) continue;
+      try {
+        const text = await file.text();
+        const c = parseDraftText(text);
+        if (c) rawCatches.push(c);
+      } catch {
+        // skip unreadable files
+      }
+    }
+
+    setFolderImportInProgress(false);
+    await processRawCatches(rawCatches);
   }
 
   async function handleShareImage() {
@@ -571,6 +603,9 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
           <button type="button" className="btn-secondary" onClick={handleImportCatchData}>
             Import catch data
           </button>
+          <button type="button" className="btn-secondary" onClick={handleImportDraftsFolder} disabled={folderImportInProgress}>
+            {folderImportInProgress ? 'Importing…' : 'Import drafts folder'}
+          </button>
           <span className="import-hint">drafts: C:\\Users\\&lt;user&gt;\\AppData\\Local\\FisherHUB\\Mod\\drafts</span>
           <button type="button" className="btn-secondary" onClick={handleResetMarks}>
             Reset marks
@@ -583,6 +618,14 @@ export function BingoCardPage({ catalog, game }: { catalog: Catalog; game: Retur
           multiple
           hidden
           onChange={(e) => handleFilesSelected(e.target.files)}
+        />
+        <input
+          ref={folderInputRef}
+          type="file"
+          webkitdirectory
+          multiple
+          hidden
+          onChange={(e) => handleFolderSelected(e.target.files)}
         />
       </div>
 
