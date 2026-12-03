@@ -131,7 +131,7 @@ namespace FH_BingoMod
             if (idx < json.Length && json[idx] == '-') idx++;
             while (idx < json.Length && (char.IsDigit(json[idx]) || json[idx] == '.')) idx++;
             string numStr = json.Substring(start, idx - start);
-            if (numStr.Contains('.'))
+            if (numStr.IndexOf('.') >= 0)
                 return double.Parse(numStr, CultureInfo.InvariantCulture);
             return int.Parse(numStr, CultureInfo.InvariantCulture);
         }
