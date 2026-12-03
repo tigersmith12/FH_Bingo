@@ -1,14 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>netstandard2.0</TargetFramework>
+    <TargetFramework>net6.0</TargetFramework>
     <AssemblyName>FH_BingoMod</AssemblyName>
     <RootNamespace>FH_BingoMod</RootNamespace>
     <LangVersion>latest</LangVersion>
-    <Nullable>enable</Nullable>
+    <Nullable>disable</Nullable>
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <DebugType>none</DebugType>
+    <ResolveAssemblyReferenceIgnoreTargetArchitectureMismatch>true</ResolveAssemblyReferenceIgnoreTargetArchitectureMismatch>
   </PropertyGroup>
 
   <!--
@@ -68,6 +69,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Il2Cpp mscorlib for Object type and base types -->
+    <Reference Include="Il2Cppmscorlib">
+      <HintPath>$(GameInstallPath)\MelonLoader\Il2CppAssemblies\Il2Cppmscorlib.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- UnityEngine assemblies -->
     <Reference Include="UnityEngine.CoreModule">
       <HintPath>$(GameInstallPath)\MelonLoader\Il2CppAssemblies\UnityEngine.CoreModule.dll</HintPath>
       <Private>false</Private>
@@ -76,8 +83,14 @@
       <HintPath>$(GameInstallPath)\MelonLoader\Il2CppAssemblies\UnityEngine.UI.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <!-- MelonLoader runtime -->
     <Reference Include="MelonLoader">
       <HintPath>$(GameInstallPath)\MelonLoader\net6\MelonLoader.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- Harmony for patching -->
+    <Reference Include="0Harmony">
+      <HintPath>$(GameInstallPath)\MelonLoader\net6\0Harmony.dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>

@@ -12,7 +12,7 @@ namespace FH_BingoMod;
 /// </summary>
 public class SettingsUI : MonoBehaviour
 {
-    private const string SettingsKey = KeyCode.F2.ToString();
+    private static readonly string SettingsKey = KeyCode.F2.ToString();
 
     private GameObject? _root;
     private Canvas? _canvas;
