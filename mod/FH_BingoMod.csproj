@@ -55,7 +55,7 @@
 
   <Target Name="CheckGameInstallPath" BeforeTargets="Build">
     <Error Condition="'$(GameInstallPath)' == ''"
-           Text="Could not auto-detect Fisher Online install path. Your game folder is not in a standard Steam location.&#x0a;&#x0a;Fix: set the FH_Bingo_GamePath environment variable to your game folder, e.g.&#x0a;  setx FH_Bingo_GamePath &quot;E:\SteamLibrary\steamapps\steamapps\common\theFisher Online&quot;&#x0a;or pass it on the command line:&#x0a;  dotnet build -p:GameInstallPath=&quot;E:\SteamLibrary\steamapps\steamapps\common\theFisher Online&quot;" />
+           Text="Could not auto-detect Fisher Online install path. Your game folder is not in a standard Steam location.&#x0a;&#x0a;Find your Steam library paths in:&#x0a;  &lt;SteamInstall&gt;\steamapps\libraryfolders.vdf&#x0a;&#x0a;Then set the FH_Bingo_GamePath environment variable to your game folder, e.g.&#x0a;  setx FH_Bingo_GamePath &quot;E:\SteamLibrary\steamapps\steamapps\common\theFisher Online&quot;&#x0a;or pass it on the command line:&#x0a;  dotnet build -p:GameInstallPath=&quot;E:\SteamLibrary\steamapps\steamapps\common\theFisher Online&quot;" />
   </Target>
 
   <ItemGroup>
