@@ -225,7 +225,9 @@ public class BingoMod : MelonMod
             PreferLatin = dto.PreferLatin,
             Seed = dto.Seed,
             ToggleKey = Enum.Parse<KeyCode>(dto.ToggleKey, true),
-            DraftsFolderPath = dto.DraftsFolderPath,
+            DraftsFolderPath = string.IsNullOrWhiteSpace(dto.DraftsFolderPath)
+                ? ModSettings.DefaultDraftsPath
+                : dto.DraftsFolderPath,
             AutoMarkEnabled = dto.AutoMarkEnabled,
         };
     }

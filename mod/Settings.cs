@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+
 namespace FH_BingoMod;
 
 /// <summary>
@@ -10,8 +13,23 @@ public enum CardScope
     MultiMap, // Multiple maps (checkboxes)
 }
 
+/// <summary>
+/// Runtime settings. Default drafts path resolves dynamically to the current
+/// user's %LOCALAPPDATA%\FisherHUB\Mod\drafts instead of being hardcoded.
+/// Can be overridden by editing fh_bingo_mod_settings.json.
+/// </summary>
 public class ModSettings
 {
+    public static string DefaultDraftsPath =>
+        System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "FisherHUB", "Mod", "drafts");
+
+    public ModSettings()
+    {
+        DraftsFolderPath = DefaultDraftsPath;
+    }
+
     public CardScope ScopeKind { get; set; } = CardScope.Global;
     public int MapId { get; set; } = 1;
     public List<int> SelectedMapIds { get; set; } = new();
@@ -20,8 +38,7 @@ public class ModSettings
     public bool PreferLatin { get; set; }
     public string? Seed { get; set; }
     public KeyCode ToggleKey { get; set; } = KeyCode.F1;
-    public string DraftsFolderPath { get; set; } =
-        @"C:\Users\<user>\AppData\Local\FisherHUB\Mod\drafts";
+    public string DraftsFolderPath { get; set; }
     public bool AutoMarkEnabled { get; set; } = true;
 }
 
@@ -38,7 +55,6 @@ public class ModSettingsDto
     public bool PreferLatin { get; set; }
     public string? Seed { get; set; }
     public string ToggleKey { get; set; } = "F1";
-    public string DraftsFolderPath { get; set; } =
-        @"C:\Users\<user>\AppData\Local\FisherHUB\Mod\drafts";
+    public string DraftsFolderPath { get; set; } = string.Empty;
     public bool AutoMarkEnabled { get; set; } = true;
 }
