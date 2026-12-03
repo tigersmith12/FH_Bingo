@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text.Json;
+using System.Web.Script.Serialization;
 using MelonLoader;
 using UnityEngine;
 
@@ -244,7 +244,7 @@ public class BingoMod : MelonMod
         if (!File.Exists(path)) return;
 
         var json = File.ReadAllText(path);
-        var dto = JsonSerializer.Deserialize<ModSettingsDto>(json);
+        var dto = new JavaScriptSerializer().Deserialize<ModSettingsDto>(json);
         if (dto == null) return;
 
         _settings = new ModSettings
@@ -286,7 +286,7 @@ public class BingoMod : MelonMod
                 AutoMarkEnabled = _settings.AutoMarkEnabled,
             };
 
-            var json = JsonSerializer.Serialize(dto, new JsonSerializerOptions { WriteIndented = true });
+            var json = new JavaScriptSerializer().Serialize(dto);
             File.WriteAllText(path, json);
         }
         catch (Exception ex)

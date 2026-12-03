@@ -1,8 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text.Json;
-using System.Text.Json.Serialization;
+using System.Web.Script.Serialization;
 
 namespace FH_BingoMod;
 
@@ -13,27 +12,21 @@ namespace FH_BingoMod;
 public class DraftCatch
 {
     /// <summary>In-game fish id (matches catalog Species.gameId).</summary>
-    [JsonPropertyName("gameId")]
     public int GameId { get; set; }
 
     /// <summary>Resolved catalog species id.</summary>
-    [JsonPropertyName("catalogId")]
     public int CatalogId { get; set; } = -1;
 
     /// <summary>In-game map id, if present.</summary>
-    [JsonPropertyName("mapId")]
     public int MapId { get; set; } = -1;
 
     /// <summary>Weight in grams.</summary>
-    [JsonPropertyName("weightGrams")]
     public double WeightGrams { get; set; } = -1;
 
     /// <summary>Length in cm.</summary>
-    [JsonPropertyName("lengthCm")]
     public double LengthCm { get; set; } = -1;
 
     /// <summary>ISO timestamp of the catch.</summary>
-    [JsonPropertyName("caughtAtUtc")]
     public string CaughtAtUtc { get; set; } = string.Empty;
 }
 
@@ -45,52 +38,70 @@ public static class CatchWatcher
 {
     /// <summary>
     /// Parse a single draft JSON string into a DraftCatch (catalogId unresolved).
-    /// Returns null if the file is not a valid draft.
+    /// Returns default if the file is not a valid draft.
     /// </summary>
     public static DraftCatch ParseDraftText(string text)
     {
         try
         {
-            using var doc = JsonDocument.Parse(text);
-            var root = doc.RootElement;
+            var serializer = new JavaScriptSerializer();
+            var obj = serializer.Deserialize<object>(text) as Dictionary<string, object>;
+            if (obj == null) return default;
 
-            if (!root.TryGetProperty("snapshot", out var snapshot))
-                return default;
+            if (!obj.TryGetValue("snapshot", out var snapshotObj)) return default;
+            var snapshot = snapshotObj as Dictionary<string, object>;
+            if (snapshot == null) return default;
 
-            var fields = snapshot.GetProperty("fields");
+            if (!snapshot.TryGetValue("fields", out var fieldsObj)) return default;
+            var fields = fieldsObj as Dictionary<string, object>;
+            if (fields == null) return default;
 
             // fishGameId.normalized.id → game id
-            var fishGameId = fields.GetProperty("fishGameId").GetProperty("normalized");
-            var gameIdRaw = fishGameId.GetProperty("id");
-            if (gameIdRaw.ValueKind != JsonValueKind.Number) return default;
-            var gameId = gameIdRaw.GetInt32();
+            if (!fields.TryGetValue("fishGameId", out var fishGameIdObj)) return default;
+            var fishGameId = fishGameIdObj as Dictionary<string, object>;
+            if (fishGameId == null) return default;
+            if (!fishGameId.TryGetValue("normalized", out var normalizedObj)) return default;
+            var normalized = normalizedObj as Dictionary<string, object>;
+            if (normalized == null) return default;
+            if (!normalized.TryGetValue("id", out var gameIdRaw)) return default;
+            var gameId = Convert.ToInt32(gameIdRaw);
 
             // mapGameId.normalized.id → map id (optional)
             int mapId = -1;
-            if (fields.TryGetProperty("mapGameId", out var mapGameId))
+            if (fields.TryGetValue("mapGameId", out var mapGameIdObj))
             {
-                var normalized = mapGameId.GetProperty("normalized");
-                if (normalized.TryGetProperty("id", out var mapIdRaw) && mapIdRaw.ValueKind == JsonValueKind.Number)
-                    mapId = mapIdRaw.GetInt32();
+                var mapGameId = mapGameIdObj as Dictionary<string, object>;
+                if (mapGameId != null && mapGameId.TryGetValue("normalized", out var mapNormObj))
+                {
+                    var mapNorm = mapNormObj as Dictionary<string, object>;
+                    if (mapNorm != null && mapNorm.TryGetValue("id", out var mapIdRaw))
+                        mapId = Convert.ToInt32(mapIdRaw);
+                }
             }
 
-            // weight / length (optional)
+            // weight / length from snapshot.diagnostics.fish (optional)
             double weight = -1;
-            if (fields.TryGetProperty("weightGrams", out var w) &&
-                w.TryGetProperty("normalized", out var wNorm) &&
-                wNorm.ValueKind == JsonValueKind.Number)
-                weight = wNorm.GetDouble();
-
             double length = -1;
-            if (fields.TryGetProperty("lengthCm", out var l) &&
-                l.TryGetProperty("normalized", out var lNorm) &&
-                lNorm.ValueKind == JsonValueKind.Number)
-                length = lNorm.GetDouble();
+            if (snapshot.TryGetValue("diagnostics", out var diagObj))
+            {
+                var diag = diagObj as Dictionary<string, object>;
+                if (diag != null && diag.TryGetValue("fish", out var fishObj))
+                {
+                    var fish = fishObj as Dictionary<string, object>;
+                    if (fish != null)
+                    {
+                        if (fish.TryGetValue("weight", out var wRaw))
+                            weight = Convert.ToDouble(wRaw);
+                        if (fish.TryGetValue("length", out var lRaw))
+                            length = Convert.ToDouble(lRaw);
+                    }
+                }
+            }
 
-            // caughtAtUtc
+            // caughtAtUtc at root level
             string caughtAt = string.Empty;
-            if (root.TryGetProperty("caughtAtUtc", out var cat))
-                caughtAt = cat.GetString() ?? string.Empty;
+            if (obj.TryGetValue("caughtAtUtc", out var caughtAtObj))
+                caughtAt = Convert.ToString(caughtAtObj);
 
             return new DraftCatch
             {
