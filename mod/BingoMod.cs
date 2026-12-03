@@ -25,6 +25,8 @@ public class BingoMod : MelonMod
 
     private ModSettings _settings = new();
     private bool _settingsFileExisted;
+    private bool _firstRunPending;
+    private int _framesSinceInit;
     private DateTime _lastDraftScan = DateTime.MinValue;
     private readonly TimeSpan _scanInterval = TimeSpan.FromSeconds(5);
 
@@ -45,24 +47,14 @@ public class BingoMod : MelonMod
             LoggerInstance.Warning("[FH_BingoMod] Failed to load settings: " + ex.Message);
         }
 
-        // Ensure an EventSystem exists so UI input events (clicks, dropdowns, toggles) are dispatched
-        if (UnityEngine.Object.FindObjectOfType<UnityEngine.EventSystems.EventSystem>() == null)
-        {
-            var esGo = new GameObject("EventSystem");
-            esGo.AddComponent<UnityEngine.EventSystems.EventSystem>();
-            esGo.AddComponent<UnityEngine.EventSystems.StandaloneInputModule>();
-            UnityEngine.Object.DontDestroyOnLoad(esGo);
-            LoggerInstance.Msg("[FH_BingoMod] Created EventSystem for UI input.");
-        }
-
-        // Initialize settings UI
+        // Initialize settings UI (do not show yet — wait for game to finish loading)
         _settingsUI = new SettingsUI(this, _settings);
 
-        // Show settings popup on first run
+        // Flag first-run popup to show after the game scene is loaded
         if (!_settingsFileExisted)
         {
-            _settingsUI.SetVisible(true);
-            LoggerInstance.Msg("[FH_BingoMod] First run — settings popup opened. Configure and press Save.");
+            _firstRunPending = true;
+            LoggerInstance.Msg("[FH_BingoMod] First run detected — settings popup will open after game loads.");
         }
 
         // Hook input
@@ -81,6 +73,25 @@ public class BingoMod : MelonMod
     public override void OnUpdate()
     {
         base.OnUpdate();
+
+        // Ensure EventSystem exists each frame (scene changes can destroy it)
+        if (UnityEngine.Object.FindObjectOfType<UnityEngine.EventSystems.EventSystem>() == null)
+        {
+            var esGo = new GameObject("EventSystem");
+            esGo.AddComponent<UnityEngine.EventSystems.EventSystem>();
+            esGo.AddComponent<UnityEngine.EventSystems.StandaloneInputModule>();
+            UnityEngine.Object.DontDestroyOnLoad(esGo);
+        }
+
+        // Show first-run settings popup once the game has finished loading
+        if (_firstRunPending && _settingsUI != null && _framesSinceInit > 120)
+        {
+            _firstRunPending = false;
+            _settingsUI.SetVisible(true);
+            LoggerInstance.Msg("[FH_BingoMod] First run — settings popup opened. Configure and press Save.");
+        }
+
+        _framesSinceInit++;
 
         // F2 toggles settings
         if (Input.GetKeyDown(KeyCode.F2))
