@@ -5,7 +5,6 @@ using MelonLoader;
 using UnityEngine;
 
 [assembly: MelonInfo(typeof(FH_BingoMod.BingoMod), "FH_BingoMod", "1.0.0", "tigersmith12")]
-[assembly: MelonGame("TheFisher", "TheFisher")]
 
 namespace FH_BingoMod;
 
