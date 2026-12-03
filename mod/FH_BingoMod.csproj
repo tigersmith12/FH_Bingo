@@ -100,8 +100,8 @@
       <HintPath>$(GameInstallPath)\MelonLoader\Il2CppAssemblies\UnityEngine.InputLegacyModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <Reference Include="UnityEngine.EventsModule">
-      <HintPath>$(GameInstallPath)\MelonLoader\Il2CppAssemblies\UnityEngine.EventsModule.dll</HintPath>
+    <Reference Include="UnityEngine.Events">
+      <HintPath>$(GameInstallPath)\MelonLoader\Il2CppAssemblies\UnityEngine.Events.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <!-- MelonLoader runtime -->
