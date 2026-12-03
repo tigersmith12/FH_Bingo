@@ -69,11 +69,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Il2Cpp mscorlib for Object type and base types -->
-    <Reference Include="Il2Cppmscorlib">
-      <HintPath>$(GameInstallPath)\MelonLoader\Il2CppAssemblies\Il2Cppmscorlib.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
     <!-- UnityEngine assemblies -->
     <Reference Include="UnityEngine.CoreModule">
       <HintPath>$(GameInstallPath)\MelonLoader\Il2CppAssemblies\UnityEngine.CoreModule.dll</HintPath>
@@ -91,6 +86,11 @@
     <!-- Harmony for patching -->
     <Reference Include="0Harmony">
       <HintPath>$(GameInstallPath)\MelonLoader\net6\0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- Il2CppInterop runtime (base type for all Unity objects) -->
+    <Reference Include="Il2CppInterop.Runtime">
+      <HintPath>$(GameInstallPath)\MelonLoader\net6\Il2CppInterop.Runtime.dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>
