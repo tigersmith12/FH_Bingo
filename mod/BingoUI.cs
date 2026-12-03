@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.InteropServices;
 using UnityEngine;
-using UnityEngine.Events;
 using UnityEngine.UI;
 
 namespace FH_BingoMod;
@@ -26,6 +26,8 @@ public class BingoUI : MonoBehaviour
     private Dictionary<int, string> _fishNames = new();
     private Dictionary<int, string> _fishLatin = new();
     private Dictionary<int, string> _mapNames = new();
+    // IL2CPP AddListener expects IntPtr function pointers; keep delegates alive to prevent GC
+    private readonly List<Action> _clickDelegates = new();
 
     public void SetCard(BingoCard card,
         Dictionary<int, string> fishNames,
@@ -200,11 +202,13 @@ public class BingoUI : MonoBehaviour
             // Click to toggle
             var btn = cellGo.AddComponent<Button>();
             var idx = cell.Index;
-            btn.onClick.AddListener(new UnityEngine.Events.UnityAction(() =>
+            var del = new Action(() =>
             {
                 // Toggle handled externally via BingoMod
                 Debug.Log("[FH_BingoMod] Cell " + idx + " clicked");
-            }));
+            });
+            _clickDelegates.Add(del);
+            btn.onClick.AddListener(Marshal.GetFunctionPointerForDelegate(del));
         }
     }
 

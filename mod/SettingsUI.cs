@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using UnityEngine;
-using UnityEngine.Events;
 using UnityEngine.UI;
 
 namespace FH_BingoMod;
@@ -21,6 +21,8 @@ public class SettingsUI : MonoBehaviour
 
     private BingoMod _mod;
     private ModSettings _settings = new ModSettings();
+    // IL2CPP AddListener expects IntPtr function pointers; keep delegates alive to prevent GC
+    private readonly List<Action> _buttonDelegates = new();
 
     // UI fields
     private Dropdown _scopeDropdown = null;
@@ -314,7 +316,8 @@ public class SettingsUI : MonoBehaviour
         txt.alignment = TextAnchor.MiddleCenter;
         txt.color = Color.white;
         txtGo.transform.SetParent(go.transform, false);
-        btn.onClick.AddListener(new UnityEngine.Events.UnityAction(() => onClick()));
+        _buttonDelegates.Add(onClick);
+        btn.onClick.AddListener(Marshal.GetFunctionPointerForDelegate(onClick));
         var rt = go.GetComponent<RectTransform>();
         rt.sizeDelta = new Vector2(140, 32);
         return btn;
