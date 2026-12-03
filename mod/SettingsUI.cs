@@ -70,7 +70,7 @@ public class SettingsUI
 
         var pointerData = new PointerEventData(EventSystem.current);
         pointerData.position = Input.mousePosition;
-        var results = new List<RaycastResult>();
+        var results = new Il2CppSystem.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
         EventSystem.current.RaycastAll(pointerData, results);
 
         foreach (var result in results)
@@ -271,11 +271,11 @@ public class SettingsUI
 
         var saveBtn = MakeButton("Save", () => { ApplyFields(); SetVisible(false); });
         saveBtn.transform.SetParent(btnRow.transform, false);
-        RegisterClickable(saveBtn, () => { ApplyFields(); SetVisible(false); });
+        RegisterClickable(saveBtn.gameObject, () => { ApplyFields(); SetVisible(false); });
 
         var cancelBtn = MakeButton("Cancel", () => SetVisible(false));
         cancelBtn.transform.SetParent(btnRow.transform, false);
-        RegisterClickable(cancelBtn, () => SetVisible(false));
+        RegisterClickable(cancelBtn.gameObject, () => SetVisible(false));
     }
 
     private Dropdown MakeDropdown(string[] options, int selectedIndex)

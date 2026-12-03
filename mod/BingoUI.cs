@@ -78,7 +78,7 @@ public class BingoUI
 
         var pointerData = new PointerEventData(EventSystem.current);
         pointerData.position = Input.mousePosition;
-        var results = new List<RaycastResult>();
+        var results = new Il2CppSystem.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
         EventSystem.current.RaycastAll(pointerData, results);
 
         foreach (var result in results)
