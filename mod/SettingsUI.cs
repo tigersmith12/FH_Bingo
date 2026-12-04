@@ -32,8 +32,6 @@ public class SettingsUI
 
     // Dropdown popup state — one popup at a time
     private GameObject _dropdownPopup = null;
-    private Action<int> _dropdownOnSelect = null;
-    private Text _dropdownValueText = null;
 
     // Value text references
     private Text _scopeValueText = null;
@@ -115,8 +113,6 @@ public class SettingsUI
         {
             UnityEngine.Object.Destroy(_dropdownPopup);
             _dropdownPopup = null;
-            _dropdownOnSelect = null;
-            _dropdownValueText = null;
         }
     }
 

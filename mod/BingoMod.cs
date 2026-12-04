@@ -54,7 +54,6 @@ public class BingoMod : MelonMod
         try
         {
             _settingsUI = new SettingsUI(this, _settings);
-            _settingsUI.AddCogButton();
         }
         catch (Exception ex)
         {
@@ -77,6 +76,7 @@ public class BingoMod : MelonMod
 
         // Create always-visible cog wheel button for settings
         CreateCogButton();
+        // _settingsUI.AddCogButton() removed — cog is now created by BingoMod.CreateCogButton()
 
         // Start auto-mark scan if enabled
         if (_settings.AutoMarkEnabled)
@@ -620,7 +620,6 @@ public class BingoMod : MelonMod
         try
         {
             var go = new GameObject("FH_Bingo_CogButton");
-            go.AddComponent<UnityEngine.UI.CanvasRenderer>(); // ensure renderable
             UnityEngine.Object.DontDestroyOnLoad(go);
 
             var rt = go.AddComponent<RectTransform>();
