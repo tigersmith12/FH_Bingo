@@ -40,6 +40,9 @@ public class SettingsUI
     private Text _sizeValueText = null;
     private Text _keyValueText = null;
 
+    // Currently open dropdown popup (if any)
+    private GameObject _openDropdown = null;
+
     // Clickables registered as GameObject -> Action. Checked via EventSystem raycast in BingoMod.OnUpdate.
     private readonly List<(GameObject go, Action onClick)> _clickables = new();
 
@@ -94,6 +97,7 @@ public class SettingsUI
         var results = new Il2CppSystem.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
         EventSystem.current.RaycastAll(pointerData, results);
 
+        var hitClickable = false;
         foreach (var result in results)
         {
             // Walk up the hierarchy — RaycastResult may hit a child (e.g. Text inside a dropdown),
@@ -106,17 +110,36 @@ public class SettingsUI
                     if (go == pair.go)
                     {
                         pair.onClick?.Invoke();
+                        hitClickable = true;
                         return;
                     }
                 }
                 go = go.transform.parent?.gameObject;
             }
         }
+
+        // If we clicked outside any clickable, close the open dropdown
+        if (!hitClickable && _openDropdown != null)
+        {
+            CloseDropdown();
+        }
     }
 
     public void RegisterClickable(GameObject go, Action onClick)
     {
         _clickables.Add((go, onClick));
+    }
+
+    /// <summary>
+    /// Close any open dropdown popup.
+    /// </summary>
+    private void CloseDropdown()
+    {
+        if (_openDropdown != null)
+        {
+            UnityEngine.Object.Destroy(_openDropdown);
+            _openDropdown = null;
+        }
     }
 
     private void SyncFromSettings()
@@ -230,25 +253,25 @@ public class SettingsUI
             control.transform.SetParent(row.transform, false);
         }
 
-        // Scope dropdown (custom)
+        // Scope dropdown (custom with popup)
         var scopeOptions = new[] { "All maps (Global)", "Single map", "Multiple maps" };
-        var scopeCtrl = MakeDropdownCtrl(scopeOptions, _scopeIdx, out _scopeValueText,
-            () => { _scopeIdx = (_scopeIdx + 1) % 3; _scopeValueText.text = scopeOptions[_scopeIdx];
-                _mod.LoggerInstance.Msg("[FH_BingoMod] Scope set to: " + scopeOptions[_scopeIdx]); });
+        var scopeCtrl = MakeDropdownPopup(scopeOptions, _scopeIdx, out _scopeValueText,
+            (idx) => { _scopeIdx = idx; _scopeValueText.text = scopeOptions[idx];
+                _mod.LoggerInstance.Msg("[FH_BingoMod] Scope set to: " + scopeOptions[idx]); CloseDropdown(); });
         AddField("Scope:", scopeCtrl);
 
-        // Card size dropdown (custom)
+        // Card size dropdown (custom with popup)
         var sizeOptions = new[] { "3×3", "4×4", "5×5", "6×6", "7×7" };
-        var sizeCtrl = MakeDropdownCtrl(sizeOptions, _sizeIdx, out _sizeValueText,
-            () => { _sizeIdx = (_sizeIdx + 1) % 5; _sizeValueText.text = sizeOptions[_sizeIdx];
-                _mod.LoggerInstance.Msg("[FH_BingoMod] Card size set to: " + sizeOptions[_sizeIdx]); });
+        var sizeCtrl = MakeDropdownPopup(sizeOptions, _sizeIdx, out _sizeValueText,
+            (idx) => { _sizeIdx = idx; _sizeValueText.text = sizeOptions[idx];
+                _mod.LoggerInstance.Msg("[FH_BingoMod] Card size set to: " + sizeOptions[idx]); CloseDropdown(); });
         AddField("Card size:", sizeCtrl);
 
-        // Toggle key dropdown (custom)
+        // Toggle key dropdown (custom with popup)
         var keyOptions = new[] { "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12" };
-        var keyCtrl = MakeDropdownCtrl(keyOptions, _keyIdx, out _keyValueText,
-            () => { _keyIdx = (_keyIdx + 1) % 12; _keyValueText.text = keyOptions[_keyIdx];
-                _mod.LoggerInstance.Msg("[FH_BingoMod] Toggle key set to: " + keyOptions[_keyIdx]); });
+        var keyCtrl = MakeDropdownPopup(keyOptions, _keyIdx, out _keyValueText,
+            (idx) => { _keyIdx = idx; _keyValueText.text = keyOptions[idx];
+                _mod.LoggerInstance.Msg("[FH_BingoMod] Toggle key set to: " + keyOptions[idx]); CloseDropdown(); });
         AddField("Toggle key:", keyCtrl);
 
         // Drafts folder path (read-only display)
@@ -337,35 +360,6 @@ public class SettingsUI
     /// Custom dropdown: Image background + Text value. Click cycles through options.
     /// Returns the control GameObject (already registered as clickable) and sets out valueText.
     /// </summary>
-    private GameObject MakeDropdownCtrl(string[] options, int selectedIndex, out Text valueText, Action onClick)
-    {
-        var go = NewUI("Dropdown");
-        var bg = go.AddComponent<Image>();
-        bg.color = new Color(0.18f, 0.21f, 0.25f, 1f);
-
-        var txtGo = NewUI("Text", go.transform);
-        var txt = txtGo.AddComponent<Text>();
-        txt.text = options[Mathf.Clamp(selectedIndex, 0, options.Length - 1)];
-        txt.font = _font;
-        txt.fontSize = 14;
-        txt.alignment = TextAnchor.MiddleLeft;
-        txt.color = Color.white;
-        SetRect(txtGo, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: new Vector2(8, 0), offsetMax: new Vector2(-8, 0));
-
-        SetRect(go, sizeDelta: new Vector2(280, 32));
-
-        // Ensure the control has explicit size so layout groups don't collapse it
-        var le = go.AddComponent<LayoutElement>();
-        le.minWidth = 280;
-        le.minHeight = 32;
-        le.preferredWidth = 280;
-        le.preferredHeight = 32;
-
-        valueText = txt;
-        RegisterClickable(go, onClick);
-        return go;
-    }
-
     /// <summary>
     /// Custom read-only text display: Image background + Text value.
     /// </summary>
@@ -471,6 +465,95 @@ public class SettingsUI
 
         RegisterClickable(go, onClick);
         return go;
+    }
+
+    /// <summary>
+    /// Custom dropdown with popup list of options.
+    /// Click button to open popup, click option to select.
+    /// </summary>
+    private GameObject MakeDropdownPopup(string[] options, int selectedIndex, out Text valueText, Action<int> onSelect)
+    {
+        var container = NewUI("DropdownContainer");
+        var containerVl = container.AddComponent<VerticalLayoutGroup>();
+        containerVl.childAlignment = TextAnchor.MiddleLeft;
+        containerVl.childForceExpandWidth = true;
+        containerVl.childForceExpandHeight = false;
+        containerVl.spacing = 2;
+        var containerRt = container.GetComponent<RectTransform>();
+        containerRt.sizeDelta = new Vector2(280, 32);
+
+        // Button showing current value
+        var btn = NewUI("Button", container.transform);
+        var btnBg = btn.AddComponent<Image>();
+        btnBg.color = new Color(0.18f, 0.21f, 0.25f, 1f);
+
+        var txtGo = NewUI("Text", btn.transform);
+        var txt = txtGo.AddComponent<Text>();
+        txt.text = options[Mathf.Clamp(selectedIndex, 0, options.Length - 1)];
+        txt.font = _font;
+        txt.fontSize = 14;
+        txt.alignment = TextAnchor.MiddleLeft;
+        txt.color = Color.white;
+        SetRect(txtGo, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: new Vector2(8, 0), offsetMax: new Vector2(-8, 0));
+
+        SetRect(btn, sizeDelta: new Vector2(280, 32));
+        var btnLe = btn.AddComponent<LayoutElement>();
+        btnLe.minWidth = 280; btnLe.minHeight = 32;
+        btnLe.preferredWidth = 280; btnLe.preferredHeight = 32;
+
+        // Popup panel with options (hidden by default)
+        var popup = NewUI("Popup", container.transform);
+        var popupBg = popup.AddComponent<Image>();
+        popupBg.color = new Color(0.15f, 0.18f, 0.22f, 1f);
+        var popupVl = popup.AddComponent<VerticalLayoutGroup>();
+        popupVl.childAlignment = TextAnchor.MiddleLeft;
+        popupVl.childForceExpandWidth = true;
+        popupVl.childForceExpandHeight = false;
+        popupVl.spacing = 0;
+        popupVl.padding = new RectOffset(0, 0, 2, 2);
+        SetRect(popup, sizeDelta: new Vector2(280, 0));
+        popup.SetActive(false);
+
+        // Option buttons
+        for (int i = 0; i < options.Length; i++)
+        {
+            int optIdx = i;
+            var optGo = NewUI("Option", popup.transform);
+            var optBg = optGo.AddComponent<Image>();
+            optBg.color = (i == selectedIndex) ? new Color(0.2f, 0.45f, 0.8f, 1f) : new Color(0.18f, 0.21f, 0.25f, 1f);
+
+            var optTxtGo = NewUI("Text", optGo.transform);
+            var optTxt = optTxtGo.AddComponent<Text>();
+            optTxt.text = options[i];
+            optTxt.font = _font;
+            optTxt.fontSize = 14;
+            optTxt.alignment = TextAnchor.MiddleLeft;
+            optTxt.color = Color.white;
+            SetRect(optTxtGo, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: new Vector2(8, 0), offsetMax: new Vector2(-8, 0));
+
+            SetRect(optGo, sizeDelta: new Vector2(280, 28));
+            var optLe = optGo.AddComponent<LayoutElement>();
+            optLe.minWidth = 280; optLe.minHeight = 28;
+            optLe.preferredWidth = 280; optLe.preferredHeight = 28;
+
+            RegisterClickable(optGo, () => {
+                txt.text = options[optIdx];
+                valueText.text = options[optIdx];
+                onSelect(optIdx);
+                popup.SetActive(false);
+                _openDropdown = null;
+            });
+        }
+
+        // Button click toggles popup
+        RegisterClickable(btn, () => {
+            var isOpen = !popup.activeSelf;
+            popup.SetActive(isOpen);
+            _openDropdown = isOpen ? popup : null;
+        });
+
+        valueText = txt;
+        return container;
     }
 
     public void SetVisible(bool visible)
