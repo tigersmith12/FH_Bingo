@@ -121,8 +121,12 @@ public class BingoUI
     {
         if (_root != null)
         {
-            foreach (Transform child in _root.transform)
-                UnityEngine.Object.Destroy(child.gameObject);
+            // Iterate by index to avoid IL2CPP enumerator cast issues with Transform
+            int childCount = _root.transform.childCount;
+            for (int i = childCount - 1; i >= 0; i--)
+            {
+                UnityEngine.Object.Destroy(_root.transform.GetChild(i).gameObject);
+            }
         }
         _canvas = null;
         _grid = null;
@@ -223,9 +227,12 @@ public class BingoUI
 
         var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
-        // Clear existing cells
-        foreach (Transform child in _grid.transform)
-            UnityEngine.Object.Destroy(child.gameObject);
+        // Clear existing cells — iterate by index to avoid IL2CPP enumerator cast issues
+        int gridChildCount = _grid.transform.childCount;
+        for (int i = gridChildCount - 1; i >= 0; i--)
+        {
+            UnityEngine.Object.Destroy(_grid.transform.GetChild(i).gameObject);
+        }
 
         foreach (var cell in _card.Cells.OrderBy(c => c.Index))
         {
