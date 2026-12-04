@@ -169,12 +169,30 @@ public class BingoMod : MelonMod
             // BingoUI is a plain C# class (not MonoBehaviour), so instantiate directly
             // instead of AddComponent (which requires IL2CPP class registration).
             _ui = new BingoUI();
+            _ui.SetCellClickHandler(ToggleCell);
             _ui.SetCard(_card, _fishNames, _fishLatin, _mapNames);
         }
         catch (Exception ex)
         {
             LoggerInstance.Error("[FH_BingoMod] Failed to create BingoUI: " + ex.Message);
         }
+    }
+
+    /// <summary>
+    /// Toggle the marked state of a cell and rebuild the card UI.
+    /// Called when a bingo card cell is clicked.
+    /// </summary>
+    private void ToggleCell(int cellIndex)
+    {
+        if (_card.Cells == null) return;
+
+        var cell = _card.Cells.FirstOrDefault(c => c.Index == cellIndex);
+        if (cell == null || cell.IsFree) return;
+
+        cell.Marked = !cell.Marked;
+        RebuildCard();
+
+        LoggerInstance.Msg("[FH_BingoMod] Cell " + cellIndex + " " + (cell.Marked ? "marked" : "unmarked"));
     }
 
     /// <summary>

@@ -26,6 +26,9 @@ public class BingoUI
     private Dictionary<int, string> _fishLatin = new();
     private Dictionary<int, string> _mapNames = new();
 
+    // Callback invoked when a cell is clicked — BingoMod wires this to toggle the cell mark.
+    private Action<int> _onCellClick = null;
+
     // Clickables registered as GameObject -> Action. Checked via EventSystem raycast in BingoMod.OnUpdate.
     private readonly List<(GameObject go, Action onClick)> _clickables = new();
 
@@ -35,6 +38,12 @@ public class BingoUI
         _root.AddComponent<RectTransform>();
         UnityEngine.Object.DontDestroyOnLoad(_root);
         CreateRoot();
+    }
+
+    /// <summary>Set the callback invoked when a cell is clicked.</summary>
+    public void SetCellClickHandler(Action<int> onCellClick)
+    {
+        _onCellClick = onCellClick;
     }
 
     public void SetCard(BingoCard card,
@@ -226,10 +235,7 @@ public class BingoUI
 
             // Click to toggle — register cell GameObject for click detection via EventSystem raycast
             var idx = cell.Index;
-            RegisterClickable(cellGo, () =>
-            {
-                UnityEngine.Debug.Log("[FH_BingoMod] Cell " + idx + " clicked");
-            });
+            RegisterClickable(cellGo, () => _onCellClick?.Invoke(idx));
         }
     }
 
