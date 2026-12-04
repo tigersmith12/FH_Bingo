@@ -55,6 +55,16 @@ public class BingoUI
         _onCellClick = onCellClick;
     }
 
+    /// <summary>Set catalog data dictionaries.</summary>
+    public void SetCatalogData(Dictionary<int, string> fishNames,
+        Dictionary<int, string> fishLatin,
+        Dictionary<int, string> mapNames)
+    {
+        _fishNames = fishNames;
+        _fishLatin = fishLatin;
+        _mapNames = mapNames;
+    }
+
     /// <summary>Set whether to show Latin names instead of common names.</summary>
     public void SetUseLatin(bool useLatin)
     {
@@ -332,13 +342,26 @@ public class BingoUI
         if (cell.IsFree) return "FREE";
 
         var sid = cell.SpeciesId;
-        var name = _useLatin
-            ? _fishLatin.TryGetValue(sid, out var l)
-                ? l : _fishNames.TryGetValue(sid, out var n)
-                    ? n : "#" + sid
-            : _fishNames.TryGetValue(sid, out var n)
-                ? n : _fishLatin.TryGetValue(sid, out var l)
-                    ? l : "#" + sid;
+        string name;
+
+        if (_useLatin)
+        {
+            if (_fishLatin.TryGetValue(sid, out var latinName))
+                name = latinName;
+            else if (_fishNames.TryGetValue(sid, out var commonName))
+                name = commonName;
+            else
+                name = "#" + sid;
+        }
+        else
+        {
+            if (_fishNames.TryGetValue(sid, out var commonName))
+                name = commonName;
+            else if (_fishLatin.TryGetValue(sid, out var latinName))
+                name = latinName;
+            else
+                name = "#" + sid;
+        }
 
         if (cell.SizeVariant != -1 && !_hideImages)
         {
