@@ -16,7 +16,7 @@ namespace FH_BingoMod;
 /// </summary>
 public class BingoUI
 {
-    private const int CellSize = 120;
+    private const int CellSize = 100;
     private const int HeaderHeight = 34;
     private const int Pad = 16;
 
@@ -134,7 +134,15 @@ public class BingoUI
         EnsureComponent<CanvasScaler>(_root);
         EnsureComponent<GraphicRaycaster>(_root);
 
-        // Background panel
+        // Contrasted border behind panel (gold)
+        var border = NewUI("Border", _root.transform);
+        var borderImg = EnsureComponent<Image>(border);
+        borderImg.color = new Color(0.9f, 0.8f, 0.2f, 1f);
+        SetRect(border, anchorMin: new Vector2(0.5f, 0.5f), anchorMax: new Vector2(0.5f, 0.5f),
+            anchoredPos: Vector2.zero,
+            sizeDelta: new Vector2(_card.Size * CellSize + Pad * 2 + 40, _card.Size * CellSize + HeaderHeight + Pad * 2 + 90));
+
+        // Background panel (renders on top of border)
         _panel = NewUI("Panel", _root.transform);
         var pImg = EnsureComponent<Image>(_panel);
         pImg.color = new Color(0.06f, 0.08f, 0.10f, 0.97f);
