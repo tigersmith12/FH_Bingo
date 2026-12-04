@@ -338,11 +338,7 @@ public class BingoMod : MelonMod
         }
 
         var cacheFiles = Directory.GetFiles(cacheDir, "*.json");
-        if (cacheFiles.Length == 0)
-        {
-            LoggerInstance.Warning("[FH_BingoMod] No catalog cache files found in: " + cacheDir);
-            return;
-        }
+        LoggerInstance.Msg("[FH_BingoMod] Catalog cache dir found: " + cacheDir + " — " + cacheFiles.Length + " json files.");
 
         var gameIdToCatalogId = new Dictionary<int, int>();
         var mapIdToCatalogId = new Dictionary<int, int>();
@@ -355,7 +351,16 @@ public class BingoMod : MelonMod
             {
                 var json = File.ReadAllText(file);
                 var data = MiniJson.Decode(json) as Dictionary<string, object>;
-                if (data == null || !data.TryGetValue("mappings", out var mappingsObj)) continue;
+                if (data == null)
+                {
+                    LoggerInstance.Warning("[FH_BingoMod] Failed to decode JSON from: " + file);
+                    continue;
+                }
+                if (!data.TryGetValue("mappings", out var mappingsObj))
+                {
+                    LoggerInstance.Warning("[FH_BingoMod] No 'mappings' key in: " + file);
+                    continue;
+                }
 
                 var mappings = mappingsObj as List<object>;
                 if (mappings == null) continue;
@@ -416,6 +421,8 @@ public class BingoMod : MelonMod
                 LoggerInstance.Warning("[FH_BingoMod] Failed to read catalog cache " + file + ": " + ex.Message);
             }
         }
+
+        LoggerInstance.Msg("[FH_BingoMod] Catalog parsed: " + gameIdToCatalogId.Count + " fish, " + mapIdToCatalogId.Count + " maps.");
 
         _mapIdToCatalogId = mapIdToCatalogId;
 
