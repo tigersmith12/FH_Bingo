@@ -297,7 +297,8 @@ public class SettingsUI
     /// <summary>Create a UI GameObject with a RectTransform and optional parent.</summary>
     private static GameObject NewUI(string name, Transform parent = null)
     {
-        var go = new GameObject(name, typeof(RectTransform));
+        var go = new GameObject(name);
+        go.AddComponent<RectTransform>();
         if (parent != null)
             go.transform.SetParent(parent, false);
         return go;
