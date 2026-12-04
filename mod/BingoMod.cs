@@ -30,6 +30,9 @@ public class BingoMod : MelonMod
     private DateTime _lastDraftScan = DateTime.MinValue;
     private readonly TimeSpan _scanInterval = TimeSpan.FromSeconds(5);
 
+    // Win detection
+    private HashSet<int> _completedLines = new();
+
     public override void OnInitializeMelon()
     {
         base.OnInitializeMelon();
@@ -65,7 +68,7 @@ public class BingoMod : MelonMod
             LoggerInstance.Msg("[FH_BingoMod] First run detected — settings popup will open after game loads.");
         }
 
-        // Hook input
+        // Hook input coroutine
         MelonCoroutines.Start(InputRoutine());
 
         // Load catalog data from FisherHUB cache (gameId→catalogId, fish/map names)
@@ -75,7 +78,7 @@ public class BingoMod : MelonMod
         if (_settings.AutoMarkEnabled)
             MelonCoroutines.Start(DraftWatchRoutine());
 
-        LoggerInstance.Msg("[FH_BingoMod] Initialized. Press " + _settings.ToggleKey + " to toggle the bingo card, F2 for settings.");
+        LoggerInstance.Msg("[FH_BingoMod] Initialized. Press " + _settings.ToggleKey + " to toggle the bingo card, click ⚙️ for settings.");
     }
 
     public override void OnUpdate()
@@ -101,24 +104,6 @@ public class BingoMod : MelonMod
 
         _framesSinceInit++;
 
-        // F2 toggles settings
-        if (Input.GetKeyDown(KeyCode.F2))
-        {
-            if (_settingsUI != null)
-                _settingsUI.ToggleVisible();
-            if (_settingsUI != null && _settingsUI.IsVisible)
-                LoggerInstance.Msg("[FH_BingoMod] Settings opened.");
-            else
-                LoggerInstance.Msg("[FH_BingoMod] Settings closed.");
-        }
-
-        // ESC closes settings
-        if (Input.GetKeyDown(KeyCode.Escape) && _settingsUI != null && _settingsUI.IsVisible)
-        {
-            _settingsUI.SetVisible(false);
-            LoggerInstance.Msg("[FH_BingoMod] Settings closed.");
-        }
-
         // Toggle key — only if settings is not open
         if (Input.GetKeyDown(_settings.ToggleKey) && (_settingsUI == null || !_settingsUI.IsVisible))
         {
@@ -129,7 +114,7 @@ public class BingoMod : MelonMod
             LoggerInstance.Msg("[FH_BingoMod] Bingo card " + (visible ? "shown" : "hidden"));
         }
 
-        // Poll UI clicks (SettingsUI buttons, BingoUI cells) — no custom MonoBehaviour needed
+        // Poll UI clicks (SettingsUI buttons/cog, BingoUI cells) — no custom MonoBehaviour needed
         if (_settingsUI != null)
             _settingsUI.CheckClicks();
         if (_ui != null)
@@ -170,7 +155,11 @@ public class BingoMod : MelonMod
             // instead of AddComponent (which requires IL2CPP class registration).
             _ui = new BingoUI();
             _ui.SetCellClickHandler(ToggleCell);
+            _ui.SetUseLatin(_settings.PreferLatin);
+            _ui.SetHideImages(_settings.HideImages);
+            _ui.SetCatalogData(_fishNames, _fishLatin, _mapNames);
             _ui.SetCard(_card, _fishNames, _fishLatin, _mapNames);
+            _ui.SetCompletedLines(_completedLines);
         }
         catch (Exception ex)
         {
@@ -192,25 +181,9 @@ public class BingoMod : MelonMod
 
         cell.Marked = !cell.Marked;
         RebuildCard();
+        CheckBingo();
 
         LoggerInstance.Msg("[FH_BingoMod] Cell " + cellIndex + " " + (cell.Marked ? "marked" : "unmarked"));
-    }
-
-    /// <summary>
-    /// Called by external code (e.g. a settings UI or catalog loader) to set
-    /// fish/map name dictionaries and the gameId→catalogId lookup.
-    /// </summary>
-    public void SetCatalogData(Dictionary<int, string> fishNames,
-        Dictionary<int, string> fishLatin,
-        Dictionary<int, string> mapNames,
-        Dictionary<int, int> gameIdToCatalogId)
-    {
-        _fishNames = fishNames;
-        _fishLatin = fishLatin;
-        _mapNames = mapNames;
-        _gameIdToCatalogId = gameIdToCatalogId;
-
-        RebuildCard();
     }
 
     /// <summary>
@@ -239,9 +212,17 @@ public class BingoMod : MelonMod
 
         var card = CardGenerator.GenerateCard(_settings.Size, pool, seed, _settings.ScopeKind);
         _card = card;
+        _completedLines.Clear();
 
         if (_ui != null)
+        {
             _ui.SetCard(card, _fishNames, _fishLatin, _mapNames);
+            _ui.SetUseLatin(_settings.PreferLatin);
+            _ui.SetHideImages(_settings.HideImages);
+            _ui.SetCompletedLines(_completedLines);
+        }
+
+        LoggerInstance.Msg("[FH_BingoMod] New card generated: " + _settings.Size + "×" + _settings.Size);
     }
 
     /// <summary>
@@ -266,11 +247,35 @@ public class BingoMod : MelonMod
             _card = newCard;
             if (_ui != null)
                 _ui.SetCard(_card, _fishNames, _fishLatin, _mapNames);
+            CheckBingo();
             LoggerInstance.Msg("[FH_BingoMod] Auto-marked " + marked + " cells from " + resolved.Count + " drafts.");
         }
 
         if (unresolved.Count > 0)
             LoggerInstance.Warning("[FH_BingoMod] " + unresolved.Count + " fish not in catalog: " + string.Join(", ", unresolved));
+    }
+
+    /// <summary>
+    /// Check for completed bingo lines and highlight them.
+    /// </summary>
+    private void CheckBingo()
+    {
+        var newLines = CardGenerator.GetCompletedLines(_card);
+        _completedLines.Clear();
+
+        foreach (var line in newLines)
+        {
+            foreach (var idx in line)
+                _completedLines.Add(idx);
+        }
+
+        if (_ui != null)
+            _ui.SetCompletedLines(_completedLines);
+
+        if (newLines.Count > 0)
+        {
+            LoggerInstance.Msg("[FH_BingoMod] BINGO! " + newLines.Count + " line(s) completed!");
+        }
     }
 
     /// <summary>
@@ -508,6 +513,7 @@ public class BingoMod : MelonMod
             Size = GetInt(obj, "Size", 5),
             IncludeSizes = GetBool(obj, "IncludeSizes", false),
             PreferLatin = GetBool(obj, "PreferLatin", false),
+            HideImages = GetBool(obj, "HideImages", false),
             Seed = GetStr(obj, "Seed", string.Empty),
             ToggleKey = (KeyCode)Enum.Parse(typeof(KeyCode), GetStr(obj, "ToggleKey", "F1"), true),
             DraftsFolderPath = string.IsNullOrWhiteSpace(GetStr(obj, "DraftsFolderPath", string.Empty))
@@ -569,6 +575,7 @@ public class BingoMod : MelonMod
                 ["Size"] = _settings.Size,
                 ["IncludeSizes"] = _settings.IncludeSizes,
                 ["PreferLatin"] = _settings.PreferLatin,
+                ["HideImages"] = _settings.HideImages,
                 ["Seed"] = _settings.Seed,
                 ["ToggleKey"] = _settings.ToggleKey.ToString(),
                 ["DraftsFolderPath"] = _settings.DraftsFolderPath,
@@ -586,7 +593,6 @@ public class BingoMod : MelonMod
 
     private static string GetModSettingsDirectory()
     {
-        // FisherHUB\Mod\fh_bingo_mod_settings.json
         var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         return Path.Combine(appData, "FisherHUB", "Mod");
     }
