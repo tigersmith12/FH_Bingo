@@ -177,7 +177,7 @@ public class BingoUI
             vl = layout.AddComponent<VerticalLayoutGroup>();
         if (vl == null) throw new System.NullReferenceException("VerticalLayoutGroup component is null");
         vl.childAlignment = TextAnchor.MiddleCenter;
-        vl.childForceExpandWidth = false;
+        vl.childForceExpandWidth = true;   // let grid fill panel width
         vl.childForceExpandHeight = false;
         vl.padding = new RectOffset(Pad, Pad, Pad, Pad);
         vl.spacing = 16;
@@ -207,7 +207,7 @@ public class BingoUI
         scopeTxt.color = new Color(0.7f, 0.75f, 0.8f);
         SetRect(scopeGo, sizeDelta: new Vector2(400, 24));
 
-        // Grid
+        // Grid — explicit column constraint so it lays out as a proper grid
         var gridGo = NewUI("Grid", layout.transform);
         _grid = gridGo.AddComponent<GridLayoutGroup>();
         if (_grid == null) throw new System.NullReferenceException("GridLayoutGroup component is null");
@@ -216,6 +216,8 @@ public class BingoUI
         _grid.startCorner = GridLayoutGroup.Corner.UpperLeft;
         _grid.startAxis = GridLayoutGroup.Axis.Horizontal;
         _grid.childAlignment = TextAnchor.MiddleCenter;
+        _grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+        _grid.constraintCount = _card.Size;
         SetRect(gridGo, sizeDelta: new Vector2(
             _card.Size * CellSize + (_card.Size - 1) * 4,
             _card.Size * CellSize + (_card.Size - 1) * 4));
