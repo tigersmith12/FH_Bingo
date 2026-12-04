@@ -133,35 +133,44 @@ public class BingoUI
 
     private void CreateRoot()
     {
-        // Canvas — direct AddComponent<T> works (same pattern as SettingsUI)
-        _canvas = _root.AddComponent<Canvas>();
+        // Canvas — use GetComponent first (AddComponent<T> returns null in IL2CPP
+        // when component already exists on the GameObject, e.g. from Rebuild())
+        _canvas = _root.GetComponent<Canvas>();
+        if (_canvas == null)
+            _canvas = _root.AddComponent<Canvas>();
         if (_canvas == null) throw new System.NullReferenceException("Canvas component is null");
         _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         _canvas.sortingOrder = 100;
 
-        // CanvasScaler — try direct AddComponent<T> first, fall back to Il2CppType.Of
-        var scaler = _root.AddComponent<CanvasScaler>();
+        // CanvasScaler
+        var scaler = _root.GetComponent<CanvasScaler>();
         if (scaler == null)
-        {
+            scaler = _root.AddComponent<CanvasScaler>();
+        if (scaler == null)
             scaler = _root.AddComponent(Il2CppType.Of<CanvasScaler>()) as CanvasScaler;
-        }
         if (scaler == null) throw new System.NullReferenceException("CanvasScaler component is null");
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920, 1080);
 
-        var raycaster = _root.AddComponent<GraphicRaycaster>();
+        var raycaster = _root.GetComponent<GraphicRaycaster>();
+        if (raycaster == null)
+            raycaster = _root.AddComponent<GraphicRaycaster>();
         if (raycaster == null) throw new System.NullReferenceException("GraphicRaycaster component is null");
 
         // Panel
         var panel = NewUI("CardPanel", _root.transform);
-        var panelImg = panel.AddComponent<Image>();
+        var panelImg = panel.GetComponent<Image>();
+        if (panelImg == null)
+            panelImg = panel.AddComponent<Image>();
         if (panelImg == null) throw new System.NullReferenceException("Panel Image component is null");
         panelImg.color = new Color(0.05f, 0.07f, 0.09f, 0.95f);
         SetRect(panel, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: Vector2.zero, offsetMax: Vector2.zero);
 
         // Layout
         var layout = NewUI("CardLayout", panel.transform);
-        var vl = layout.AddComponent<VerticalLayoutGroup>();
+        var vl = layout.GetComponent<VerticalLayoutGroup>();
+        if (vl == null)
+            vl = layout.AddComponent<VerticalLayoutGroup>();
         if (vl == null) throw new System.NullReferenceException("VerticalLayoutGroup component is null");
         vl.childAlignment = TextAnchor.MiddleCenter;
         vl.childForceExpandWidth = false;
