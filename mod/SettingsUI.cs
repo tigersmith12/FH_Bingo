@@ -234,21 +234,21 @@ public class SettingsUI
         var scopeOptions = new[] { "All maps (Global)", "Single map", "Multiple maps" };
         var scopeCtrl = MakeDropdownCtrl(scopeOptions, _scopeIdx, out _scopeValueText,
             () => { _scopeIdx = (_scopeIdx + 1) % 3; _scopeValueText.text = scopeOptions[_scopeIdx];
-                LoggerInstance.Msg("[FH_BingoMod] Scope set to: " + scopeOptions[_scopeIdx]); });
+                _mod.LoggerInstance.Msg("[FH_BingoMod] Scope set to: " + scopeOptions[_scopeIdx]); });
         AddField("Scope:", scopeCtrl);
 
         // Card size dropdown (custom)
         var sizeOptions = new[] { "3×3", "4×4", "5×5", "6×6", "7×7" };
         var sizeCtrl = MakeDropdownCtrl(sizeOptions, _sizeIdx, out _sizeValueText,
             () => { _sizeIdx = (_sizeIdx + 1) % 5; _sizeValueText.text = sizeOptions[_sizeIdx];
-                LoggerInstance.Msg("[FH_BingoMod] Card size set to: " + sizeOptions[_sizeIdx]); });
+                _mod.LoggerInstance.Msg("[FH_BingoMod] Card size set to: " + sizeOptions[_sizeIdx]); });
         AddField("Card size:", sizeCtrl);
 
         // Toggle key dropdown (custom)
         var keyOptions = new[] { "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12" };
         var keyCtrl = MakeDropdownCtrl(keyOptions, _keyIdx, out _keyValueText,
             () => { _keyIdx = (_keyIdx + 1) % 12; _keyValueText.text = keyOptions[_keyIdx];
-                LoggerInstance.Msg("[FH_BingoMod] Toggle key set to: " + keyOptions[_keyIdx]); });
+                _mod.LoggerInstance.Msg("[FH_BingoMod] Toggle key set to: " + keyOptions[_keyIdx]); });
         AddField("Toggle key:", keyCtrl);
 
         // Drafts folder path (read-only display)
@@ -266,17 +266,17 @@ public class SettingsUI
         // Checkboxes (custom toggles)
         var incSizesRow = MakeToggleCtrl("Include fish sizes (Tiny–Trophy)", _includeSizes,
             () => { _includeSizes = !_includeSizes;
-                LoggerInstance.Msg("[FH_BingoMod] Include fish sizes: " + _includeSizes); });
+                _mod.LoggerInstance.Msg("[FH_BingoMod] Include fish sizes: " + _includeSizes); });
         AddField("", incSizesRow);
 
         var prefLatinRow = MakeToggleCtrl("Show Latin names", _preferLatin,
             () => { _preferLatin = !_preferLatin;
-                LoggerInstance.Msg("[FH_BingoMod] Show Latin names: " + _preferLatin); });
+                _mod.LoggerInstance.Msg("[FH_BingoMod] Show Latin names: " + _preferLatin); });
         AddField("", prefLatinRow);
 
         var autoMarkRow = MakeToggleCtrl("Auto-mark from FisherHUB drafts", _autoMark,
             () => { _autoMark = !_autoMark;
-                LoggerInstance.Msg("[FH_BingoMod] Auto-mark drafts: " + _autoMark); });
+                _mod.LoggerInstance.Msg("[FH_BingoMod] Auto-mark drafts: " + _autoMark); });
         AddField("", autoMarkRow);
 
         // Spacer
@@ -295,18 +295,17 @@ public class SettingsUI
         var saveBtn = MakeButton("Save", () =>
         {
             SyncToSettings();
-            LoggerInstance.Msg("[FH_BingoMod] Settings saved.");
+            _mod.LoggerInstance.Msg("[FH_BingoMod] Settings saved.");
             SetVisible(false);
         });
         saveBtn.transform.SetParent(btnRow.transform, false);
 
         var cancelBtn = MakeButton("Cancel", () =>
         {
-            LoggerInstance.Msg("[FH_BingoMod] Settings cancelled.");
+            _mod.LoggerInstance.Msg("[FH_BingoMod] Settings cancelled.");
             SetVisible(false);
         });
         cancelBtn.transform.SetParent(btnRow.transform, false);
-    }
     }
 
     /// <summary>Create a UI GameObject with a RectTransform and optional parent.</summary>
