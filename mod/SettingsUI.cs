@@ -157,7 +157,8 @@ public class SettingsUI
 
     private void CreateRoot()
     {
-        _canvas = _root.AddComponent(Il2CppType.Of<Canvas>()) as Canvas;
+        _canvas = _root.GetComponent<Canvas>();
+        if (_canvas == null) _canvas = _root.AddComponent<Canvas>();
         if (_canvas == null) throw new System.NullReferenceException("Canvas component is null");
         _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         _canvas.sortingOrder = 300;
