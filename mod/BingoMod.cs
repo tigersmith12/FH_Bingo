@@ -443,7 +443,10 @@ public class BingoMod : MelonMod
         // Pre-scan drafts to build map→fish relationships before building the card
         ScanDraftsForMapFish();
 
-        SetCatalogData(fishNames, new Dictionary<int, string>(), mapNames, gameIdToCatalogId);
+        // Store catalog data; passed to BingoUI when it's created in EnsureUI()
+        _fishNames = fishNames;
+        _fishLatin = new Dictionary<int, string>();
+        _mapNames = mapNames;
         LoggerInstance.Msg("[FH_BingoMod] Catalog loaded: " + gameIdToCatalogId.Count + " fish mappings, " + mapNames.Count + " map mappings, " + _mapFishIds.Count + " maps with fish data.");
 
         // Debug: log first 20 mapped gameIds for troubleshooting
