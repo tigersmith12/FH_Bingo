@@ -133,23 +133,36 @@ public class BingoUI
 
     private void CreateRoot()
     {
+        // Canvas
         _canvas = _root.AddComponent(Il2CppType.Of<Canvas>()) as Canvas;
+        if (_canvas == null) throw new System.NullReferenceException("Canvas component is null");
         _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         _canvas.sortingOrder = 100;
 
-        var scaler = _root.AddComponent(Il2CppType.Of<CanvasScaler>()) as CanvasScaler;
+        // CanvasScaler — try direct AddComponent<T> first, fall back to Il2CppType.Of
+        var scaler = _root.AddComponent<CanvasScaler>();
+        if (scaler == null)
+        {
+            scaler = _root.AddComponent(Il2CppType.Of<CanvasScaler>()) as CanvasScaler;
+        }
+        if (scaler == null) throw new System.NullReferenceException("CanvasScaler component is null");
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920, 1080);
 
-        var raycaster = _root.AddComponent(Il2CppType.Of<GraphicRaycaster>()) as GraphicRaycaster;
+        var raycaster = _root.AddComponent<GraphicRaycaster>();
+        if (raycaster == null) throw new System.NullReferenceException("GraphicRaycaster component is null");
 
+        // Panel
         var panel = NewUI("CardPanel", _root.transform);
-        var panelImg = panel.AddComponent(Il2CppType.Of<Image>()) as Image;
+        var panelImg = panel.AddComponent<Image>();
+        if (panelImg == null) throw new System.NullReferenceException("Panel Image component is null");
         panelImg.color = new Color(0.05f, 0.07f, 0.09f, 0.95f);
         SetRect(panel, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: Vector2.zero, offsetMax: Vector2.zero);
 
+        // Layout
         var layout = NewUI("CardLayout", panel.transform);
-        var vl = layout.AddComponent(Il2CppType.Of<VerticalLayoutGroup>()) as VerticalLayoutGroup;
+        var vl = layout.AddComponent<VerticalLayoutGroup>();
+        if (vl == null) throw new System.NullReferenceException("VerticalLayoutGroup component is null");
         vl.childAlignment = TextAnchor.MiddleCenter;
         vl.childForceExpandWidth = false;
         vl.childForceExpandHeight = false;
@@ -159,9 +172,12 @@ public class BingoUI
 
         // Title
         var titleGo = NewUI("Title", layout.transform);
-        var titleTxt = titleGo.AddComponent(Il2CppType.Of<Text>()) as Text;
+        var titleTxt = titleGo.AddComponent<Text>();
+        if (titleTxt == null) throw new System.NullReferenceException("Title Text component is null");
         titleTxt.text = "FH_Bingo — " + _card.Size + "×" + _card.Size + " · Seed " + _card.Seed;
-        titleTxt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (font == null) throw new System.NullReferenceException("Builtin font LegacyRuntime.ttf is null");
+        titleTxt.font = font;
         titleTxt.fontSize = 24;
         titleTxt.alignment = TextAnchor.MiddleCenter;
         titleTxt.color = Color.white;
@@ -169,22 +185,25 @@ public class BingoUI
 
         // Scope label
         var scopeGo = NewUI("Scope", layout.transform);
-        var scopeTxt = scopeGo.AddComponent(Il2CppType.Of<Text>()) as Text;
+        var scopeTxt = scopeGo.AddComponent<Text>();
+        if (scopeTxt == null) throw new System.NullReferenceException("Scope Text component is null");
         scopeTxt.text = ScopeLabel(_card.Scope);
-        scopeTxt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        scopeTxt.font = font;
         scopeTxt.fontSize = 16;
         scopeTxt.alignment = TextAnchor.MiddleCenter;
         scopeTxt.color = new Color(0.7f, 0.75f, 0.8f);
         SetRect(scopeGo, sizeDelta: new Vector2(400, 24));
 
         // Grid
-        _grid = NewUI("Grid", layout.transform).AddComponent(Il2CppType.Of<GridLayoutGroup>()) as GridLayoutGroup;
+        var gridGo = NewUI("Grid", layout.transform);
+        _grid = gridGo.AddComponent<GridLayoutGroup>();
+        if (_grid == null) throw new System.NullReferenceException("GridLayoutGroup component is null");
         _grid.cellSize = new Vector2(CellSize, CellSize);
         _grid.spacing = new Vector2(4, 4);
         _grid.startCorner = GridLayoutGroup.Corner.UpperLeft;
         _grid.startAxis = GridLayoutGroup.Axis.Horizontal;
         _grid.childAlignment = TextAnchor.MiddleCenter;
-        SetRect(_grid.gameObject, sizeDelta: new Vector2(
+        SetRect(gridGo, sizeDelta: new Vector2(
             _card.Size * CellSize + (_card.Size - 1) * 4,
             _card.Size * CellSize + (_card.Size - 1) * 4));
     }
