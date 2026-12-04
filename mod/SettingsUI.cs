@@ -538,7 +538,6 @@ public class SettingsUI
 
             RegisterClickable(optGo, () => {
                 txt.text = options[optIdx];
-                valueText.text = options[optIdx];
                 onSelect(optIdx);
                 popup.SetActive(false);
                 _openDropdown = null;
