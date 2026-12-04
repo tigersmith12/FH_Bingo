@@ -221,6 +221,8 @@ public class BingoUI
     {
         if (_grid == null) return;
 
+        var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+
         // Clear existing cells
         foreach (Transform child in _grid.transform)
             UnityEngine.Object.Destroy(child.gameObject);
@@ -229,7 +231,8 @@ public class BingoUI
         {
             var cellGo = NewUI("Cell_" + cell.Index, _grid.transform);
 
-            var img = cellGo.AddComponent(Il2CppType.Of<Image>()) as Image;
+            var img = cellGo.AddComponent<Image>();
+            if (img == null) throw new System.NullReferenceException("Cell Image component is null");
             img.color = cell.IsFree ? new Color(0.12f, 0.43f, 0.92f, 1f)
                 : cell.Marked ? new Color(0.14f, 0.53f, 0.21f, 1f)
                 : new Color(0.08f, 0.11f, 0.13f, 1f);
@@ -238,9 +241,10 @@ public class BingoUI
 
             // Label
             var labelGo = NewUI("Label", cellGo.transform);
-            var labelTxt = labelGo.AddComponent(Il2CppType.Of<Text>()) as Text;
+            var labelTxt = labelGo.AddComponent<Text>();
+            if (labelTxt == null) throw new System.NullReferenceException("Cell Label Text component is null");
             labelTxt.text = CellLabel(cell);
-            labelTxt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            labelTxt.font = font;
             labelTxt.fontSize = 11;
             labelTxt.alignment = TextAnchor.MiddleCenter;
             labelTxt.color = Color.white;
@@ -253,9 +257,10 @@ public class BingoUI
             if (cell.Marked && !cell.IsFree)
             {
                 var markGo = NewUI("Mark", cellGo.transform);
-                var markTxt = markGo.AddComponent(Il2CppType.Of<Text>()) as Text;
+                var markTxt = markGo.AddComponent<Text>();
+                if (markTxt == null) throw new System.NullReferenceException("Cell Mark Text component is null");
                 markTxt.text = "✓";
-                markTxt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                markTxt.font = font;
                 markTxt.fontSize = 24;
                 markTxt.alignment = TextAnchor.MiddleRight;
                 markTxt.color = Color.white;
