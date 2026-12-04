@@ -54,6 +54,7 @@ public class BingoMod : MelonMod
         try
         {
             _settingsUI = new SettingsUI(this, _settings);
+            _settingsUI.AddCogButton();
         }
         catch (Exception ex)
         {
@@ -439,6 +440,7 @@ public class BingoMod : MelonMod
         LoggerInstance.Msg("[FH_BingoMod] Catalog parsed: " + gameIdToCatalogId.Count + " fish, " + mapIdToCatalogId.Count + " maps.");
 
         _mapIdToCatalogId = mapIdToCatalogId;
+        _gameIdToCatalogId = gameIdToCatalogId;
 
         // Pre-scan drafts to build map→fish relationships before building the card
         ScanDraftsForMapFish();

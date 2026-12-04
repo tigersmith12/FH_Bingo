@@ -9,8 +9,9 @@ using UnityEngine.UI;
 namespace FH_BingoMod;
 
 /// <summary>
-/// In-game settings popup — opened from the cog wheel button in the top-right.
-/// All values persist to fh_bingo_mod_settings.json.
+/// Settings popup opened from the cog wheel button.
+/// Map scope, grid size, language dropdowns; Latin names / hide images toggles;
+/// Save and New card buttons.
 /// </summary>
 public class SettingsUI
 {
@@ -20,7 +21,6 @@ public class SettingsUI
 
     private BingoMod _mod;
     private ModSettings _settings = new ModSettings();
-
     private Font _font;
 
     // Control state
@@ -30,10 +30,16 @@ public class SettingsUI
     private bool _includeLatin;
     private bool _hideImages;
 
-    // Currently open dropdown popup (if any)
-    private GameObject _openDropdown = null;
+    // Dropdown popup state — one popup at a time
+    private GameObject _dropdownPopup = null;
+    private Action<int> _dropdownOnSelect = null;
+    private Text _dropdownValueText = null;
 
-    // Clickables registered as GameObject -> Action. Checked via EventSystem raycast in BingoMod.OnUpdate.
+    // Value text references
+    private Text _scopeValueText = null;
+    private Text _sizeValueText = null;
+    private Text _langValueText = null;
+
     private readonly List<(GameObject go, Action onClick)> _clickables = new();
 
     public SettingsUI(BingoMod mod, ModSettings settings)
@@ -44,18 +50,10 @@ public class SettingsUI
         _root = new GameObject("FH_Bingo_Settings");
         EnsureComponent<RectTransform>(_root);
         UnityEngine.Object.DontDestroyOnLoad(_root);
-        try
-        {
-            CreateRoot();
-        }
-        catch (Exception ex)
-        {
-            UnityEngine.Debug.LogError("[FH_BingoMod] SettingsUI.CreateRoot failed: " + ex);
-            throw;
-        }
+        try { CreateRoot(); }
+        catch (Exception ex) { UnityEngine.Debug.LogError("[FH_BingoMod] SettingsUI.CreateRoot failed: " + ex); throw; }
     }
 
-    /// <summary>IL2CPP-safe AddComponent: GetComponent first, then AddComponent<T>().</summary>
     private static T EnsureComponent<T>(GameObject go) where T : Component
     {
         var comp = go.GetComponent<T>();
@@ -67,18 +65,14 @@ public class SettingsUI
     {
         _visible = !_visible;
         if (_root != null) _root.SetActive(_visible);
-        if (_visible) SyncFromSettings();
+        if (_visible) { CloseDropdown(); SyncFromSettings(); }
     }
 
     public bool IsVisible => _visible;
 
     public void DestroyRoot()
     {
-        if (_root != null)
-        {
-            UnityEngine.Object.Destroy(_root);
-            _root = null;
-        }
+        if (_root != null) { UnityEngine.Object.Destroy(_root); _root = null; }
     }
 
     public void CheckClicks()
@@ -99,34 +93,27 @@ public class SettingsUI
             {
                 foreach (var pair in _clickables.ToList())
                 {
-                    if (go == pair.go)
-                    {
-                        pair.onClick?.Invoke();
-                        hitClickable = true;
-                        return;
-                    }
+                    if (go == pair.go) { pair.onClick?.Invoke(); hitClickable = true; return; }
                 }
                 go = go.transform.parent?.gameObject;
             }
         }
 
-        if (!hitClickable && _openDropdown != null)
-        {
+        // Click outside dropdown → close it
+        if (!hitClickable && _dropdownPopup != null)
             CloseDropdown();
-        }
     }
 
-    public void RegisterClickable(GameObject go, Action onClick)
-    {
-        _clickables.Add((go, onClick));
-    }
+    public void RegisterClickable(GameObject go, Action onClick) => _clickables.Add((go, onClick));
 
     private void CloseDropdown()
     {
-        if (_openDropdown != null)
+        if (_dropdownPopup != null)
         {
-            UnityEngine.Object.Destroy(_openDropdown);
-            _openDropdown = null;
+            UnityEngine.Object.Destroy(_dropdownPopup);
+            _dropdownPopup = null;
+            _dropdownOnSelect = null;
+            _dropdownValueText = null;
         }
     }
 
@@ -135,8 +122,7 @@ public class SettingsUI
         _scopeIdx = (int)_settings.ScopeKind;
         _sizeIdx = Array.IndexOf(new[] { 3, 4, 5, 6, 7 }, _settings.Size);
         if (_sizeIdx < 0) _sizeIdx = 2;
-        var langOpts = new[] { "English", "Latin" };
-        _languageIdx = _includeLatin ? 1 : 0;
+        _languageIdx = _settings.PreferLatin ? 1 : 0;
         _includeLatin = _settings.PreferLatin;
         _hideImages = _settings.HideImages;
 
@@ -145,7 +131,7 @@ public class SettingsUI
         if (_sizeValueText != null)
             _sizeValueText.text = new[] { "3×3", "4×4", "5×5", "6×6", "7×7" }[Mathf.Clamp(_sizeIdx, 0, 4)];
         if (_langValueText != null)
-            _langValueText.text = langOpts[_languageIdx];
+            _langValueText.text = new[] { "English", "Latin" }[_languageIdx];
     }
 
     private void SyncToSettings()
@@ -165,184 +151,130 @@ public class SettingsUI
 
     private void CreateRoot()
     {
-        _canvas = _root.GetComponent<Canvas>();
-        if (_canvas == null) _canvas = EnsureComponent<Canvas>(_root);
-        if (_canvas == null) throw new System.NullReferenceException("Canvas component is null");
+        _canvas = EnsureComponent<Canvas>(_root);
         _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         _canvas.sortingOrder = 300;
-
-        var raycaster = EnsureComponent<GraphicRaycaster>(_root);
-        if (raycaster == null) throw new System.NullReferenceException("GraphicRaycaster component is null");
+        EnsureComponent<GraphicRaycaster>(_root);
 
         // Dim background
         var bg = NewUI("Background", _root.transform);
         var bgImg = EnsureComponent<Image>(bg);
-        if (bgImg == null) throw new System.NullReferenceException("Background Image component is null");
-        bgImg.color = new Color(0, 0, 0, 0.6f);
+        bgImg.color = new Color(0, 0, 0, 0.65f);
         SetRect(bg, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: Vector2.zero, offsetMax: Vector2.zero);
 
         // Panel
         var panel = NewUI("Panel", _root.transform);
-        var panelImg = EnsureComponent<Image>(panel);
-        if (panelImg == null) throw new System.NullReferenceException("Panel Image component is null");
-        panelImg.color = new Color(0.1f, 0.13f, 0.16f, 0.98f);
+        var pImg = EnsureComponent<Image>(panel);
+        pImg.color = new Color(0.10f, 0.13f, 0.16f, 0.98f);
         SetRect(panel, anchorMin: new Vector2(0.5f, 0.5f), anchorMax: new Vector2(0.5f, 0.5f),
-            anchoredPos: Vector2.zero, sizeDelta: new Vector2(500, 560));
+            anchoredPos: Vector2.zero, sizeDelta: new Vector2(480, 520));
 
         var layout = NewUI("Layout", panel.transform);
         var vl = EnsureComponent<VerticalLayoutGroup>(layout);
-        if (vl == null) throw new System.NullReferenceException("VerticalLayoutGroup component is null");
         vl.childAlignment = TextAnchor.MiddleCenter;
         vl.childForceExpandWidth = true;
         vl.childForceExpandHeight = false;
         vl.padding = new RectOffset(30, 30, 30, 30);
-        vl.spacing = 12;
+        vl.spacing = 10;
         SetRect(layout, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: Vector2.zero, offsetMax: Vector2.zero);
 
         // Title
         var titleGo = NewUI("Title", layout.transform);
-        var titleTxt = EnsureComponent<Text>(titleGo);
-        if (titleTxt == null) throw new System.NullReferenceException("Title Text component is null");
-        titleTxt.text = "FH_BingoMod Settings";
-        titleTxt.font = _font;
-        titleTxt.fontSize = 22;
-        titleTxt.alignment = TextAnchor.MiddleCenter;
-        titleTxt.color = Color.white;
-        SetRect(titleGo, sizeDelta: new Vector2(440, 40));
+        var tTxt = EnsureComponent<Text>(titleGo);
+        tTxt.text = "FH Bingo Settings";
+        tTxt.font = _font;
+        tTxt.fontSize = 22;
+        tTxt.alignment = TextAnchor.MiddleCenter;
+        tTxt.color = Color.white;
+        SetRect(titleGo, sizeDelta: new Vector2(420, 36));
 
         void AddField(string labelText, GameObject control)
         {
             var row = NewUI("Row", layout.transform);
             var rl = EnsureComponent<HorizontalLayoutGroup>(row);
-            if (rl == null) throw new System.NullReferenceException("HorizontalLayoutGroup component is null");
             rl.childAlignment = TextAnchor.MiddleLeft;
             rl.childForceExpandWidth = true;
             rl.childForceExpandHeight = false;
-            rl.spacing = 12;
-            SetRect(row, sizeDelta: new Vector2(440, 44));
+            rl.spacing = 10;
+            SetRect(row, sizeDelta: new Vector2(420, 40));
 
             var labGo = NewUI("Label", row.transform);
             var labTxt = EnsureComponent<Text>(labGo);
-            if (labTxt == null) throw new System.NullReferenceException("Label Text component is null");
             labTxt.text = labelText;
             labTxt.font = _font;
-            labTxt.fontSize = 14;
+            labTxt.fontSize = 13;
             labTxt.alignment = TextAnchor.MiddleLeft;
             labTxt.color = new Color(0.8f, 0.85f, 0.9f);
-            SetRect(labGo, sizeDelta: new Vector2(150, 32));
+            SetRect(labGo, sizeDelta: new Vector2(140, 30));
 
             control.transform.SetParent(row.transform, false);
         }
 
-        // Map selection dropdown (Single map vs Global)
-        var mapOptions = new[] { "Single map", "Global (all maps)" };
-        var mapCtrl = MakeDropdownPopup(mapOptions, _scopeIdx, out _scopeValueText,
-            (idx) => { _scopeIdx = idx; _scopeValueText.text = mapOptions[idx];
-                _mod.LoggerInstance.Msg("[FH_BingoMod] Map set to: " + mapOptions[idx]); CloseDropdown(); });
+        // Map dropdown
+        var mapOpts = new[] { "Single map", "Global (all maps)" };
+        var mapCtrl = MakeDropdown(mapOpts, _scopeIdx, out _scopeValueText,
+            idx => { _scopeIdx = idx; _scopeValueText.text = mapOpts[idx]; CloseDropdown(); });
         AddField("Map:", mapCtrl);
 
         // Grid size dropdown
-        var sizeOptions = new[] { "3×3", "4×4", "5×5", "6×6", "7×7" };
-        var sizeCtrl = MakeDropdownPopup(sizeOptions, _sizeIdx, out _sizeValueText,
-            (idx) => { _sizeIdx = idx; _sizeValueText.text = sizeOptions[idx];
-                _mod.LoggerInstance.Msg("[FH_BingoMod] Grid size set to: " + sizeOptions[idx]); CloseDropdown(); });
+        var sizeOpts = new[] { "3×3", "4×4", "5×5", "6×6", "7×7" };
+        var sizeCtrl = MakeDropdown(sizeOpts, _sizeIdx, out _sizeValueText,
+            idx => { _sizeIdx = idx; _sizeValueText.text = sizeOpts[idx]; CloseDropdown(); });
         AddField("Grid size:", sizeCtrl);
 
-        // Language dropdown (English / Latin)
-        var langOptions = new[] { "English", "Latin" };
-        var langCtrl = MakeDropdownPopup(langOptions, _languageIdx, out _langValueText,
-            (idx) => { _languageIdx = idx; _langValueText.text = langOptions[idx];
-                _includeLatin = (idx == 1);
-                _mod.LoggerInstance.Msg("[FH_BingoMod] Language set to: " + langOptions[idx]); CloseDropdown(); });
+        // Language dropdown
+        var langOpts = new[] { "English", "Latin" };
+        var langCtrl = MakeDropdown(langOpts, _languageIdx, out _langValueText,
+            idx => { _languageIdx = idx; _langValueText.text = langOpts[idx]; _includeLatin = (idx == 1); CloseDropdown(); });
         AddField("Language:", langCtrl);
 
-        // Toggle: Show Latin names
-        var latinRow = MakeToggleCtrl("Show Latin names", _includeLatin,
-            () => { _includeLatin = !_includeLatin;
-                _mod.LoggerInstance.Msg("[FH_BingoMod] Latin names: " + _includeLatin); });
+        // Latin names toggle
+        var latinRow = MakeToggle("Show Latin names", _includeLatin,
+            () => { _includeLatin = !_includeLatin; });
         AddField("", latinRow);
 
-        // Toggle: Hide fish images
-        var hideImagesRow = MakeToggleCtrl("Hide fish images", _hideImages,
-            () => { _hideImages = !_hideImages;
-                _mod.LoggerInstance.Msg("[FH_BingoMod] Hide fish images: " + _hideImages); });
-        AddField("", hideImagesRow);
+        // Hide images toggle
+        var hideRow = MakeToggle("Hide fish images", _hideImages,
+            () => { _hideImages = !_hideImages; });
+        AddField("", hideRow);
 
         // Spacer
         var spacer = NewUI("Spacer", layout.transform);
-        SetRect(spacer, sizeDelta: new Vector2(440, 20));
+        SetRect(spacer, sizeDelta: new Vector2(420, 20));
 
-        // Buttons — Save and New Card
+        // Buttons
         var btnRow = NewUI("ButtonRow", layout.transform);
         var brl = EnsureComponent<HorizontalLayoutGroup>(btnRow);
-        if (brl == null) throw new System.NullReferenceException("HorizontalLayoutGroup component is null");
         brl.childAlignment = TextAnchor.MiddleCenter;
         brl.childForceExpandWidth = true;
         brl.childForceExpandHeight = false;
-        brl.spacing = 16;
-        SetRect(btnRow, sizeDelta: new Vector2(440, 40));
+        brl.spacing = 14;
+        SetRect(btnRow, sizeDelta: new Vector2(420, 36));
 
-        var saveBtn = MakeButton("Save", () =>
-        {
-            SyncToSettings();
-            _mod.LoggerInstance.Msg("[FH_BingoMod] Settings saved.");
-            SetVisible(false);
-        });
+        var saveBtn = MakeButton("Save", () => { SyncToSettings(); SetVisible(false); });
         saveBtn.transform.SetParent(btnRow.transform, false);
 
-        var newCardBtn = MakeButton("New card", () =>
-        {
-            _mod.RebuildCard();
-            _mod.LoggerInstance.Msg("[FH_BingoMod] New card generated.");
-            SetVisible(false);
-        });
+        var newCardBtn = MakeButton("New card", () => { _mod.RebuildCard(); SetVisible(false); });
         newCardBtn.transform.SetParent(btnRow.transform, false);
-
-        // Cog wheel button — always visible top-right, toggles settings panel
-        var cogBtn = NewUI("CogButton", _root.transform);
-        var cogImg = EnsureComponent<Image>(cogBtn);
-        if (cogImg == null) throw new System.NullReferenceException("Cog button Image component is null");
-        cogImg.color = new Color(0.2f, 0.45f, 0.8f, 1f);
-        SetRect(cogBtn, anchorMin: new Vector2(1, 1), anchorMax: new Vector2(1, 1),
-            anchoredPos: new Vector2(-20, -20), sizeDelta: new Vector2(40, 40));
-
-        var cogTxtGo = NewUI("CogText", cogBtn.transform);
-        var cogTxt = EnsureComponent<Text>(cogTxtGo);
-        if (cogTxt == null) throw new System.NullReferenceException("Cog button Text component is null");
-        cogTxt.text = "⚙";
-        cogTxt.font = _font;
-        cogTxt.fontSize = 24;
-        cogTxt.alignment = TextAnchor.MiddleCenter;
-        cogTxt.color = Color.white;
-        SetRect(cogTxtGo, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: Vector2.zero, offsetMax: Vector2.zero);
-
-        RegisterClickable(cogBtn, () =>
-        {
-            ToggleVisible();
-        });
     }
 
-    private GameObject MakeDropdownPopup(string[] options, int selectedIndex, out Text valueText, Action<int> onSelect)
+    // ---- Dropdown ----
+    private GameObject MakeDropdown(string[] options, int selectedIndex, out Text valueText, Action<int> onSelect)
     {
         var container = NewUI("DropdownContainer");
-        var containerVl = EnsureComponent<VerticalLayoutGroup>(container);
-        if (containerVl == null) throw new System.NullReferenceException("VerticalLayoutGroup component is null");
-        containerVl.childAlignment = TextAnchor.MiddleLeft;
-        containerVl.childForceExpandWidth = true;
-        containerVl.childForceExpandHeight = false;
-        containerVl.spacing = 2;
-        var containerRt = container.GetComponent<RectTransform>();
-        containerRt.sizeDelta = new Vector2(280, 32);
+        EnsureComponent<VerticalLayoutGroup>(container);
+        var crt = container.GetComponent<RectTransform>();
+        crt.sizeDelta = new Vector2(260, 32);
 
-        // Button showing current value
+        // Value button
         var btn = NewUI("Button", container.transform);
-        var btnBg = EnsureComponent<Image>(btn);
-        if (btnBg == null) throw new System.NullReferenceException("Button Image component is null");
-        btnBg.color = new Color(0.18f, 0.21f, 0.25f, 1f);
+        var bImg = EnsureComponent<Image>(btn);
+        bImg.color = new Color(0.18f, 0.21f, 0.25f, 1f);
+        SetRect(btn, sizeDelta: new Vector2(260, 32));
+        EnsureComponent<LayoutElement>(btn);
 
         var txtGo = NewUI("Text", btn.transform);
         var txt = EnsureComponent<Text>(txtGo);
-        if (txt == null) throw new System.NullReferenceException("Text component is null");
         txt.text = options[Mathf.Clamp(selectedIndex, 0, options.Length - 1)];
         txt.font = _font;
         txt.fontSize = 14;
@@ -350,141 +282,124 @@ public class SettingsUI
         txt.color = Color.white;
         SetRect(txtGo, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: new Vector2(8, 0), offsetMax: new Vector2(-8, 0));
 
-        SetRect(btn, sizeDelta: new Vector2(280, 32));
-        var btnLe = EnsureComponent<LayoutElement>(btn);
-        if (btnLe == null) throw new System.NullReferenceException("LayoutElement component is null");
-        btnLe.minWidth = 280; btnLe.minHeight = 32;
-        btnLe.preferredWidth = 280; btnLe.preferredHeight = 32;
-
-        // Popup panel with options (hidden by default)
+        // Popup panel (starts hidden)
         var popup = NewUI("Popup", container.transform);
-        var popupBg = EnsureComponent<Image>(popup);
-        if (popupBg == null) throw new System.NullReferenceException("Popup Image component is null");
-        popupBg.color = new Color(0.15f, 0.18f, 0.22f, 1f);
-        var popupVl = EnsureComponent<VerticalLayoutGroup>(popup);
-        if (popupVl == null) throw new System.NullReferenceException("Popup VerticalLayoutGroup component is null");
-        popupVl.childAlignment = TextAnchor.MiddleLeft;
-        popupVl.childForceExpandWidth = true;
-        popupVl.childForceExpandHeight = false;
-        popupVl.spacing = 0;
-        popupVl.padding = new RectOffset(0, 0, 2, 2);
-        SetRect(popup, sizeDelta: new Vector2(280, 0));
+        var pImg = EnsureComponent<Image>(popup);
+        pImg.color = new Color(0.15f, 0.18f, 0.22f, 1f);
+        var pv = EnsureComponent<VerticalLayoutGroup>(popup);
+        pv.childAlignment = TextAnchor.MiddleLeft;
+        pv.childForceExpandWidth = true;
+        pv.childForceExpandHeight = false;
+        pv.spacing = 0;
+        pv.padding = new RectOffset(0, 0, 2, 2);
+        SetRect(popup, sizeDelta: new Vector2(260, 0));
         popup.SetActive(false);
 
-        // Option buttons
         for (int i = 0; i < options.Length; i++)
         {
             int optIdx = i;
             var optGo = NewUI("Option", popup.transform);
-            var optBg = EnsureComponent<Image>(optGo);
-            if (optBg == null) throw new System.NullReferenceException("Option Image component is null");
-            optBg.color = (i == selectedIndex) ? new Color(0.2f, 0.45f, 0.8f, 1f) : new Color(0.18f, 0.21f, 0.25f, 1f);
+            var oImg = EnsureComponent<Image>(optGo);
+            oImg.color = (i == selectedIndex) ? new Color(0.2f, 0.45f, 0.8f, 1f) : new Color(0.18f, 0.21f, 0.25f, 1f);
+            SetRect(optGo, sizeDelta: new Vector2(260, 28));
+            EnsureComponent<LayoutElement>(optGo);
 
             var optTxtGo = NewUI("Text", optGo.transform);
-            var optTxt = EnsureComponent<Text>(optTxtGo);
-            if (optTxt == null) throw new System.NullReferenceException("Option Text component is null");
-            optTxt.text = options[i];
-            optTxt.font = _font;
-            optTxt.fontSize = 14;
-            optTxt.alignment = TextAnchor.MiddleLeft;
-            optTxt.color = Color.white;
+            var oTxt = EnsureComponent<Text>(optTxtGo);
+            oTxt.text = options[i];
+            oTxt.font = _font;
+            oTxt.fontSize = 14;
+            oTxt.alignment = TextAnchor.MiddleLeft;
+            oTxt.color = Color.white;
             SetRect(optTxtGo, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: new Vector2(8, 0), offsetMax: new Vector2(-8, 0));
 
-            SetRect(optGo, sizeDelta: new Vector2(280, 28));
-            var optLe = EnsureComponent<LayoutElement>(optGo);
-            if (optLe == null) throw new System.NullReferenceException("Option LayoutElement component is null");
-            optLe.minWidth = 280; optLe.minHeight = 28;
-            optLe.preferredWidth = 280; optLe.preferredHeight = 28;
-
-            RegisterClickable(optGo, () => {
+            RegisterClickable(optGo, () =>
+            {
                 txt.text = options[optIdx];
                 onSelect(optIdx);
-                popup.SetActive(false);
-                _openDropdown = null;
+                if (_dropdownPopup != null)
+                {
+                    UnityEngine.Object.Destroy(_dropdownPopup);
+                    _dropdownPopup = null;
+                }
             });
         }
 
-        // Button click toggles popup
-        RegisterClickable(btn, () => {
-            var isOpen = !popup.activeSelf;
-            popup.SetActive(isOpen);
-            _openDropdown = isOpen ? popup : null;
+        RegisterClickable(btn, () =>
+        {
+            if (_dropdownPopup != null)
+            {
+                UnityEngine.Object.Destroy(_dropdownPopup);
+                _dropdownPopup = null;
+            }
+            else
+            {
+                _dropdownPopup = popup;
+                popup.SetActive(true);
+            }
         });
 
         valueText = txt;
         return container;
     }
 
-    private GameObject MakeToggleCtrl(string label, bool isOn, Action onClick)
+    // ---- Toggle ----
+    private GameObject MakeToggle(string label, bool isOn, Action onClick)
     {
         var row = NewUI("ToggleRow");
         var rl = EnsureComponent<HorizontalLayoutGroup>(row);
-        if (rl == null) throw new System.NullReferenceException("HorizontalLayoutGroup component is null");
         rl.childAlignment = TextAnchor.MiddleLeft;
         rl.childForceExpandWidth = true;
         rl.childForceExpandHeight = false;
         rl.spacing = 8;
-        SetRect(row, sizeDelta: new Vector2(280, 32));
+        SetRect(row, sizeDelta: new Vector2(260, 30));
 
         var bgGo = NewUI("Bg", row.transform);
-        var bgImg = EnsureComponent<Image>(bgGo);
-        if (bgImg == null) throw new System.NullReferenceException("Toggle Image component is null");
-        bgImg.color = isOn ? new Color(0.2f, 0.45f, 0.8f, 1f) : new Color(0.15f, 0.18f, 0.22f, 1f);
+        var bImg = EnsureComponent<Image>(bgGo);
+        bImg.color = isOn ? new Color(0.2f, 0.45f, 0.8f, 1f) : new Color(0.15f, 0.18f, 0.22f, 1f);
         SetRect(bgGo, sizeDelta: new Vector2(24, 24));
-
-        var leBg = EnsureComponent<LayoutElement>(bgGo);
-        if (leBg == null) throw new System.NullReferenceException("Toggle LayoutElement component is null");
-        leBg.minWidth = 24; leBg.minHeight = 24;
-        leBg.preferredWidth = 24; leBg.preferredHeight = 24;
+        EnsureComponent<LayoutElement>(bgGo);
 
         var checkGo = NewUI("Check", bgGo.transform);
-        var checkTxt = EnsureComponent<Text>(checkGo);
-        if (checkTxt == null) throw new System.NullReferenceException("Toggle Check Text component is null");
-        checkTxt.text = isOn ? "✓" : "✗";
-        checkTxt.font = _font;
-        checkTxt.fontSize = 14;
-        checkTxt.alignment = TextAnchor.MiddleCenter;
-        checkTxt.color = Color.white;
+        var cTxt = EnsureComponent<Text>(checkGo);
+        cTxt.text = isOn ? "✓" : "✗";
+        cTxt.font = _font;
+        cTxt.fontSize = 14;
+        cTxt.alignment = TextAnchor.MiddleCenter;
+        cTxt.color = Color.white;
         SetRect(checkGo, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: Vector2.zero, offsetMax: Vector2.zero);
 
-        var labelGo = NewUI("Label", row.transform);
-        var txt = EnsureComponent<Text>(labelGo);
-        if (txt == null) throw new System.NullReferenceException("Toggle Label Text component is null");
-        txt.text = label;
-        txt.font = _font;
-        txt.fontSize = 13;
-        txt.alignment = TextAnchor.MiddleLeft;
-        txt.color = Color.white;
-        SetRect(labelGo, sizeDelta: new Vector2(220, 32));
+        var labGo = NewUI("Label", row.transform);
+        var lTxt = EnsureComponent<Text>(labGo);
+        lTxt.text = label;
+        lTxt.font = _font;
+        lTxt.fontSize = 13;
+        lTxt.alignment = TextAnchor.MiddleLeft;
+        lTxt.color = Color.white;
+        SetRect(labGo, sizeDelta: new Vector2(200, 30));
 
         RegisterClickable(bgGo, onClick);
-        RegisterClickable(labelGo, onClick);
+        RegisterClickable(labGo, onClick);
         return row;
     }
 
+    // ---- Button ----
     private GameObject MakeButton(string text, Action onClick)
     {
         var go = NewUI("Button");
-        var bg = EnsureComponent<Image>(go);
-        if (bg == null) throw new System.NullReferenceException("Button Image component is null");
-        bg.color = new Color(0.2f, 0.45f, 0.8f, 1f);
+        var bImg = EnsureComponent<Image>(go);
+        bImg.color = new Color(0.2f, 0.45f, 0.8f, 1f);
+        SetRect(go, sizeDelta: new Vector2(130, 32));
+        EnsureComponent<LayoutElement>(go);
 
         var txtGo = NewUI("Text", go.transform);
         var txt = EnsureComponent<Text>(txtGo);
-        if (txt == null) throw new System.NullReferenceException("Button Text component is null");
         txt.text = text;
         txt.font = _font;
-        txt.fontSize = 14;
+        txt.fontSize = 13;
         txt.alignment = TextAnchor.MiddleCenter;
         txt.color = Color.white;
         SetRect(txtGo, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: Vector2.zero, offsetMax: Vector2.zero);
-
-        SetRect(go, sizeDelta: new Vector2(140, 32));
-
-        var le = EnsureComponent<LayoutElement>(go);
-        if (le == null) throw new System.NullReferenceException("Button LayoutElement component is null");
-        le.minWidth = 140; le.minHeight = 32;
-        le.preferredWidth = 140; le.preferredHeight = 32;
 
         RegisterClickable(go, onClick);
         return go;
@@ -496,17 +411,35 @@ public class SettingsUI
         if (_root != null) _root.SetActive(_visible);
     }
 
-    /// <summary>Create a UI GameObject with a RectTransform and optional parent.</summary>
+    // ---- Cog wheel button (always visible top-right) ----
+    public void AddCogButton()
+    {
+        var cogBtn = NewUI("CogButton", _root.transform);
+        var cImg = EnsureComponent<Image>(cogBtn);
+        cImg.color = new Color(0.2f, 0.45f, 0.8f, 1f);
+        SetRect(cogBtn, anchorMin: new Vector2(1, 1), anchorMax: new Vector2(1, 1),
+            anchoredPos: new Vector2(-20, -20), sizeDelta: new Vector2(40, 40));
+
+        var cTxtGo = NewUI("CogText", cogBtn.transform);
+        var cTxt = EnsureComponent<Text>(cTxtGo);
+        cTxt.text = "⚙";
+        cTxt.font = _font;
+        cTxt.fontSize = 22;
+        cTxt.alignment = TextAnchor.MiddleCenter;
+        cTxt.color = Color.white;
+        SetRect(cTxtGo, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: Vector2.zero, offsetMax: Vector2.zero);
+
+        RegisterClickable(cogBtn, () => ToggleVisible());
+    }
+
     private static GameObject NewUI(string name, Transform parent = null)
     {
         var go = new GameObject(name);
         EnsureComponent<RectTransform>(go);
-        if (parent != null)
-            go.transform.SetParent(parent, false);
+        if (parent != null) go.transform.SetParent(parent, false);
         return go;
     }
 
-    /// <summary>Set common RectTransform properties (only those provided).</summary>
     private static void SetRect(GameObject go,
         Vector2? anchorMin = null, Vector2? anchorMax = null,
         Vector2? anchoredPos = null, Vector2? sizeDelta = null,
@@ -520,9 +453,4 @@ public class SettingsUI
         if (offsetMin.HasValue) rt.offsetMin = offsetMin.Value;
         if (offsetMax.HasValue) rt.offsetMax = offsetMax.Value;
     }
-
-    // Value text references for updating display when settings change
-    private Text _scopeValueText = null;
-    private Text _sizeValueText = null;
-    private Text _langValueText = null;
 }

@@ -9,19 +9,19 @@ using UnityEngine.UI;
 namespace FH_BingoMod;
 
 /// <summary>
-/// Unity Canvas overlay that renders the bingo card in-game.
-/// Classic bingo card with B-I-N-G-O headers, fish names/pictures,
-/// FREE center cell, and cell click marking.
+/// Classic bingo card overlay.
+/// B-I-N-G-O headers above columns, fish names + pictures by default,
+/// FREE center cell (blue), marked cells green with ✓,
+/// win-line gold border highlights.
 /// </summary>
 public class BingoUI
 {
-    private const int CellSize = 130;
-    private const int HeaderHeight = 40;
-    private const int Pad = 20;
+    private const int CellSize = 120;
+    private const int HeaderHeight = 34;
+    private const int Pad = 16;
 
     private GameObject _root;
     private Canvas _canvas;
-    private GridLayoutGroup _grid;
     private bool _visible = false;
 
     private BingoCard _card = new() { Size = 5, Scope = CardScope.Global, Seed = 0, Cells = new() };
@@ -32,14 +32,14 @@ public class BingoUI
     private bool _useLatin = false;
     private bool _hideImages = false;
 
-    // Callback invoked when a cell is clicked — BingoMod wires this to toggle the cell mark.
     private Action<int> _onCellClick = null;
 
-    // Clickables registered as GameObject -> Action. Checked via EventSystem raycast in BingoMod.OnUpdate.
     private readonly List<(GameObject go, Action onClick)> _clickables = new();
-
-    // Currently completed bingo lines
     private HashSet<int> _completedLines = new();
+
+    private GameObject _panel;
+    private GameObject _headerRow;
+    private GameObject _grid;
 
     public BingoUI()
     {
@@ -49,7 +49,6 @@ public class BingoUI
         CreateRoot();
     }
 
-    /// <summary>IL2CPP-safe AddComponent: GetComponent first, then AddComponent<T>().</summary>
     private static T EnsureComponent<T>(GameObject go) where T : Component
     {
         var comp = go.GetComponent<T>();
@@ -57,73 +56,29 @@ public class BingoUI
         return comp;
     }
 
-    /// <summary>Set the callback invoked when a cell is clicked.</summary>
-    public void SetCellClickHandler(Action<int> onCellClick)
-    {
-        _onCellClick = onCellClick;
-    }
+    public void SetCellClickHandler(Action<int> onCellClick) => _onCellClick = onCellClick;
 
-    /// <summary>Set catalog data dictionaries.</summary>
-    public void SetCatalogData(Dictionary<int, string> fishNames,
-        Dictionary<int, string> fishLatin,
-        Dictionary<int, string> mapNames)
+    public void SetCatalogData(Dictionary<int, string> fishNames, Dictionary<int, string> fishLatin, Dictionary<int, string> mapNames)
     {
         _fishNames = fishNames;
         _fishLatin = fishLatin;
         _mapNames = mapNames;
     }
 
-    /// <summary>Set whether to show Latin names instead of common names.</summary>
-    public void SetUseLatin(bool useLatin)
-    {
-        _useLatin = useLatin;
-        RefreshCellText();
-    }
-
-    /// <summary>Set whether to hide cell images (show text only).</summary>
-    public void SetHideImages(bool hideImages)
-    {
-        _hideImages = hideImages;
-        RefreshCellImages();
-    }
-
-    /// <summary>Set fish sprite lookup for cell pictures.</summary>
-    public void SetFishSprites(Dictionary<int, Sprite> sprites)
-    {
-        _fishSprites = sprites;
-        RefreshCellImages();
-    }
-
-    /// <summary>Set completed line indices for win highlighting.</summary>
-    public void SetCompletedLines(HashSet<int> completedLines)
-    {
-        _completedLines = completedLines;
-        RefreshCellHighlights();
-    }
+    public void SetUseLatin(bool useLatin) { _useLatin = useLatin; Rebuild(); }
+    public void SetHideImages(bool hideImages) { _hideImages = hideImages; Rebuild(); }
+    public void SetFishSprites(Dictionary<int, Sprite> sprites) { _fishSprites = sprites; Rebuild(); }
+    public void SetCompletedLines(HashSet<int> completedLines) { _completedLines = completedLines; Rebuild(); }
 
     public void ToggleVisible() => SetVisible(!_visible);
-
-    public void SetVisible(bool visible)
-    {
-        _visible = visible;
-        if (_root != null) _root.SetActive(visible);
-    }
-
+    public void SetVisible(bool visible) { _visible = visible; if (_root != null) _root.SetActive(visible); }
     public bool IsVisible => _visible;
 
     public void DestroyRoot()
     {
-        if (_root != null)
-        {
-            UnityEngine.Object.Destroy(_root);
-            _root = null;
-        }
+        if (_root != null) { UnityEngine.Object.Destroy(_root); _root = null; }
     }
 
-    /// <summary>
-    /// Poll for mouse clicks via EventSystem raycast and dispatch to registered GameObject/Action pairs.
-    /// Called from BingoMod.OnUpdate each frame.
-    /// </summary>
     public void CheckClicks()
     {
         if (!Input.GetMouseButtonDown(0)) return;
@@ -141,26 +96,16 @@ public class BingoUI
             {
                 foreach (var pair in _clickables.ToList())
                 {
-                    if (go == pair.go)
-                    {
-                        pair.onClick?.Invoke();
-                        return;
-                    }
+                    if (go == pair.go) { pair.onClick?.Invoke(); return; }
                 }
                 go = go.transform.parent?.gameObject;
             }
         }
     }
 
-    public void RegisterClickable(GameObject go, Action onClick)
-    {
-        _clickables.Add((go, onClick));
-    }
+    public void RegisterClickable(GameObject go, Action onClick) => _clickables.Add((go, onClick));
 
-    public void SetCard(BingoCard card,
-        Dictionary<int, string> fishNames,
-        Dictionary<int, string> fishLatin,
-        Dictionary<int, string> mapNames)
+    public void SetCard(BingoCard card, Dictionary<int, string> fishNames, Dictionary<int, string> fishLatin, Dictionary<int, string> mapNames)
     {
         _card = card;
         _fishNames = fishNames;
@@ -171,176 +116,158 @@ public class BingoUI
 
     private void Rebuild()
     {
-        if (_root != null)
-        {
-            int childCount = _root.transform.childCount;
-            for (int i = childCount - 1; i >= 0; i--)
-            {
-                UnityEngine.Object.Destroy(_root.transform.GetChild(i).gameObject);
-            }
-        }
-        _canvas = null;
-        _grid = null;
+        if (_root == null) return;
+        int childCount = _root.transform.childCount;
+        for (int i = childCount - 1; i >= 0; i--)
+            UnityEngine.Object.Destroy(_root.transform.GetChild(i).gameObject);
         _clickables.Clear();
-        _completedLines.Clear();
+        _panel = null; _headerRow = null; _grid = null;
         CreateRoot();
         RenderCard();
     }
 
     private void CreateRoot()
     {
-        _canvas = _root.GetComponent<Canvas>();
-        if (_canvas == null) _canvas = EnsureComponent<Canvas>(_root);
-        if (_canvas == null) throw new System.NullReferenceException("Canvas component is null");
+        _canvas = EnsureComponent<Canvas>(_root);
         _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         _canvas.sortingOrder = 100;
+        EnsureComponent<CanvasScaler>(_root);
+        EnsureComponent<GraphicRaycaster>(_root);
 
-        var scaler = EnsureComponent<CanvasScaler>(_root);
-        if (scaler == null) throw new System.NullReferenceException("CanvasScaler component is null");
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920, 1080);
-
-        var raycaster = EnsureComponent<GraphicRaycaster>(_root);
-        if (raycaster == null) throw new System.NullReferenceException("GraphicRaycaster component is null");
-
-        // Main panel — centered card with headers
-        var panel = NewUI("CardPanel", _root.transform);
-        var panelImg = EnsureComponent<Image>(panel);
-        if (panelImg == null) throw new System.NullReferenceException("Panel Image component is null");
-        panelImg.color = new Color(0.08f, 0.10f, 0.13f, 0.98f);
-        SetRect(panel, anchorMin: new Vector2(0.5f, 0.5f), anchorMax: new Vector2(0.5f, 0.5f),
+        // Background panel
+        _panel = NewUI("Panel", _root.transform);
+        var pImg = EnsureComponent<Image>(_panel);
+        pImg.color = new Color(0.06f, 0.08f, 0.10f, 0.97f);
+        SetRect(_panel, anchorMin: new Vector2(0.5f, 0.5f), anchorMax: new Vector2(0.5f, 0.5f),
             anchoredPos: Vector2.zero,
-            sizeDelta: new Vector2(520 + Pad * 2, 520 + Pad * 2 + HeaderHeight + 60));
+            sizeDelta: new Vector2(_card.Size * CellSize + Pad * 2 + 20, _card.Size * CellSize + HeaderHeight + Pad * 2 + 70));
 
-        var layout = NewUI("Layout", panel.transform);
-        var vl = EnsureComponent<VerticalLayoutGroup>(layout);
-        if (vl == null) throw new System.NullReferenceException("VerticalLayoutGroup component is null");
-        vl.childAlignment = TextAnchor.MiddleCenter;
-        vl.childForceExpandWidth = true;
-        vl.childForceExpandHeight = false;
-        vl.padding = new RectOffset(Pad, Pad, Pad, Pad);
-        vl.spacing = 12;
-        SetRect(layout, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: Vector2.zero, offsetMax: Vector2.zero);
+        // Title bar
+        var title = NewUI("Title", _panel.transform);
+        var tTxt = EnsureComponent<Text>(title);
+        tTxt.text = "FH Bingo";
+        tTxt.font = GetFont();
+        tTxt.fontSize = 24;
+        tTxt.alignment = TextAnchor.MiddleCenter;
+        tTxt.color = Color.white;
+        SetRect(title, anchorMin: new Vector2(0, 1), anchorMax: new Vector2(1, 1),
+            offsetMin: new Vector2(0, 10), offsetMax: new Vector2(0, -(10 + HeaderHeight)));
 
         // B-I-N-G-O header row
-        var headerRow = NewUI("HeaderRow", layout.transform);
-        var hrLayout = EnsureComponent<HorizontalLayoutGroup>(headerRow);
-        if (hrLayout == null) throw new System.NullReferenceException("HorizontalLayoutGroup component is null");
-        hrLayout.childAlignment = TextAnchor.MiddleCenter;
-        hrLayout.childForceExpandWidth = true;
-        hrLayout.childForceExpandHeight = false;
-        hrLayout.spacing = 4;
-        SetRect(headerRow, sizeDelta: new Vector2(_card.Size * CellSize + (_card.Size - 1) * 4, HeaderHeight));
+        _headerRow = NewUI("HeaderRow", _panel.transform);
+        var hLayout = EnsureComponent<HorizontalLayoutGroup>(_headerRow);
+        hLayout.childAlignment = TextAnchor.MiddleCenter;
+        hLayout.childForceExpandWidth = true;
+        hLayout.childForceExpandHeight = false;
+        hLayout.spacing = 4;
+        SetRect(_headerRow, anchorMin: new Vector2(0, 1), anchorMax: new Vector2(1, 1),
+            offsetMin: new Vector2(Pad, -(10 + HeaderHeight * 2)), offsetMax: new Vector2(-Pad, -(10 + HeaderHeight)));
 
-        var bingoLetters = new[] { "B", "I", "N", "G", "O" };
+        var letters = new[] { "B", "I", "N", "G", "O" };
         for (int col = 0; col < _card.Size; col++)
         {
-            var letter = col < bingoLetters.Length ? bingoLetters[col] : (col + 1).ToString();
-            var letterGo = NewUI("Header_" + letter, headerRow.transform);
-            var letterTxt = EnsureComponent<Text>(letterGo);
-            if (letterTxt == null) throw new System.NullReferenceException("Header Text component is null");
-            letterTxt.text = letter;
-            letterTxt.font = GetFont();
-            letterTxt.fontSize = 20;
-            letterTxt.alignment = TextAnchor.MiddleCenter;
-            letterTxt.color = new Color(0.9f, 0.9f, 0.9f);
-            SetRect(letterGo, sizeDelta: new Vector2(CellSize, HeaderHeight));
+            var letter = col < letters.Length ? letters[col] : (col + 1).ToString();
+            var go = NewUI("H_" + letter, _headerRow.transform);
+            var txt = EnsureComponent<Text>(go);
+            txt.text = letter;
+            txt.font = GetFont();
+            txt.fontSize = 22;
+            txt.alignment = TextAnchor.MiddleCenter;
+            txt.color = new Color(0.9f, 0.8f, 0.2f);
+            SetRect(go, sizeDelta: new Vector2(CellSize, HeaderHeight));
         }
 
         // Grid
-        var gridGo = NewUI("Grid", layout.transform);
-        _grid = EnsureComponent<GridLayoutGroup>(gridGo);
-        if (_grid == null) throw new System.NullReferenceException("GridLayoutGroup component is null");
-        _grid.cellSize = new Vector2(CellSize, CellSize);
-        _grid.spacing = new Vector2(4, 4);
-        _grid.startCorner = GridLayoutGroup.Corner.UpperLeft;
-        _grid.startAxis = GridLayoutGroup.Axis.Horizontal;
-        _grid.childAlignment = TextAnchor.MiddleCenter;
-        _grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-        _grid.constraintCount = _card.Size;
-        SetRect(gridGo, sizeDelta: new Vector2(
-            _card.Size * CellSize + (_card.Size - 1) * 4,
-            _card.Size * CellSize + (_card.Size - 1) * 4));
+        _grid = NewUI("Grid", _panel.transform);
+        var grid = EnsureComponent<GridLayoutGroup>(_grid);
+        grid.cellSize = new Vector2(CellSize, CellSize);
+        grid.spacing = new Vector2(4, 4);
+        grid.startCorner = GridLayoutGroup.Corner.UpperLeft;
+        grid.startAxis = GridLayoutGroup.Axis.Horizontal;
+        grid.childAlignment = TextAnchor.MiddleCenter;
+        grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+        grid.constraintCount = _card.Size;
+        SetRect(_grid, anchorMin: new Vector2(0, 1), anchorMax: new Vector2(1, 1),
+            offsetMin: new Vector2(Pad, -(10 + HeaderHeight * 2 + CellSize * _card.Size + 4 * (_card.Size - 1) + 10)),
+            offsetMax: new Vector2(-Pad, -(10 + HeaderHeight * 2 + 10)));
+
+        // Bottom controls hint
+        var hint = NewUI("Hint", _panel.transform);
+        var hTxt = EnsureComponent<Text>(hint);
+        hTxt.text = "Click cells to mark · F1 to hide";
+        hTxt.font = GetFont();
+        hTxt.fontSize = 12;
+        hTxt.alignment = TextAnchor.MiddleCenter;
+        hTxt.color = new Color(0.6f, 0.65f, 0.7f);
+        SetRect(hint, anchorMin: new Vector2(0, 0), anchorMax: new Vector2(1, 0),
+            offsetMin: new Vector2(0, 8), offsetMax: new Vector2(0, 24));
     }
 
     private void RenderCard()
     {
         if (_grid == null) return;
-
         var font = GetFont();
 
-        // Clear existing cells
-        int gridChildCount = _grid.transform.childCount;
-        for (int i = gridChildCount - 1; i >= 0; i--)
-        {
+        int childCount = _grid.transform.childCount;
+        for (int i = childCount - 1; i >= 0; i--)
             UnityEngine.Object.Destroy(_grid.transform.GetChild(i).gameObject);
-        }
 
         foreach (var cell in _card.Cells.OrderBy(c => c.Index))
         {
             var cellGo = NewUI("Cell_" + cell.Index, _grid.transform);
-
             var img = EnsureComponent<Image>(cellGo);
-            if (img == null) throw new System.NullReferenceException("Cell Image component is null");
             img.color = cell.IsFree ? new Color(0.2f, 0.45f, 0.8f, 1f)
                 : cell.Marked ? new Color(0.14f, 0.53f, 0.21f, 1f)
                 : new Color(0.10f, 0.13f, 0.16f, 1f);
+            SetRect(cellGo, sizeDelta: new Vector2(CellSize - 6, CellSize - 6));
 
-            SetRect(cellGo, sizeDelta: new Vector2(CellSize - 8, CellSize - 8));
-
-            // Image (fish picture) — hidden if _hideImages
+            // Fish picture
             if (!_hideImages && _fishSprites.TryGetValue(cell.SpeciesId, out var sprite))
             {
-                var imgGo = NewUI("Image", cellGo.transform);
-                var imgComp = EnsureComponent<Image>(imgGo);
-                if (imgComp == null) throw new System.NullReferenceException("Cell Image component is null");
-                imgComp.sprite = sprite;
-                imgComp.preserveAspect = true;
-                imgComp.color = cell.Marked ? new Color(0.7f, 0.7f, 0.7f, 1f) : Color.white;
-                SetRect(imgGo, anchorMin: new Vector2(0.25f, 0.25f), anchorMax: new Vector2(0.75f, 0.75f));
+                var picGo = NewUI("Pic", cellGo.transform);
+                var pic = EnsureComponent<Image>(picGo);
+                pic.sprite = sprite;
+                pic.preserveAspect = true;
+                pic.color = cell.Marked ? new Color(0.6f, 0.6f, 0.6f, 1f) : Color.white;
+                SetRect(picGo, anchorMin: new Vector2(0.15f, 0.25f), anchorMax: new Vector2(0.85f, 0.62f));
             }
 
-            // Label
+            // Name label (below picture)
             var labelGo = NewUI("Label", cellGo.transform);
-            var labelTxt = EnsureComponent<Text>(labelGo);
-            if (labelTxt == null) throw new System.NullReferenceException("Cell Label Text component is null");
-            labelTxt.text = CellLabel(cell);
-            labelTxt.font = font;
-            labelTxt.fontSize = 11;
-            labelTxt.alignment = TextAnchor.MiddleCenter;
-            labelTxt.color = Color.white;
-            labelTxt.resizeTextForBestFit = true;
-            labelTxt.resizeTextMinSize = 8;
-            labelTxt.resizeTextMaxSize = 14;
-            SetRect(labelGo, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: Vector2.zero, offsetMax: Vector2.zero);
+            var label = EnsureComponent<Text>(labelGo);
+            label.text = CellLabel(cell);
+            label.font = font;
+            label.fontSize = 10;
+            label.alignment = TextAnchor.MiddleCenter;
+            label.color = Color.white;
+            label.resizeTextForBestFit = true;
+            label.resizeTextMinSize = 7;
+            label.resizeTextMaxSize = 12;
+            SetRect(labelGo, anchorMin: new Vector2(0, 0.66f), anchorMax: new Vector2(1, 1.0f), offsetMin: Vector2.zero, offsetMax: Vector2.zero);
 
-            // Mark indicator (✓) — top-right corner
+            // Mark ✓
             if (cell.Marked && !cell.IsFree)
             {
                 var markGo = NewUI("Mark", cellGo.transform);
-                var markTxt = EnsureComponent<Text>(markGo);
-                if (markTxt == null) throw new System.NullReferenceException("Cell Mark Text component is null");
-                markTxt.text = "✓";
-                markTxt.font = font;
-                markTxt.fontSize = 20;
-                markTxt.alignment = TextAnchor.MiddleRight;
-                markTxt.color = Color.yellow;
-                SetRect(markGo, anchorMin: new Vector2(0.0f, 0.0f), anchorMax: new Vector2(0.5f, 0.5f),
-                    offsetMin: new Vector2(4, 4), offsetMax: new Vector2(-4, -4));
+                var mTxt = EnsureComponent<Text>(markGo);
+                mTxt.text = "✓";
+                mTxt.font = font;
+                mTxt.fontSize = 20;
+                mTxt.alignment = TextAnchor.MiddleCenter;
+                mTxt.color = Color.yellow;
+                SetRect(markGo, anchorMin: Vector2.zero, anchorMax: new Vector2(0.5f, 0.5f), offsetMin: new Vector2(3, 3), offsetMax: new Vector2(-3, -3));
             }
 
-            // Win line highlight — gold border
+            // Win highlight
             if (_completedLines.Contains(cell.Index))
             {
-                var highlightGo = NewUI("Highlight", cellGo.transform);
-                var hlImg = EnsureComponent<Image>(highlightGo);
-                if (hlImg == null) throw new System.NullReferenceException("Highlight Image component is null");
-                hlImg.color = new Color(1f, 0.8f, 0f, 0.3f);
-                SetRect(highlightGo, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: Vector2.zero, offsetMax: Vector2.zero);
-                highlightGo.transform.SetAsFirstSibling();
+                var hlGo = NewUI("Highlight", cellGo.transform);
+                var hl = EnsureComponent<Image>(hlGo);
+                hl.color = new Color(1f, 0.8f, 0f, 0.35f);
+                SetRect(hlGo, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: Vector2.zero, offsetMax: Vector2.zero);
+                hlGo.transform.SetAsFirstSibling();
             }
 
-            // Click to toggle — register cell GameObject for click detection via EventSystem raycast
             var idx = cell.Index;
             RegisterClickable(cellGo, () => _onCellClick?.Invoke(idx));
         }
@@ -355,77 +282,39 @@ public class BingoUI
 
         if (_useLatin)
         {
-            if (_fishLatin.TryGetValue(sid, out var latinName))
-                name = latinName;
-            else if (_fishNames.TryGetValue(sid, out var commonName))
-                name = commonName;
-            else
-                name = "#" + sid;
+            if (_fishLatin.TryGetValue(sid, out var ln)) name = ln;
+            else if (_fishNames.TryGetValue(sid, out var cn)) name = cn;
+            else name = "#" + sid;
         }
         else
         {
-            if (_fishNames.TryGetValue(sid, out var commonName))
-                name = commonName;
-            else if (_fishLatin.TryGetValue(sid, out var latinName))
-                name = latinName;
-            else
-                name = "#" + sid;
+            if (_fishNames.TryGetValue(sid, out var cn)) name = cn;
+            else if (_fishLatin.TryGetValue(sid, out var ln)) name = ln;
+            else name = "#" + sid;
         }
 
         if (cell.SizeVariant != -1 && !_hideImages)
         {
-            var sizeLabel = cell.SizeVariant switch
+            var sz = cell.SizeVariant switch
             {
-                0 => "Tiny",
-                1 => "Small",
-                2 => "Medium",
-                3 => "Large",
-                4 => "Trophy",
-                _ => ""
+                0 => "Tiny", 1 => "Small", 2 => "Medium", 3 => "Large", 4 => "Trophy", _ => ""
             };
-            if (!string.IsNullOrEmpty(sizeLabel))
-                name += " (" + sizeLabel + ")";
+            if (!string.IsNullOrEmpty(sz)) name += " (" + sz + ")";
         }
 
         return name;
     }
 
-    private void RefreshCellText()
-    {
-        // Re-render to update Latin/common names
-        if (_card.Cells != null)
-            RenderCard();
-    }
+    private Font GetFont() => Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
-    private void RefreshCellImages()
-    {
-        if (_card.Cells != null)
-            RenderCard();
-    }
-
-    private void RefreshCellHighlights()
-    {
-        // Re-render to update win line highlights
-        if (_card.Cells != null)
-            RenderCard();
-    }
-
-    private Font GetFont()
-    {
-        return Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-    }
-
-    /// <summary>Create a UI GameObject with a RectTransform and optional parent.</summary>
     private static GameObject NewUI(string name, Transform parent = null)
     {
         var go = new GameObject(name);
         EnsureComponent<RectTransform>(go);
-        if (parent != null)
-            go.transform.SetParent(parent, false);
+        if (parent != null) go.transform.SetParent(parent, false);
         return go;
     }
 
-    /// <summary>Set common RectTransform properties (only those provided).</summary>
     private static void SetRect(GameObject go,
         Vector2? anchorMin = null, Vector2? anchorMax = null,
         Vector2? anchoredPos = null, Vector2? sizeDelta = null,
