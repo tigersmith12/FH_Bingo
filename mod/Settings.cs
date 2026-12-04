@@ -42,6 +42,7 @@ public class ModSettings
     public KeyCode ToggleKey { get; set; } = KeyCode.F1;
     public string DraftsFolderPath { get; set; } = string.Empty;
     public bool AutoMarkEnabled { get; set; } = true;
+    public float CardScale { get; set; } = 1.0f;
 }
 
 /// <summary>
@@ -60,4 +61,5 @@ public class ModSettingsDto
     public string ToggleKey { get; set; } = "F1";
     public string DraftsFolderPath { get; set; } = string.Empty;
     public bool AutoMarkEnabled { get; set; } = true;
+    public float CardScale { get; set; } = 1.0f;
 }

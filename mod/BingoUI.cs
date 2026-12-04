@@ -41,6 +41,9 @@ public class BingoUI
     private GameObject _headerRow;
     private GameObject _grid;
 
+    // Card scale multiplier — user can resize in-game, persisted to settings
+    private float _cardScale = 1.0f;
+
     public BingoUI()
     {
         _root = new GameObject("FH_Bingo_Overlay");
@@ -48,6 +51,19 @@ public class BingoUI
         UnityEngine.Object.DontDestroyOnLoad(_root);
         CreateRoot();
     }
+
+    /// <summary>Set the card scale multiplier (from settings). Rebuilds the card.</summary>
+    public void SetCardScale(float scale)
+    {
+        _cardScale = Mathf.Clamp(scale, 0.5f, 2.0f);
+        Rebuild();
+        var w = _card.Size * CellSize * _cardScale + Pad * 2 * _cardScale + 40 * _cardScale;
+        var h = _card.Size * CellSize * _cardScale + HeaderHeight * _cardScale + Pad * 2 * _cardScale + 90 * _cardScale;
+        UnityEngine.Debug.Log("[FH_BingoMod] Card resized: scale=" + _cardScale.ToString("0.00") + " approx_size=" + w.ToString("0") + "x" + h.ToString("0"));
+    }
+
+    /// <summary>Get the current card scale multiplier.</summary>
+    public float GetCardScale() => _cardScale;
 
     private static T EnsureComponent<T>(GameObject go) where T : Component
     {
@@ -134,13 +150,15 @@ public class BingoUI
         EnsureComponent<CanvasScaler>(_root);
         EnsureComponent<GraphicRaycaster>(_root);
 
+        var s = _cardScale;
+
         // Contrasted border behind panel (gold)
         var border = NewUI("Border", _root.transform);
         var borderImg = EnsureComponent<Image>(border);
         borderImg.color = new Color(0.9f, 0.8f, 0.2f, 1f);
         SetRect(border, anchorMin: new Vector2(0.5f, 0.5f), anchorMax: new Vector2(0.5f, 0.5f),
             anchoredPos: Vector2.zero,
-            sizeDelta: new Vector2(_card.Size * CellSize + Pad * 2 + 40, _card.Size * CellSize + HeaderHeight + Pad * 2 + 90));
+            sizeDelta: new Vector2((_card.Size * CellSize + Pad * 2 + 40) * s, (_card.Size * CellSize + HeaderHeight + Pad * 2 + 90) * s));
 
         // Background panel (renders on top of border)
         _panel = NewUI("Panel", _root.transform);
@@ -148,18 +166,18 @@ public class BingoUI
         pImg.color = new Color(0.06f, 0.08f, 0.10f, 0.97f);
         SetRect(_panel, anchorMin: new Vector2(0.5f, 0.5f), anchorMax: new Vector2(0.5f, 0.5f),
             anchoredPos: Vector2.zero,
-            sizeDelta: new Vector2(_card.Size * CellSize + Pad * 2 + 20, _card.Size * CellSize + HeaderHeight + Pad * 2 + 70));
+            sizeDelta: new Vector2((_card.Size * CellSize + Pad * 2 + 20) * s, (_card.Size * CellSize + HeaderHeight + Pad * 2 + 70) * s));
 
         // Title bar
         var title = NewUI("Title", _panel.transform);
         var tTxt = EnsureComponent<Text>(title);
         tTxt.text = "FH Bingo";
         tTxt.font = GetFont();
-        tTxt.fontSize = 24;
+        tTxt.fontSize = (int)(24 * s);
         tTxt.alignment = TextAnchor.MiddleCenter;
         tTxt.color = Color.white;
         SetRect(title, anchorMin: new Vector2(0, 1), anchorMax: new Vector2(1, 1),
-            offsetMin: new Vector2(0, 10), offsetMax: new Vector2(0, -(10 + HeaderHeight)));
+            offsetMin: new Vector2((int)(10 * s), (int)(10 * s)), offsetMax: new Vector2(0, -(int)((10 + HeaderHeight) * s)));
 
         // B-I-N-G-O header row
         _headerRow = NewUI("HeaderRow", _panel.transform);
@@ -167,9 +185,9 @@ public class BingoUI
         hLayout.childAlignment = TextAnchor.MiddleCenter;
         hLayout.childForceExpandWidth = true;
         hLayout.childForceExpandHeight = false;
-        hLayout.spacing = 4;
+        hLayout.spacing = (int)(4 * s);
         SetRect(_headerRow, anchorMin: new Vector2(0, 1), anchorMax: new Vector2(1, 1),
-            offsetMin: new Vector2(Pad, -(10 + HeaderHeight * 2)), offsetMax: new Vector2(-Pad, -(10 + HeaderHeight)));
+            offsetMin: new Vector2((int)(Pad * s), -(int)((10 + HeaderHeight * 2) * s)), offsetMax: new Vector2(-(int)(Pad * s), -(int)((10 + HeaderHeight) * s)));
 
         var letters = new[] { "B", "I", "N", "G", "O" };
         for (int col = 0; col < _card.Size; col++)
@@ -179,42 +197,89 @@ public class BingoUI
             var txt = EnsureComponent<Text>(go);
             txt.text = letter;
             txt.font = GetFont();
-            txt.fontSize = 22;
+            txt.fontSize = (int)(22 * s);
             txt.alignment = TextAnchor.MiddleCenter;
             txt.color = new Color(0.9f, 0.8f, 0.2f);
-            SetRect(go, sizeDelta: new Vector2(CellSize, HeaderHeight));
+            SetRect(go, sizeDelta: new Vector2((int)(CellSize * s), (int)(HeaderHeight * s)));
         }
 
         // Grid
         _grid = NewUI("Grid", _panel.transform);
         var grid = EnsureComponent<GridLayoutGroup>(_grid);
-        grid.cellSize = new Vector2(CellSize, CellSize);
-        grid.spacing = new Vector2(4, 4);
+        grid.cellSize = new Vector2(CellSize * s, CellSize * s);
+        grid.spacing = new Vector2(4 * s, 4 * s);
         grid.startCorner = GridLayoutGroup.Corner.UpperLeft;
         grid.startAxis = GridLayoutGroup.Axis.Horizontal;
         grid.childAlignment = TextAnchor.MiddleCenter;
         grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
         grid.constraintCount = _card.Size;
         SetRect(_grid, anchorMin: new Vector2(0, 1), anchorMax: new Vector2(1, 1),
-            offsetMin: new Vector2(Pad, -(10 + HeaderHeight * 2 + CellSize * _card.Size + 4 * (_card.Size - 1) + 10)),
-            offsetMax: new Vector2(-Pad, -(10 + HeaderHeight * 2 + 10)));
+            offsetMin: new Vector2((int)(Pad * s), -(int)((10 + HeaderHeight * 2 + CellSize * _card.Size + 4 * (_card.Size - 1) + 10) * s)),
+            offsetMax: new Vector2(-(int)(Pad * s), -(int)((10 + HeaderHeight * 2 + 10) * s)));
 
-        // Bottom controls hint
-        var hint = NewUI("Hint", _panel.transform);
-        var hTxt = EnsureComponent<Text>(hint);
-        hTxt.text = "Click cells to mark · F1 to hide";
-        hTxt.font = GetFont();
-        hTxt.fontSize = 12;
-        hTxt.alignment = TextAnchor.MiddleCenter;
-        hTxt.color = new Color(0.6f, 0.65f, 0.7f);
-        SetRect(hint, anchorMin: new Vector2(0, 0), anchorMax: new Vector2(1, 0),
-            offsetMin: new Vector2(0, 8), offsetMax: new Vector2(0, 24));
+        // Bottom controls — resize buttons + hint
+        var ctrlRow = NewUI("CtrlRow", _panel.transform);
+        var crl = EnsureComponent<HorizontalLayoutGroup>(ctrlRow);
+        crl.childAlignment = TextAnchor.MiddleCenter;
+        crl.childForceExpandWidth = false;
+        crl.childForceExpandHeight = false;
+        crl.spacing = (int)(8 * s);
+        SetRect(ctrlRow, anchorMin: new Vector2(0, 0), anchorMax: new Vector2(1, 0),
+            offsetMin: new Vector2((int)(Pad * s), (int)(8 * s)), offsetMax: new Vector2(-(int)(Pad * s), (int)(24 * s)));
+
+        var minusBtn = NewUI("MinusBtn", ctrlRow.transform);
+        var mImg = EnsureComponent<Image>(minusBtn);
+        mImg.color = new Color(0.2f, 0.45f, 0.8f, 1f);
+        SetRect(minusBtn, sizeDelta: new Vector2((int)(24 * s), (int)(24 * s)));
+        EnsureComponent<LayoutElement>(minusBtn);
+        var mTxtGo = NewUI("Text", minusBtn.transform);
+        var mTxt = EnsureComponent<Text>(mTxtGo);
+        mTxt.text = "−";
+        mTxt.font = GetFont();
+        mTxt.fontSize = (int)(16 * s);
+        mTxt.alignment = TextAnchor.MiddleCenter;
+        mTxt.color = Color.white;
+        SetRect(mTxtGo, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: Vector2.zero, offsetMax: Vector2.zero);
+        RegisterClickable(minusBtn, () =>
+        {
+            _cardScale = Mathf.Clamp(_cardScale - 0.1f, 0.5f, 2.0f);
+            Rebuild();
+        });
+
+        var scaleTxtGo = NewUI("ScaleText", ctrlRow.transform);
+        var scaleTxt = EnsureComponent<Text>(scaleTxtGo);
+        scaleTxt.text = "Scale: " + _cardScale.ToString("0.0") + "x";
+        scaleTxt.font = GetFont();
+        scaleTxt.fontSize = (int)(12 * s);
+        scaleTxt.alignment = TextAnchor.MiddleCenter;
+        scaleTxt.color = new Color(0.6f, 0.65f, 0.7f);
+        SetRect(scaleTxtGo, sizeDelta: new Vector2((int)(100 * s), (int)(24 * s)));
+
+        var plusBtn = NewUI("PlusBtn", ctrlRow.transform);
+        var pImg = EnsureComponent<Image>(plusBtn);
+        pImg.color = new Color(0.2f, 0.45f, 0.8f, 1f);
+        SetRect(plusBtn, sizeDelta: new Vector2((int)(24 * s), (int)(24 * s)));
+        EnsureComponent<LayoutElement>(plusBtn);
+        var pTxtGo = NewUI("Text", plusBtn.transform);
+        var pTxt = EnsureComponent<Text>(pTxtGo);
+        pTxt.text = "+";
+        pTxt.font = GetFont();
+        pTxt.fontSize = (int)(16 * s);
+        pTxt.alignment = TextAnchor.MiddleCenter;
+        pTxt.color = Color.white;
+        SetRect(pTxtGo, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: Vector2.zero, offsetMax: Vector2.zero);
+        RegisterClickable(plusBtn, () =>
+        {
+            _cardScale = Mathf.Clamp(_cardScale + 0.1f, 0.5f, 2.0f);
+            Rebuild();
+        });
     }
 
     private void RenderCard()
     {
         if (_grid == null) return;
         var font = GetFont();
+        var s = _cardScale;
 
         int childCount = _grid.transform.childCount;
         for (int i = childCount - 1; i >= 0; i--)
@@ -227,7 +292,7 @@ public class BingoUI
             img.color = cell.IsFree ? new Color(0.2f, 0.45f, 0.8f, 1f)
                 : cell.Marked ? new Color(0.14f, 0.53f, 0.21f, 1f)
                 : new Color(0.10f, 0.13f, 0.16f, 1f);
-            SetRect(cellGo, sizeDelta: new Vector2(CellSize - 6, CellSize - 6));
+            SetRect(cellGo, sizeDelta: new Vector2((CellSize - 6) * s, (CellSize - 6) * s));
 
             // Fish picture
             if (!_hideImages && _fishSprites.TryGetValue(cell.SpeciesId, out var sprite))
@@ -245,12 +310,12 @@ public class BingoUI
             var label = EnsureComponent<Text>(labelGo);
             label.text = CellLabel(cell);
             label.font = font;
-            label.fontSize = 10;
+            label.fontSize = (int)(10 * s);
             label.alignment = TextAnchor.MiddleCenter;
             label.color = Color.white;
             label.resizeTextForBestFit = true;
-            label.resizeTextMinSize = 7;
-            label.resizeTextMaxSize = 12;
+            label.resizeTextMinSize = (int)(7 * s);
+            label.resizeTextMaxSize = (int)(12 * s);
             SetRect(labelGo, anchorMin: new Vector2(0, 0.66f), anchorMax: new Vector2(1, 1.0f), offsetMin: Vector2.zero, offsetMax: Vector2.zero);
 
             // Mark ✓
@@ -260,7 +325,7 @@ public class BingoUI
                 var mTxt = EnsureComponent<Text>(markGo);
                 mTxt.text = "✓";
                 mTxt.font = font;
-                mTxt.fontSize = 20;
+                mTxt.fontSize = (int)(20 * s);
                 mTxt.alignment = TextAnchor.MiddleCenter;
                 mTxt.color = Color.yellow;
                 SetRect(markGo, anchorMin: Vector2.zero, anchorMax: new Vector2(0.5f, 0.5f), offsetMin: new Vector2(3, 3), offsetMax: new Vector2(-3, -3));

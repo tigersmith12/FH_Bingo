@@ -166,6 +166,7 @@ public class BingoMod : MelonMod
             // instead of AddComponent (which requires IL2CPP class registration).
             _ui = new BingoUI();
             _ui.SetCellClickHandler(ToggleCell);
+            _ui.SetCardScale(_settings.CardScale);
             _ui.SetUseLatin(_settings.PreferLatin);
             _ui.SetHideImages(_settings.HideImages);
             _ui.SetCatalogData(_fishNames, _fishLatin, _mapNames);
@@ -535,7 +536,19 @@ public class BingoMod : MelonMod
                 ? ModSettings.DefaultDraftsPath
                 : GetStr(obj, "DraftsFolderPath", ModSettings.DefaultDraftsPath),
             AutoMarkEnabled = GetBool(obj, "AutoMarkEnabled", false),
+            CardScale = GetFloat(obj, "CardScale", 1.0f),
         };
+    }
+
+    private static float GetFloat(Dictionary<string, object> d, string key, float def)
+    {
+        if (d.TryGetValue(key, out var v))
+        {
+            if (v is float f) return f;
+            if (v is double dbl) return (float)dbl;
+            if (v is int i) return (float)i;
+        }
+        return def;
     }
 
     private static string GetStr(Dictionary<string, object> d, string key, string def)
@@ -595,6 +608,7 @@ public class BingoMod : MelonMod
                 ["ToggleKey"] = _settings.ToggleKey.ToString(),
                 ["DraftsFolderPath"] = _settings.DraftsFolderPath,
                 ["AutoMarkEnabled"] = _settings.AutoMarkEnabled,
+                ["CardScale"] = _settings.CardScale,
             };
 
             var json = MiniJson.Encode(dto);
