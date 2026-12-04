@@ -75,6 +75,9 @@ public class BingoMod : MelonMod
         // Load catalog data from FisherHUB cache (gameId→catalogId, fish/map names)
         LoadCatalogData();
 
+        // Create always-visible cog wheel button for settings
+        CreateCogButton();
+
         // Start auto-mark scan if enabled
         if (_settings.AutoMarkEnabled)
             MelonCoroutines.Start(DraftWatchRoutine());
@@ -606,5 +609,59 @@ public class BingoMod : MelonMod
     {
         base.OnApplicationQuit();
         SaveSettings();
+    }
+
+    // ===== Cog wheel button (always visible top-right) =====
+
+    private GameObject _cogButton;
+
+    private void CreateCogButton()
+    {
+        try
+        {
+            var go = new GameObject("FH_Bingo_CogButton");
+            go.AddComponent<UnityEngine.UI.CanvasRenderer>(); // ensure renderable
+            UnityEngine.Object.DontDestroyOnLoad(go);
+
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(1, 1);
+            rt.anchorMax = new Vector2(1, 1);
+            rt.pivot = new Vector2(1, 1);
+            rt.anchoredPosition = new Vector2(-20, -20);
+            rt.sizeDelta = new Vector2(44, 44);
+
+            var img = go.AddComponent<UnityEngine.UI.Image>();
+            img.color = new Color(0.2f, 0.45f, 0.8f, 1f);
+
+            var txtGo = new GameObject("CogText");
+            txtGo.AddComponent<RectTransform>();
+            txtGo.transform.SetParent(go.transform, false);
+            var txt = txtGo.AddComponent<UnityEngine.UI.Text>();
+            txt.text = "⚙";
+            txt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            txt.fontSize = 24;
+            txt.alignment = TextAnchor.MiddleCenter;
+            txt.color = Color.white;
+            var txtRt = txtGo.GetComponent<RectTransform>();
+            txtRt.anchorMin = Vector2.zero;
+            txtRt.anchorMax = Vector2.one;
+            txtRt.offsetMin = Vector2.zero;
+            txtRt.offsetMax = Vector2.zero;
+
+            // Register click via SettingsUI's clickable system
+            if (_settingsUI != null)
+            {
+                _settingsUI.RegisterCogClickable(go, () =>
+                {
+                    _settingsUI.ToggleVisible();
+                });
+            }
+
+            _cogButton = go;
+        }
+        catch (Exception ex)
+        {
+            LoggerInstance.Error("[FH_BingoMod] Failed to create cog button: " + ex.Message);
+        }
     }
 }

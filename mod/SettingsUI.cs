@@ -106,6 +106,9 @@ public class SettingsUI
 
     public void RegisterClickable(GameObject go, Action onClick) => _clickables.Add((go, onClick));
 
+    /// <summary>Register the always-visible cog button click handler.</summary>
+    public void RegisterCogClickable(GameObject go, Action onClick) => RegisterClickable(go, onClick);
+
     private void CloseDropdown()
     {
         if (_dropdownPopup != null)
@@ -409,27 +412,6 @@ public class SettingsUI
     {
         _visible = visible;
         if (_root != null) _root.SetActive(_visible);
-    }
-
-    // ---- Cog wheel button (always visible top-right) ----
-    public void AddCogButton()
-    {
-        var cogBtn = NewUI("CogButton", _root.transform);
-        var cImg = EnsureComponent<Image>(cogBtn);
-        cImg.color = new Color(0.2f, 0.45f, 0.8f, 1f);
-        SetRect(cogBtn, anchorMin: new Vector2(1, 1), anchorMax: new Vector2(1, 1),
-            anchoredPos: new Vector2(-20, -20), sizeDelta: new Vector2(40, 40));
-
-        var cTxtGo = NewUI("CogText", cogBtn.transform);
-        var cTxt = EnsureComponent<Text>(cTxtGo);
-        cTxt.text = "⚙";
-        cTxt.font = _font;
-        cTxt.fontSize = 22;
-        cTxt.alignment = TextAnchor.MiddleCenter;
-        cTxt.color = Color.white;
-        SetRect(cTxtGo, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: Vector2.zero, offsetMax: Vector2.zero);
-
-        RegisterClickable(cogBtn, () => ToggleVisible());
     }
 
     private static GameObject NewUI(string name, Transform parent = null)
