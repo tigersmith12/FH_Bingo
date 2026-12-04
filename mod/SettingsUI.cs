@@ -48,7 +48,8 @@ public class SettingsUI
         _mod = mod;
         _settings = settings;
         _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        _root = new GameObject("FH_Bingo_Settings", typeof(RectTransform));
+        _root = new GameObject("FH_Bingo_Settings");
+        _root.AddComponent<RectTransform>();
         UnityEngine.Object.DontDestroyOnLoad(_root);
         try
         {

@@ -31,7 +31,8 @@ public class BingoUI
 
     public BingoUI()
     {
-        _root = new GameObject("FH_Bingo_Overlay", typeof(RectTransform));
+        _root = new GameObject("FH_Bingo_Overlay");
+        _root.AddComponent<RectTransform>();
         UnityEngine.Object.DontDestroyOnLoad(_root);
         CreateRoot();
     }
