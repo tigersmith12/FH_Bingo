@@ -133,8 +133,8 @@ public class BingoUI
 
     private void CreateRoot()
     {
-        // Canvas
-        _canvas = _root.AddComponent(Il2CppType.Of<Canvas>()) as Canvas;
+        // Canvas — direct AddComponent<T> works (same pattern as SettingsUI)
+        _canvas = _root.AddComponent<Canvas>();
         if (_canvas == null) throw new System.NullReferenceException("Canvas component is null");
         _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         _canvas.sortingOrder = 100;
