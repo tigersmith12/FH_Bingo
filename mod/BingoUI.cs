@@ -44,9 +44,17 @@ public class BingoUI
     public BingoUI()
     {
         _root = new GameObject("FH_Bingo_Overlay");
-        _root.AddComponent(Il2CppType.Of<RectTransform>());
+        EnsureComponent<RectTransform>(_root);
         UnityEngine.Object.DontDestroyOnLoad(_root);
         CreateRoot();
+    }
+
+    /// <summary>IL2CPP-safe AddComponent: GetComponent first, then AddComponent<T>().</summary>
+    private static T EnsureComponent<T>(GameObject go) where T : Component
+    {
+        var comp = go.GetComponent<T>();
+        if (comp == null) comp = go.AddComponent<T>();
+        return comp;
     }
 
     /// <summary>Set the callback invoked when a cell is clicked.</summary>
@@ -182,22 +190,22 @@ public class BingoUI
     private void CreateRoot()
     {
         _canvas = _root.GetComponent<Canvas>();
-        if (_canvas == null) _canvas = _root.AddComponent<Canvas>();
+        if (_canvas == null) _canvas = EnsureComponent<Canvas>(_root);
         if (_canvas == null) throw new System.NullReferenceException("Canvas component is null");
         _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         _canvas.sortingOrder = 100;
 
-        var scaler = _root.AddComponent(Il2CppType.Of<CanvasScaler>()) as CanvasScaler;
+        var scaler = EnsureComponent<CanvasScaler>(_root);
         if (scaler == null) throw new System.NullReferenceException("CanvasScaler component is null");
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920, 1080);
 
-        var raycaster = _root.AddComponent(Il2CppType.Of<GraphicRaycaster>()) as GraphicRaycaster;
+        var raycaster = EnsureComponent<GraphicRaycaster>(_root);
         if (raycaster == null) throw new System.NullReferenceException("GraphicRaycaster component is null");
 
         // Main panel — centered card with headers
         var panel = NewUI("CardPanel", _root.transform);
-        var panelImg = panel.AddComponent(Il2CppType.Of<Image>()) as Image;
+        var panelImg = EnsureComponent<Image>(panel);
         if (panelImg == null) throw new System.NullReferenceException("Panel Image component is null");
         panelImg.color = new Color(0.08f, 0.10f, 0.13f, 0.98f);
         SetRect(panel, anchorMin: new Vector2(0.5f, 0.5f), anchorMax: new Vector2(0.5f, 0.5f),
@@ -205,7 +213,7 @@ public class BingoUI
             sizeDelta: new Vector2(520 + Pad * 2, 520 + Pad * 2 + HeaderHeight + 60));
 
         var layout = NewUI("Layout", panel.transform);
-        var vl = layout.AddComponent(Il2CppType.Of<VerticalLayoutGroup>()) as VerticalLayoutGroup;
+        var vl = EnsureComponent<VerticalLayoutGroup>(layout);
         if (vl == null) throw new System.NullReferenceException("VerticalLayoutGroup component is null");
         vl.childAlignment = TextAnchor.MiddleCenter;
         vl.childForceExpandWidth = true;
@@ -216,7 +224,7 @@ public class BingoUI
 
         // B-I-N-G-O header row
         var headerRow = NewUI("HeaderRow", layout.transform);
-        var hrLayout = headerRow.AddComponent(Il2CppType.Of<HorizontalLayoutGroup>()) as HorizontalLayoutGroup;
+        var hrLayout = EnsureComponent<HorizontalLayoutGroup>(headerRow);
         if (hrLayout == null) throw new System.NullReferenceException("HorizontalLayoutGroup component is null");
         hrLayout.childAlignment = TextAnchor.MiddleCenter;
         hrLayout.childForceExpandWidth = true;
@@ -229,7 +237,7 @@ public class BingoUI
         {
             var letter = col < bingoLetters.Length ? bingoLetters[col] : (col + 1).ToString();
             var letterGo = NewUI("Header_" + letter, headerRow.transform);
-            var letterTxt = letterGo.AddComponent(Il2CppType.Of<Text>()) as Text;
+            var letterTxt = EnsureComponent<Text>(letterGo);
             if (letterTxt == null) throw new System.NullReferenceException("Header Text component is null");
             letterTxt.text = letter;
             letterTxt.font = GetFont();
@@ -241,7 +249,7 @@ public class BingoUI
 
         // Grid
         var gridGo = NewUI("Grid", layout.transform);
-        _grid = gridGo.AddComponent(Il2CppType.Of<GridLayoutGroup>()) as GridLayoutGroup;
+        _grid = EnsureComponent<GridLayoutGroup>(gridGo);
         if (_grid == null) throw new System.NullReferenceException("GridLayoutGroup component is null");
         _grid.cellSize = new Vector2(CellSize, CellSize);
         _grid.spacing = new Vector2(4, 4);
@@ -272,7 +280,7 @@ public class BingoUI
         {
             var cellGo = NewUI("Cell_" + cell.Index, _grid.transform);
 
-            var img = cellGo.AddComponent(Il2CppType.Of<Image>()) as Image;
+            var img = EnsureComponent<Image>(cellGo);
             if (img == null) throw new System.NullReferenceException("Cell Image component is null");
             img.color = cell.IsFree ? new Color(0.2f, 0.45f, 0.8f, 1f)
                 : cell.Marked ? new Color(0.14f, 0.53f, 0.21f, 1f)
@@ -284,7 +292,7 @@ public class BingoUI
             if (!_hideImages && _fishSprites.TryGetValue(cell.SpeciesId, out var sprite))
             {
                 var imgGo = NewUI("Image", cellGo.transform);
-                var imgComp = imgGo.AddComponent(Il2CppType.Of<Image>()) as Image;
+                var imgComp = EnsureComponent<Image>(imgGo);
                 if (imgComp == null) throw new System.NullReferenceException("Cell Image component is null");
                 imgComp.sprite = sprite;
                 imgComp.preserveAspect = true;
@@ -294,7 +302,7 @@ public class BingoUI
 
             // Label
             var labelGo = NewUI("Label", cellGo.transform);
-            var labelTxt = labelGo.AddComponent(Il2CppType.Of<Text>()) as Text;
+            var labelTxt = EnsureComponent<Text>(labelGo);
             if (labelTxt == null) throw new System.NullReferenceException("Cell Label Text component is null");
             labelTxt.text = CellLabel(cell);
             labelTxt.font = font;
@@ -310,7 +318,7 @@ public class BingoUI
             if (cell.Marked && !cell.IsFree)
             {
                 var markGo = NewUI("Mark", cellGo.transform);
-                var markTxt = markGo.AddComponent(Il2CppType.Of<Text>()) as Text;
+                var markTxt = EnsureComponent<Text>(markGo);
                 if (markTxt == null) throw new System.NullReferenceException("Cell Mark Text component is null");
                 markTxt.text = "✓";
                 markTxt.font = font;
@@ -321,11 +329,11 @@ public class BingoUI
                     offsetMin: new Vector2(4, 4), offsetMax: new Vector2(-4, -4));
             }
 
-            // Win line highlight — blue border
+            // Win line highlight — gold border
             if (_completedLines.Contains(cell.Index))
             {
                 var highlightGo = NewUI("Highlight", cellGo.transform);
-                var hlImg = highlightGo.AddComponent(Il2CppType.Of<Image>()) as Image;
+                var hlImg = EnsureComponent<Image>(highlightGo);
                 if (hlImg == null) throw new System.NullReferenceException("Highlight Image component is null");
                 hlImg.color = new Color(1f, 0.8f, 0f, 0.3f);
                 SetRect(highlightGo, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: Vector2.zero, offsetMax: Vector2.zero);
@@ -411,7 +419,7 @@ public class BingoUI
     private static GameObject NewUI(string name, Transform parent = null)
     {
         var go = new GameObject(name);
-        go.AddComponent(Il2CppType.Of<RectTransform>());
+        EnsureComponent<RectTransform>(go);
         if (parent != null)
             go.transform.SetParent(parent, false);
         return go;

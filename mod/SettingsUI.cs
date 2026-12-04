@@ -42,7 +42,7 @@ public class SettingsUI
         _settings = settings;
         _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         _root = new GameObject("FH_Bingo_Settings");
-        _root.AddComponent(Il2CppType.Of<RectTransform>());
+        EnsureComponent<RectTransform>(_root);
         UnityEngine.Object.DontDestroyOnLoad(_root);
         try
         {
@@ -53,6 +53,14 @@ public class SettingsUI
             UnityEngine.Debug.LogError("[FH_BingoMod] SettingsUI.CreateRoot failed: " + ex);
             throw;
         }
+    }
+
+    /// <summary>IL2CPP-safe AddComponent: GetComponent first, then AddComponent<T>().</summary>
+    private static T EnsureComponent<T>(GameObject go) where T : Component
+    {
+        var comp = go.GetComponent<T>();
+        if (comp == null) comp = go.AddComponent<T>();
+        return comp;
     }
 
     public void ToggleVisible()
@@ -158,31 +166,31 @@ public class SettingsUI
     private void CreateRoot()
     {
         _canvas = _root.GetComponent<Canvas>();
-        if (_canvas == null) _canvas = _root.AddComponent<Canvas>();
+        if (_canvas == null) _canvas = EnsureComponent<Canvas>(_root);
         if (_canvas == null) throw new System.NullReferenceException("Canvas component is null");
         _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         _canvas.sortingOrder = 300;
 
-        var raycaster = _root.AddComponent(Il2CppType.Of<GraphicRaycaster>()) as GraphicRaycaster;
+        var raycaster = EnsureComponent<GraphicRaycaster>(_root);
         if (raycaster == null) throw new System.NullReferenceException("GraphicRaycaster component is null");
 
         // Dim background
         var bg = NewUI("Background", _root.transform);
-        var bgImg = bg.AddComponent(Il2CppType.Of<Image>()) as Image;
+        var bgImg = EnsureComponent<Image>(bg);
         if (bgImg == null) throw new System.NullReferenceException("Background Image component is null");
         bgImg.color = new Color(0, 0, 0, 0.6f);
         SetRect(bg, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: Vector2.zero, offsetMax: Vector2.zero);
 
-        // Panel — narrower than before since we removed drafts folder input
+        // Panel
         var panel = NewUI("Panel", _root.transform);
-        var panelImg = panel.AddComponent(Il2CppType.Of<Image>()) as Image;
+        var panelImg = EnsureComponent<Image>(panel);
         if (panelImg == null) throw new System.NullReferenceException("Panel Image component is null");
         panelImg.color = new Color(0.1f, 0.13f, 0.16f, 0.98f);
         SetRect(panel, anchorMin: new Vector2(0.5f, 0.5f), anchorMax: new Vector2(0.5f, 0.5f),
             anchoredPos: Vector2.zero, sizeDelta: new Vector2(500, 560));
 
         var layout = NewUI("Layout", panel.transform);
-        var vl = layout.AddComponent(Il2CppType.Of<VerticalLayoutGroup>()) as VerticalLayoutGroup;
+        var vl = EnsureComponent<VerticalLayoutGroup>(layout);
         if (vl == null) throw new System.NullReferenceException("VerticalLayoutGroup component is null");
         vl.childAlignment = TextAnchor.MiddleCenter;
         vl.childForceExpandWidth = true;
@@ -193,7 +201,7 @@ public class SettingsUI
 
         // Title
         var titleGo = NewUI("Title", layout.transform);
-        var titleTxt = titleGo.AddComponent(Il2CppType.Of<Text>()) as Text;
+        var titleTxt = EnsureComponent<Text>(titleGo);
         if (titleTxt == null) throw new System.NullReferenceException("Title Text component is null");
         titleTxt.text = "FH_BingoMod Settings";
         titleTxt.font = _font;
@@ -205,7 +213,7 @@ public class SettingsUI
         void AddField(string labelText, GameObject control)
         {
             var row = NewUI("Row", layout.transform);
-            var rl = row.AddComponent(Il2CppType.Of<HorizontalLayoutGroup>()) as HorizontalLayoutGroup;
+            var rl = EnsureComponent<HorizontalLayoutGroup>(row);
             if (rl == null) throw new System.NullReferenceException("HorizontalLayoutGroup component is null");
             rl.childAlignment = TextAnchor.MiddleLeft;
             rl.childForceExpandWidth = true;
@@ -214,7 +222,7 @@ public class SettingsUI
             SetRect(row, sizeDelta: new Vector2(440, 44));
 
             var labGo = NewUI("Label", row.transform);
-            var labTxt = labGo.AddComponent(Il2CppType.Of<Text>()) as Text;
+            var labTxt = EnsureComponent<Text>(labGo);
             if (labTxt == null) throw new System.NullReferenceException("Label Text component is null");
             labTxt.text = labelText;
             labTxt.font = _font;
@@ -266,7 +274,7 @@ public class SettingsUI
 
         // Buttons — Save and New Card
         var btnRow = NewUI("ButtonRow", layout.transform);
-        var brl = btnRow.AddComponent(Il2CppType.Of<HorizontalLayoutGroup>()) as HorizontalLayoutGroup;
+        var brl = EnsureComponent<HorizontalLayoutGroup>(btnRow);
         if (brl == null) throw new System.NullReferenceException("HorizontalLayoutGroup component is null");
         brl.childAlignment = TextAnchor.MiddleCenter;
         brl.childForceExpandWidth = true;
@@ -292,14 +300,14 @@ public class SettingsUI
 
         // Cog wheel button — always visible top-right, toggles settings panel
         var cogBtn = NewUI("CogButton", _root.transform);
-        var cogImg = cogBtn.AddComponent(Il2CppType.Of<Image>()) as Image;
+        var cogImg = EnsureComponent<Image>(cogBtn);
         if (cogImg == null) throw new System.NullReferenceException("Cog button Image component is null");
         cogImg.color = new Color(0.2f, 0.45f, 0.8f, 1f);
         SetRect(cogBtn, anchorMin: new Vector2(1, 1), anchorMax: new Vector2(1, 1),
             anchoredPos: new Vector2(-20, -20), sizeDelta: new Vector2(40, 40));
 
         var cogTxtGo = NewUI("CogText", cogBtn.transform);
-        var cogTxt = cogTxtGo.AddComponent(Il2CppType.Of<Text>()) as Text;
+        var cogTxt = EnsureComponent<Text>(cogTxtGo);
         if (cogTxt == null) throw new System.NullReferenceException("Cog button Text component is null");
         cogTxt.text = "⚙";
         cogTxt.font = _font;
@@ -317,7 +325,7 @@ public class SettingsUI
     private GameObject MakeDropdownPopup(string[] options, int selectedIndex, out Text valueText, Action<int> onSelect)
     {
         var container = NewUI("DropdownContainer");
-        var containerVl = container.AddComponent(Il2CppType.Of<VerticalLayoutGroup>()) as VerticalLayoutGroup;
+        var containerVl = EnsureComponent<VerticalLayoutGroup>(container);
         if (containerVl == null) throw new System.NullReferenceException("VerticalLayoutGroup component is null");
         containerVl.childAlignment = TextAnchor.MiddleLeft;
         containerVl.childForceExpandWidth = true;
@@ -328,12 +336,12 @@ public class SettingsUI
 
         // Button showing current value
         var btn = NewUI("Button", container.transform);
-        var btnBg = btn.AddComponent(Il2CppType.Of<Image>()) as Image;
+        var btnBg = EnsureComponent<Image>(btn);
         if (btnBg == null) throw new System.NullReferenceException("Button Image component is null");
         btnBg.color = new Color(0.18f, 0.21f, 0.25f, 1f);
 
         var txtGo = NewUI("Text", btn.transform);
-        var txt = txtGo.AddComponent(Il2CppType.Of<Text>()) as Text;
+        var txt = EnsureComponent<Text>(txtGo);
         if (txt == null) throw new System.NullReferenceException("Text component is null");
         txt.text = options[Mathf.Clamp(selectedIndex, 0, options.Length - 1)];
         txt.font = _font;
@@ -343,17 +351,17 @@ public class SettingsUI
         SetRect(txtGo, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: new Vector2(8, 0), offsetMax: new Vector2(-8, 0));
 
         SetRect(btn, sizeDelta: new Vector2(280, 32));
-        var btnLe = btn.AddComponent(Il2CppType.Of<LayoutElement>()) as LayoutElement;
+        var btnLe = EnsureComponent<LayoutElement>(btn);
         if (btnLe == null) throw new System.NullReferenceException("LayoutElement component is null");
         btnLe.minWidth = 280; btnLe.minHeight = 32;
         btnLe.preferredWidth = 280; btnLe.preferredHeight = 32;
 
         // Popup panel with options (hidden by default)
         var popup = NewUI("Popup", container.transform);
-        var popupBg = popup.AddComponent(Il2CppType.Of<Image>()) as Image;
+        var popupBg = EnsureComponent<Image>(popup);
         if (popupBg == null) throw new System.NullReferenceException("Popup Image component is null");
         popupBg.color = new Color(0.15f, 0.18f, 0.22f, 1f);
-        var popupVl = popup.AddComponent(Il2CppType.Of<VerticalLayoutGroup>()) as VerticalLayoutGroup;
+        var popupVl = EnsureComponent<VerticalLayoutGroup>(popup);
         if (popupVl == null) throw new System.NullReferenceException("Popup VerticalLayoutGroup component is null");
         popupVl.childAlignment = TextAnchor.MiddleLeft;
         popupVl.childForceExpandWidth = true;
@@ -368,12 +376,12 @@ public class SettingsUI
         {
             int optIdx = i;
             var optGo = NewUI("Option", popup.transform);
-            var optBg = optGo.AddComponent(Il2CppType.Of<Image>()) as Image;
+            var optBg = EnsureComponent<Image>(optGo);
             if (optBg == null) throw new System.NullReferenceException("Option Image component is null");
             optBg.color = (i == selectedIndex) ? new Color(0.2f, 0.45f, 0.8f, 1f) : new Color(0.18f, 0.21f, 0.25f, 1f);
 
             var optTxtGo = NewUI("Text", optGo.transform);
-            var optTxt = optTxtGo.AddComponent(Il2CppType.Of<Text>()) as Text;
+            var optTxt = EnsureComponent<Text>(optTxtGo);
             if (optTxt == null) throw new System.NullReferenceException("Option Text component is null");
             optTxt.text = options[i];
             optTxt.font = _font;
@@ -383,7 +391,7 @@ public class SettingsUI
             SetRect(optTxtGo, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: new Vector2(8, 0), offsetMax: new Vector2(-8, 0));
 
             SetRect(optGo, sizeDelta: new Vector2(280, 28));
-            var optLe = optGo.AddComponent(Il2CppType.Of<LayoutElement>()) as LayoutElement;
+            var optLe = EnsureComponent<LayoutElement>(optGo);
             if (optLe == null) throw new System.NullReferenceException("Option LayoutElement component is null");
             optLe.minWidth = 280; optLe.minHeight = 28;
             optLe.preferredWidth = 280; optLe.preferredHeight = 28;
@@ -410,7 +418,7 @@ public class SettingsUI
     private GameObject MakeToggleCtrl(string label, bool isOn, Action onClick)
     {
         var row = NewUI("ToggleRow");
-        var rl = row.AddComponent(Il2CppType.Of<HorizontalLayoutGroup>()) as HorizontalLayoutGroup;
+        var rl = EnsureComponent<HorizontalLayoutGroup>(row);
         if (rl == null) throw new System.NullReferenceException("HorizontalLayoutGroup component is null");
         rl.childAlignment = TextAnchor.MiddleLeft;
         rl.childForceExpandWidth = true;
@@ -419,18 +427,18 @@ public class SettingsUI
         SetRect(row, sizeDelta: new Vector2(280, 32));
 
         var bgGo = NewUI("Bg", row.transform);
-        var bgImg = bgGo.AddComponent(Il2CppType.Of<Image>()) as Image;
+        var bgImg = EnsureComponent<Image>(bgGo);
         if (bgImg == null) throw new System.NullReferenceException("Toggle Image component is null");
         bgImg.color = isOn ? new Color(0.2f, 0.45f, 0.8f, 1f) : new Color(0.15f, 0.18f, 0.22f, 1f);
         SetRect(bgGo, sizeDelta: new Vector2(24, 24));
 
-        var leBg = bgGo.AddComponent(Il2CppType.Of<LayoutElement>()) as LayoutElement;
+        var leBg = EnsureComponent<LayoutElement>(bgGo);
         if (leBg == null) throw new System.NullReferenceException("Toggle LayoutElement component is null");
         leBg.minWidth = 24; leBg.minHeight = 24;
         leBg.preferredWidth = 24; leBg.preferredHeight = 24;
 
         var checkGo = NewUI("Check", bgGo.transform);
-        var checkTxt = checkGo.AddComponent(Il2CppType.Of<Text>()) as Text;
+        var checkTxt = EnsureComponent<Text>(checkGo);
         if (checkTxt == null) throw new System.NullReferenceException("Toggle Check Text component is null");
         checkTxt.text = isOn ? "✓" : "✗";
         checkTxt.font = _font;
@@ -440,7 +448,7 @@ public class SettingsUI
         SetRect(checkGo, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: Vector2.zero, offsetMax: Vector2.zero);
 
         var labelGo = NewUI("Label", row.transform);
-        var txt = labelGo.AddComponent(Il2CppType.Of<Text>()) as Text;
+        var txt = EnsureComponent<Text>(labelGo);
         if (txt == null) throw new System.NullReferenceException("Toggle Label Text component is null");
         txt.text = label;
         txt.font = _font;
@@ -457,12 +465,12 @@ public class SettingsUI
     private GameObject MakeButton(string text, Action onClick)
     {
         var go = NewUI("Button");
-        var bg = go.AddComponent(Il2CppType.Of<Image>()) as Image;
+        var bg = EnsureComponent<Image>(go);
         if (bg == null) throw new System.NullReferenceException("Button Image component is null");
         bg.color = new Color(0.2f, 0.45f, 0.8f, 1f);
 
         var txtGo = NewUI("Text", go.transform);
-        var txt = txtGo.AddComponent(Il2CppType.Of<Text>()) as Text;
+        var txt = EnsureComponent<Text>(txtGo);
         if (txt == null) throw new System.NullReferenceException("Button Text component is null");
         txt.text = text;
         txt.font = _font;
@@ -473,7 +481,7 @@ public class SettingsUI
 
         SetRect(go, sizeDelta: new Vector2(140, 32));
 
-        var le = go.AddComponent(Il2CppType.Of<LayoutElement>()) as LayoutElement;
+        var le = EnsureComponent<LayoutElement>(go);
         if (le == null) throw new System.NullReferenceException("Button LayoutElement component is null");
         le.minWidth = 140; le.minHeight = 32;
         le.preferredWidth = 140; le.preferredHeight = 32;
@@ -492,7 +500,7 @@ public class SettingsUI
     private static GameObject NewUI(string name, Transform parent = null)
     {
         var go = new GameObject(name);
-        go.AddComponent(Il2CppType.Of<RectTransform>());
+        EnsureComponent<RectTransform>(go);
         if (parent != null)
             go.transform.SetParent(parent, false);
         return go;
