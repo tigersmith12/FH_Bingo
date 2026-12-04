@@ -256,8 +256,8 @@ public class BingoUI
         SetRect(scaleTxtGo, sizeDelta: new Vector2((int)(100 * s), (int)(24 * s)));
 
         var plusBtn = NewUI("PlusBtn", ctrlRow.transform);
-        var pImg = EnsureComponent<Image>(plusBtn);
-        pImg.color = new Color(0.2f, 0.45f, 0.8f, 1f);
+        var plusImg = EnsureComponent<Image>(plusBtn);
+        plusImg.color = new Color(0.2f, 0.45f, 0.8f, 1f);
         SetRect(plusBtn, sizeDelta: new Vector2((int)(24 * s), (int)(24 * s)));
         EnsureComponent<LayoutElement>(plusBtn);
         var pTxtGo = NewUI("Text", plusBtn.transform);
