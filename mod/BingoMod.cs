@@ -106,6 +106,13 @@ public class BingoMod : MelonMod
             LoggerInstance.Msg("[FH_BingoMod] First run — settings popup opened. Configure and press Save.");
         }
 
+        // Escape closes settings (if open)
+        if (Input.GetKeyDown(KeyCode.Escape) && _settingsUI != null && _settingsUI.IsVisible)
+        {
+            _settingsUI.SetVisible(false);
+            LoggerInstance.Msg("[FH_BingoMod] Settings closed.");
+        }
+
         _framesSinceInit++;
 
         // Toggle key — only if settings is not open

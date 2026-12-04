@@ -48,6 +48,7 @@ public class SettingsUI
         _root = new GameObject("FH_Bingo_Settings");
         EnsureComponent<RectTransform>(_root);
         UnityEngine.Object.DontDestroyOnLoad(_root);
+        _root.SetActive(false); // start hidden — shown by SetVisible/ToggleVisible
         try { CreateRoot(); }
         catch (Exception ex) { UnityEngine.Debug.LogError("[FH_BingoMod] SettingsUI.CreateRoot failed: " + ex); throw; }
     }
