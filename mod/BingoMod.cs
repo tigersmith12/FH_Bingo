@@ -224,6 +224,18 @@ public class BingoMod : MelonMod
         var pool = BuildPool(_settings.ScopeKind, _settings.MapId, _settings.SelectedMapIds,
             _settings.IncludeSizes, _gameIdToCatalogId);
 
+        var required = CardGenerator.RequiredSpeciesCount(_settings.Size);
+        if (pool.Count < required)
+        {
+            LoggerInstance.Warning("[FH_BingoMod] Catalog pool empty (" + pool.Count + "/" + required +
+                ") — using placeholder IDs. Load catalog cache or scan drafts first.");
+            var placeholders = new List<int>(pool);
+            int nextPlaceholder = 100000;
+            while (placeholders.Count < required)
+                placeholders.Add(nextPlaceholder++);
+            pool = placeholders;
+        }
+
         var card = CardGenerator.GenerateCard(_settings.Size, pool, seed, _settings.ScopeKind);
         _card = card;
 
@@ -266,8 +278,7 @@ public class BingoMod : MelonMod
     private List<int> BuildPool(CardScope scope, int mapId, List<int> selectedMapIds,
         bool includeSizes, Dictionary<int, int> gameIdToCatalogId)
     {
-        // TODO: replace with real catalog data from game files
-        var catalogFishIds = new List<int>(_gameIdToCatalogId.Values);
+        var catalogFishIds = new List<int>(gameIdToCatalogId.Values);
 
         var pool = scope switch
         {
