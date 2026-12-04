@@ -175,6 +175,7 @@ public class BingoMod : MelonMod
         catch (Exception ex)
         {
             LoggerInstance.Error("[FH_BingoMod] Failed to create BingoUI: " + ex.Message);
+            LoggerInstance.Error("[FH_BingoMod] Stack: " + ex.StackTrace);
         }
     }
 

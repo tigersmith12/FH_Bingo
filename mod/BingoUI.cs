@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Il2CppInterop.Runtime;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -35,7 +36,7 @@ public class BingoUI
     public BingoUI()
     {
         _root = new GameObject("FH_Bingo_Overlay");
-        _root.AddComponent<RectTransform>();
+        _root.AddComponent(Il2CppType.Of<RectTransform>());
         UnityEngine.Object.DontDestroyOnLoad(_root);
         CreateRoot();
     }
@@ -132,23 +133,23 @@ public class BingoUI
 
     private void CreateRoot()
     {
-        _canvas = _root.AddComponent<Canvas>();
+        _canvas = _root.AddComponent(Il2CppType.Of<Canvas>()) as Canvas;
         _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         _canvas.sortingOrder = 100;
 
-        var scaler = _root.AddComponent<CanvasScaler>();
+        var scaler = _root.AddComponent(Il2CppType.Of<CanvasScaler>()) as CanvasScaler;
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920, 1080);
 
-        var raycaster = _root.AddComponent<GraphicRaycaster>();
+        var raycaster = _root.AddComponent(Il2CppType.Of<GraphicRaycaster>()) as GraphicRaycaster;
 
         var panel = NewUI("CardPanel", _root.transform);
-        var panelImg = panel.AddComponent<Image>();
+        var panelImg = panel.AddComponent(Il2CppType.Of<Image>()) as Image;
         panelImg.color = new Color(0.05f, 0.07f, 0.09f, 0.95f);
         SetRect(panel, anchorMin: Vector2.zero, anchorMax: Vector2.one, offsetMin: Vector2.zero, offsetMax: Vector2.zero);
 
         var layout = NewUI("CardLayout", panel.transform);
-        var vl = layout.AddComponent<VerticalLayoutGroup>();
+        var vl = layout.AddComponent(Il2CppType.Of<VerticalLayoutGroup>()) as VerticalLayoutGroup;
         vl.childAlignment = TextAnchor.MiddleCenter;
         vl.childForceExpandWidth = false;
         vl.childForceExpandHeight = false;
@@ -158,7 +159,7 @@ public class BingoUI
 
         // Title
         var titleGo = NewUI("Title", layout.transform);
-        var titleTxt = titleGo.AddComponent<Text>();
+        var titleTxt = titleGo.AddComponent(Il2CppType.Of<Text>()) as Text;
         titleTxt.text = "FH_Bingo — " + _card.Size + "×" + _card.Size + " · Seed " + _card.Seed;
         titleTxt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         titleTxt.fontSize = 24;
@@ -168,7 +169,7 @@ public class BingoUI
 
         // Scope label
         var scopeGo = NewUI("Scope", layout.transform);
-        var scopeTxt = scopeGo.AddComponent<Text>();
+        var scopeTxt = scopeGo.AddComponent(Il2CppType.Of<Text>()) as Text;
         scopeTxt.text = ScopeLabel(_card.Scope);
         scopeTxt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         scopeTxt.fontSize = 16;
@@ -177,7 +178,7 @@ public class BingoUI
         SetRect(scopeGo, sizeDelta: new Vector2(400, 24));
 
         // Grid
-        _grid = NewUI("Grid", layout.transform).AddComponent<GridLayoutGroup>();
+        _grid = NewUI("Grid", layout.transform).AddComponent(Il2CppType.Of<GridLayoutGroup>()) as GridLayoutGroup;
         _grid.cellSize = new Vector2(CellSize, CellSize);
         _grid.spacing = new Vector2(4, 4);
         _grid.startCorner = GridLayoutGroup.Corner.UpperLeft;
@@ -200,7 +201,7 @@ public class BingoUI
         {
             var cellGo = NewUI("Cell_" + cell.Index, _grid.transform);
 
-            var img = cellGo.AddComponent<Image>();
+            var img = cellGo.AddComponent(Il2CppType.Of<Image>()) as Image;
             img.color = cell.IsFree ? new Color(0.12f, 0.43f, 0.92f, 1f)
                 : cell.Marked ? new Color(0.14f, 0.53f, 0.21f, 1f)
                 : new Color(0.08f, 0.11f, 0.13f, 1f);
@@ -209,7 +210,7 @@ public class BingoUI
 
             // Label
             var labelGo = NewUI("Label", cellGo.transform);
-            var labelTxt = labelGo.AddComponent<Text>();
+            var labelTxt = labelGo.AddComponent(Il2CppType.Of<Text>()) as Text;
             labelTxt.text = CellLabel(cell);
             labelTxt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             labelTxt.fontSize = 11;
@@ -224,7 +225,7 @@ public class BingoUI
             if (cell.Marked && !cell.IsFree)
             {
                 var markGo = NewUI("Mark", cellGo.transform);
-                var markTxt = markGo.AddComponent<Text>();
+                var markTxt = markGo.AddComponent(Il2CppType.Of<Text>()) as Text;
                 markTxt.text = "✓";
                 markTxt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
                 markTxt.fontSize = 24;
