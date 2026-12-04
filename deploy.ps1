@@ -25,7 +25,7 @@ dotnet build mod/FH_BingoMod.csproj -c Release -p:GameInstallPath="$GameInstallP
 if ($LASTEXITCODE -ne 0) { throw "dotnet build failed" }
 
 # 3. Copy DLL to game Mods folder
-$dllSrc = Join-Path -Path "mod/bin/Release/net472" -ChildPath "FH_BingoMod.dll"
+$dllSrc = Join-Path -Path "mod/bin/Release/net6.0" -ChildPath "FH_BingoMod.dll"
 $dllDst = Join-Path -Path $GameInstallPath -ChildPath "Mods/FH_BingoMod.dll"
 
 if (-not (Test-Path $dllSrc)) {
