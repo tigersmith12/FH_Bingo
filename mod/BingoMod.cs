@@ -356,9 +356,18 @@ public class BingoMod : MelonMod
                     LoggerInstance.Warning("[FH_BingoMod] Failed to decode JSON from: " + file);
                     continue;
                 }
-                if (!data.TryGetValue("mappings", out var mappingsObj))
+                // Catalog cache has structure: { document: { mappings: [...] } }
+                var documentObj = data.TryGetValue("document", out var docObj)
+                    ? docObj as Dictionary<string, object>
+                    : null;
+                if (documentObj == null)
                 {
-                    LoggerInstance.Warning("[FH_BingoMod] No 'mappings' key in: " + file);
+                    LoggerInstance.Warning("[FH_BingoMod] No 'document' key in: " + file);
+                    continue;
+                }
+                if (!documentObj.TryGetValue("mappings", out var mappingsObj))
+                {
+                    LoggerInstance.Warning("[FH_BingoMod] No 'document.mappings' key in: " + file);
                     continue;
                 }
 
