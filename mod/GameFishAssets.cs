@@ -72,19 +72,33 @@ namespace FH_Bingo
 
                 var fishTextureDirectory = Path.Combine(streamingAssetsPath, "Textures", "Fish");
                 var assets = new List<FishAsset>();
-                int thumbnailCount = 0;
+                int baseThumbnailCount = 0;
+                int variantThumbnailCount = 0;
+                int missingThumbnailCount = 0;
                 foreach (var pair in names)
                 {
                     string texturePath = Path.Combine(fishTextureDirectory, pair.Key + ".png");
-                    if (!File.Exists(texturePath)) texturePath = string.Empty;
-                    else thumbnailCount++;
+                    if (File.Exists(texturePath))
+                    {
+                        baseThumbnailCount++;
+                    }
+                    else
+                    {
+                        // Some game fish ship only alternate art such as
+                        // <id>_0.png through <id>_3.png. Use the first local
+                        // variant rather than showing an empty card square.
+                        texturePath = FindVariantTexture(fishTextureDirectory, pair.Key);
+                        if (string.IsNullOrEmpty(texturePath)) missingThumbnailCount++;
+                        else variantThumbnailCount++;
+                    }
 
                     assets.Add(new FishAsset(pair.Key, pair.Value.Name, pair.Value.LatinName, texturePath));
                 }
                 assets.Sort((left, right) => left.GameId.CompareTo(right.GameId));
 
-                status = "Loaded " + assets.Count + " fish names and " + thumbnailCount +
-                    " local thumbnails from " + Path.GetFileName(languageDirectory) + ".";
+                status = "Loaded " + assets.Count + " fish names from " + Path.GetFileName(languageDirectory) +
+                    "; thumbnails: " + baseThumbnailCount + " base, " + variantThumbnailCount +
+                    " variant fallback, " + missingThumbnailCount + " unavailable.";
                 return assets;
             }
             catch (Exception ex)
@@ -161,6 +175,16 @@ namespace FH_Bingo
             for (int i = 1; i <= count; i++)
                 assets.Add(new FishAsset(i, "Fish " + i, string.Empty, string.Empty));
             return assets;
+        }
+
+        private static string FindVariantTexture(string fishTextureDirectory, int gameId)
+        {
+            for (int variant = 0; variant <= 3; variant++)
+            {
+                string variantPath = Path.Combine(fishTextureDirectory, gameId + "_" + variant + ".png");
+                if (File.Exists(variantPath)) return variantPath;
+            }
+            return string.Empty;
         }
 
         private static string FindLanguageDirectory(string localizationRoot, string requestedLanguage)
