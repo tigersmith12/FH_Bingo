@@ -1,0 +1,86 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>FH_Bingo</AssemblyName>
+    <RootNamespace>FH_Bingo</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <DebugType>none</DebugType>
+    <ResolveAssemblyReferenceIgnoreTargetArchitectureMismatch>true</ResolveAssemblyReferenceIgnoreTargetArchitectureMismatch>
+  </PropertyGroup>
+
+  <!--
+    Auto-detect Fisher Online install path.
+    Order:
+      1. -p:GameInstallPath="..." (command line)
+      2. FH_Bingo_GamePath environment variable
+      3. Known Steam locations
+  -->
+  <PropertyGroup Condition="'$(GameInstallPath)' == '' And '$(FH_Bingo_GamePath)' != ''">
+    <GameInstallPath>$(FH_Bingo_GamePath)</GameInstallPath>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(GameInstallPath)' == '' And Exists('E:\SteamLibrary\steamapps\common\theFisher Online\MelonLoader\Il2CppAssemblies\UnityEngine.CoreModule.dll')">
+    <GameInstallPath>E:\SteamLibrary\steamapps\common\theFisher Online</GameInstallPath>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(GameInstallPath)' == '' And Exists('$(ProgramFiles(x86))\Steam\steamapps\common\theFisher Online\MelonLoader\Il2CppAssemblies\UnityEngine.CoreModule.dll')">
+    <GameInstallPath>$(ProgramFiles(x86))\Steam\steamapps\common\theFisher Online</GameInstallPath>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(GameInstallPath)' == '' And Exists('$(ProgramFiles)\Steam\steamapps\common\theFisher Online\MelonLoader\Il2CppAssemblies\UnityEngine.CoreModule.dll')">
+    <GameInstallPath>$(ProgramFiles)\Steam\steamapps\common\theFisher Online</GameInstallPath>
+  </PropertyGroup>
+
+  <Target Name="CheckGameInstallPath" BeforeTargets="Build">
+    <Error Condition="'$(GameInstallPath)' == ''"
+           Text="Could not auto-detect Fisher Online install path.&#x0a;Set FH_Bingo_GamePath environment variable or pass -p:GameInstallPath=&quot;C:\path\to\theFisher Online&quot;" />
+  </Target>
+
+  <ItemGroup>
+    <!-- Il2Cpp mscorlib -->
+    <Reference Include="Il2Cppmscorlib">
+      <HintPath>$(GameInstallPath)\MelonLoader\Il2CppAssemblies\Il2Cppmscorlib.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+
+    <!-- UnityEngine modules -->
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(GameInstallPath)\MelonLoader\Il2CppAssemblies\UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UI">
+      <HintPath>$(GameInstallPath)\MelonLoader\Il2CppAssemblies\UnityEngine.UI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UIModule">
+      <HintPath>$(GameInstallPath)\MelonLoader\Il2CppAssemblies\UnityEngine.UIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TextRenderingModule">
+      <HintPath>$(GameInstallPath)\MelonLoader\Il2CppAssemblies\UnityEngine.TextRenderingModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.InputLegacyModule">
+      <HintPath>$(GameInstallPath)\MelonLoader\Il2CppAssemblies\UnityEngine.InputLegacyModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+
+    <!-- MelonLoader runtime -->
+    <Reference Include="MelonLoader">
+      <HintPath>$(GameInstallPath)\MelonLoader\net6\MelonLoader.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>$(GameInstallPath)\MelonLoader\net6\0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Il2CppInterop.Runtime">
+      <HintPath>$(GameInstallPath)\MelonLoader\net6\Il2CppInterop.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>
