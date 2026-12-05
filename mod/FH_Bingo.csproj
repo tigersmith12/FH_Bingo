@@ -22,6 +22,12 @@
     <GameInstallPath>$(FH_Bingo_GamePath)</GameInstallPath>
   </PropertyGroup>
 
+  <!-- Nested custom Steam-library layout. -->
+  <PropertyGroup Condition="'$(GameInstallPath)' == '' And Exists('E:\SteamLibrary\steamapps\steamapps\common\theFisher Online\MelonLoader\Il2CppAssemblies\UnityEngine.CoreModule.dll')">
+    <GameInstallPath>E:\SteamLibrary\steamapps\steamapps\common\theFisher Online</GameInstallPath>
+  </PropertyGroup>
+
+  <!-- Standard custom Steam-library layout. -->
   <PropertyGroup Condition="'$(GameInstallPath)' == '' And Exists('E:\SteamLibrary\steamapps\common\theFisher Online\MelonLoader\Il2CppAssemblies\UnityEngine.CoreModule.dll')">
     <GameInstallPath>E:\SteamLibrary\steamapps\common\theFisher Online</GameInstallPath>
   </PropertyGroup>
