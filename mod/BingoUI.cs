@@ -240,7 +240,7 @@ namespace FH_Bingo
                 anchoredPos: Vector2.zero,
                 sizeDelta: new Vector2(540, 600));
 
-            // Title
+            // Title — anchored center-top so it always appears at top of panel
             var title = NewUI("Title", _panel.transform);
             var tTxt = EnsureComponent<Text>(title);
             tTxt.text = "FH Bingo";
@@ -249,10 +249,10 @@ namespace FH_Bingo
             tTxt.alignment = TextAnchor.MiddleCenter;
             tTxt.color = TextColor;
             SetRect(title,
-                anchorMin: new Vector2(0, 1),
-                anchorMax: new Vector2(1, 1),
-                offsetMin: new Vector2(0, 12),
-                offsetMax: new Vector2(0, -(12 + 34)));
+                anchorMin: new Vector2(0.5f, 1),
+                anchorMax: new Vector2(0.5f, 1),
+                anchoredPos: new Vector2(0, -22),
+                sizeDelta: new Vector2(400, 40));
 
             // Grid with cells
             var gridGo = NewUI("Grid", _panel.transform);
