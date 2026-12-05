@@ -9,7 +9,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-Write-Host "=== FH_BingoMod Build & Deploy ===" -ForegroundColor Cyan
+Write-Host "=== FH Bingo Build & Deploy ===" -ForegroundColor Cyan
 Write-Host "Branch: $Branch" -ForegroundColor Gray
 Write-Host "Game path: $GameInstallPath" -ForegroundColor Gray
 Write-Host ""
@@ -21,12 +21,12 @@ if ($LASTEXITCODE -ne 0) { throw "git pull failed" }
 
 # 2. Build
 Write-Host "`n[2/3] dotnet build ..." -ForegroundColor Yellow
-dotnet build mod/FH_BingoMod.csproj -c Release -p:GameInstallPath="$GameInstallPath"
+dotnet build mod/FH_Bingo.csproj -c Release -p:GameInstallPath="$GameInstallPath"
 if ($LASTEXITCODE -ne 0) { throw "dotnet build failed" }
 
 # 3. Copy DLL to game Mods folder
-$dllSrc = Join-Path -Path "mod/bin/Release/net6.0" -ChildPath "FH_BingoMod.dll"
-$dllDst = Join-Path -Path $GameInstallPath -ChildPath "Mods/FH_BingoMod.dll"
+$dllSrc = Join-Path -Path "mod/bin/Release/net6.0" -ChildPath "FH_Bingo.dll"
+$dllDst = Join-Path -Path $GameInstallPath -ChildPath "Mods/FH_Bingo.dll"
 
 if (-not (Test-Path $dllSrc)) {
     throw "Built DLL not found at: $dllSrc"
