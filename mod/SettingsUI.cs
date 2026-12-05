@@ -7,102 +7,100 @@ using UnityEngine.UI;
 namespace FH_Bingo
 {
     /// <summary>
-    /// View for a single setting control.
-    /// </summary>
-    class ControlView
-    {
-        public GameObject Go;
-        public Image Background;
-        public Text Label;
-    }
-
-    /// <summary>
-    /// In-game settings popup opened from the cog wheel button.
-    /// All values persist to fh_bingo_mod_settings.json.
+    /// Compact in-game settings dialog. It exposes only settings that currently
+    /// affect the overlay, instead of presenting unfinished data-source options
+    /// as if they already worked.
     /// </summary>
     public class SettingsUI
     {
+        private static readonly int[] GridSizes = { 3, 4, 5, 6, 7 };
+        private static readonly float[] CardScales = { 0.80f, 1.00f, 1.20f };
+
         private GameObject _root;
         private Canvas _canvas;
-        private bool _visible = false;
+        private bool _visible;
+        private bool _created;
+        private readonly BingoMod _mod;
+        private readonly ModSettings _settings;
+        private readonly Font _font;
 
-        private BingoMod _mod;
-        private ModSettings _settings = new ModSettings();
-        private Font _font;
-        private bool _createdRoot = false;
-
-        // Control state (synced from/to settings)
-        private int _scopeIdx;
-        private int _sizeIdx;
-        private int _languageIdx;
-        private bool _includeLatin;
-        private bool _hideImages;
-
-        // Dropdown popup state — one popup at a time
-        private GameObject _dropdownPopup = null;
-
-        // Clickables registered for EventSystem raycast polling
+        private int _sizeIndex;
+        private int _scaleIndex;
         private readonly List<(GameObject go, Action onClick)> _clickables = new();
+        private readonly List<Action> _refreshLabels = new();
 
-        // Cog wheel button (always visible, separate from hidden settings root)
-        private GameObject _cogButton;
+        private static readonly Color Overlay = new Color(0f, 0f, 0f, 0.72f);
+        private static readonly Color Panel = new Color(0.07f, 0.09f, 0.12f, 0.99f);
+        private static readonly Color Border = new Color(0.86f, 0.69f, 0.20f, 1f);
+        private static readonly Color Primary = new Color(0.16f, 0.43f, 0.75f, 1f);
+        private static readonly Color Secondary = new Color(0.19f, 0.25f, 0.32f, 1f);
+        private static readonly Color Row = new Color(0.12f, 0.16f, 0.21f, 1f);
+        private static readonly Color TextMuted = new Color(0.68f, 0.74f, 0.80f, 1f);
 
         public SettingsUI(BingoMod mod, ModSettings settings)
         {
             _mod = mod;
             _settings = settings;
-            _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            if (_font == null) _font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-
-            // Settings panel — starts hidden
-            _root = new GameObject("FH_Bingo_Settings");
-            EnsureComponent<RectTransform>(_root);
-            UnityEngine.Object.DontDestroyOnLoad(_root);
-            _root.SetActive(false);
-
-            // CreateRoot() is deferred to first toggle — lazy UI creation.
-            // CreateCogButton() builds the always-visible cog button now.
-            CreateCogButton();
+            _font = GetFont();
+            CreateHostRoot();
         }
 
         private static T EnsureComponent<T>(GameObject go) where T : Component
         {
-            var comp = go.GetComponent<T>();
-            if (comp == null) comp = go.AddComponent<T>();
-            return comp;
+            var component = go.GetComponent<T>();
+            if (component == null) component = go.AddComponent<T>();
+            return component;
+        }
+
+        private void CreateHostRoot()
+        {
+            _root = new GameObject("FH_Bingo_Settings");
+            EnsureComponent<RectTransform>(_root);
+            UnityEngine.Object.DontDestroyOnLoad(_root);
+            _root.SetActive(false);
         }
 
         // ------------------------------------------------------------------
         // Public API
         // ------------------------------------------------------------------
 
+        public bool IsVisible => _visible;
+
         public void ToggleVisible()
         {
-            _visible = !_visible;
-            if (_root != null) _root.SetActive(_visible);
-            if (_visible)
-            {
-                // Lazy: build the settings UI on first open.
-                if (!_createdRoot) { try { CreateRoot(); } catch (Exception ex) { UnityEngine.Debug.LogError("[FH Bingo] SettingsUI.CreateRoot failed: " + ex); throw; } _createdRoot = true; }
-                SyncFromSettings();
-            }
+            SetVisible(!_visible);
         }
 
-        public bool IsVisible => _visible;
+        public void SetVisible(bool visible)
+        {
+            if (visible)
+            {
+                SyncFromSettings();
+                EnsureCreated();
+                RefreshControls();
+            }
+
+            _visible = visible;
+            if (_root != null) _root.SetActive(_visible);
+        }
 
         public void DestroyRoot()
         {
-            if (_root != null) { UnityEngine.Object.Destroy(_root); _root = null; }
-            if (_cogButton != null) { UnityEngine.Object.Destroy(_cogButton); _cogButton = null; }
+            if (_root != null) UnityEngine.Object.Destroy(_root);
+            _root = null;
+            _created = false;
+            _visible = false;
+            _clickables.Clear();
+            _refreshLabels.Clear();
         }
 
         /// <summary>
-        /// Poll for mouse clicks via EventSystem raycast.
-        /// Called from BingoMod.OnUpdate.
+        /// Dispatches clicks to settings controls while the dialog is open.
+        /// BingoMod deliberately does not pass that click through to the card.
         /// </summary>
         public void CheckClicks()
         {
-            if (!Input.GetMouseButtonDown(0)) return;
+            if (!_visible || !Input.GetMouseButtonDown(0)) return;
             if (EventSystem.current == null) return;
 
             var pointerData = new PointerEventData(EventSystem.current);
@@ -112,408 +110,304 @@ namespace FH_Bingo
 
             foreach (var result in results)
             {
-                var go = result.gameObject;
-                while (go != null)
+                var current = result.gameObject;
+                while (current != null)
                 {
                     foreach (var pair in _clickables)
                     {
-                        if (go == pair.go)
+                        if (current == pair.go)
                         {
                             pair.onClick?.Invoke();
                             return;
                         }
                     }
-                    go = go.transform.parent?.gameObject;
+                    current = current.transform.parent?.gameObject;
                 }
             }
-
-            // Click outside dropdown → close it
-            if (_dropdownPopup != null)
-            {
-                UnityEngine.Object.Destroy(_dropdownPopup);
-                _dropdownPopup = null;
-            }
-        }
-
-        public void RegisterClickable(GameObject go, Action onClick)
-        {
-            _clickables.Add((go, onClick));
         }
 
         // ------------------------------------------------------------------
-        // Settings sync
+        // Setting state
         // ------------------------------------------------------------------
 
         private void SyncFromSettings()
         {
-            _scopeIdx = (int)_settings.ScopeKind;
-            _sizeIdx = Array.IndexOf(new[] { 3, 4, 5, 6, 7 }, _settings.Size);
-            if (_sizeIdx < 0) _sizeIdx = 2;
-            _languageIdx = _settings.PreferLatin ? 1 : 0;
-            _includeLatin = _settings.PreferLatin;
-            _hideImages = _settings.HideImages;
+            _sizeIndex = Array.IndexOf(GridSizes, _settings.Size);
+            if (_sizeIndex < 0) _sizeIndex = Array.IndexOf(GridSizes, 5);
+            _scaleIndex = ClosestScaleIndex(_settings.CardScale);
         }
 
         private void SyncToSettings()
         {
-            var scopeOptions = new CardScope[] { CardScope.Map, CardScope.Global };
-            _settings.ScopeKind = scopeOptions[Mathf.Clamp(_scopeIdx, 0, 1)];
+            _settings.Size = GridSizes[Mathf.Clamp(_sizeIndex, 0, GridSizes.Length - 1)];
+            _settings.CardScale = CardScales[Mathf.Clamp(_scaleIndex, 0, CardScales.Length - 1)];
+        }
 
-            var sizes = new[] { 3, 4, 5, 6, 7 };
-            _settings.Size = sizes[Mathf.Clamp(_sizeIdx, 0, sizes.Length - 1)];
+        private static int ClosestScaleIndex(float scale)
+        {
+            int closest = 0;
+            float closestDistance = Mathf.Abs(scale - CardScales[0]);
+            for (int i = 1; i < CardScales.Length; i++)
+            {
+                float distance = Mathf.Abs(scale - CardScales[i]);
+                if (distance < closestDistance)
+                {
+                    closest = i;
+                    closestDistance = distance;
+                }
+            }
+            return closest;
+        }
 
-            _settings.PreferLatin = _includeLatin;
-            _settings.HideImages = _hideImages;
+        private void CycleGridSize()
+        {
+            _sizeIndex = (_sizeIndex + 1) % GridSizes.Length;
+            RefreshControls();
+        }
+
+        private void CycleCardScale()
+        {
+            _scaleIndex = (_scaleIndex + 1) % CardScales.Length;
+            RefreshControls();
+        }
+
+        private void ResetAppearance()
+        {
+            _sizeIndex = Array.IndexOf(GridSizes, 5);
+            _scaleIndex = Array.IndexOf(CardScales, 1.00f);
+            RefreshControls();
+        }
+
+        private void Save()
+        {
+            int oldSize = _settings.Size;
+            SyncToSettings();
+            _mod.SaveSettings();
+
+            // Changing only visual scale must not wipe progress. A changed grid
+            // size needs a fresh card because its number of cells changed.
+            _mod.ApplySettings(oldSize != _settings.Size);
+            SetVisible(false);
+        }
+
+        private void RefreshControls()
+        {
+            foreach (var refresh in _refreshLabels) refresh?.Invoke();
         }
 
         // ------------------------------------------------------------------
         // UI construction
         // ------------------------------------------------------------------
 
-        private void CreateRoot()
+        private void EnsureCreated()
         {
-            // Canvas
+            if (_created) return;
+            if (_root == null) CreateHostRoot();
+
             _canvas = EnsureComponent<Canvas>(_root);
             _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             _canvas.sortingOrder = 300;
             EnsureComponent<GraphicRaycaster>(_root);
 
-            // Dim background
-            var bg = NewUI("Background", _root.transform);
-            var bgImg = EnsureComponent<Image>(bg);
-            bgImg.color = new Color(0, 0, 0, 0.65f);
-            SetRect(bg,
-                anchorMin: Vector2.zero, anchorMax: Vector2.one,
-                offsetMin: Vector2.zero, offsetMax: Vector2.zero);
+            CreateContent();
+            _created = true;
+        }
 
-            // Panel — centered
+        private void CreateContent()
+        {
+            var dimmer = NewUI("Dimmer", _root.transform);
+            AddImage(dimmer, Overlay, true);
+            SetRect(dimmer,
+                anchorMin: Vector2.zero,
+                anchorMax: Vector2.one,
+                offsetMin: Vector2.zero,
+                offsetMax: Vector2.zero);
+
+            var border = NewUI("Border", _root.transform);
+            AddImage(border, Border, false);
+            SetRect(border,
+                anchorMin: new Vector2(0.5f, 0.5f),
+                anchorMax: new Vector2(0.5f, 0.5f),
+                anchoredPos: Vector2.zero,
+                sizeDelta: new Vector2(506f, 426f));
+
             var panel = NewUI("Panel", _root.transform);
-            var pImg = EnsureComponent<Image>(panel);
-            pImg.color = new Color(0.10f, 0.13f, 0.16f, 0.98f);
+            AddImage(panel, Panel, false);
             SetRect(panel,
                 anchorMin: new Vector2(0.5f, 0.5f),
                 anchorMax: new Vector2(0.5f, 0.5f),
                 anchoredPos: Vector2.zero,
-                sizeDelta: new Vector2(480, 520));
+                sizeDelta: new Vector2(500f, 420f));
 
-            var layout = NewUI("Layout", panel.transform);
-            var vl = EnsureComponent<VerticalLayoutGroup>(layout);
-            vl.childAlignment = TextAnchor.MiddleCenter;
-            vl.childForceExpandWidth = true;
-            vl.childForceExpandHeight = false;
-            vl.padding = new RectOffset(30, 30, 30, 30);
-            vl.spacing = 10;
-            SetRect(layout,
-                anchorMin: Vector2.zero, anchorMax: Vector2.one,
-                offsetMin: Vector2.zero, offsetMax: Vector2.zero);
+            var title = NewText("Title", panel.transform, "CARD SETTINGS", 21, new Color(1f, 0.88f, 0.52f, 1f), TextAnchor.MiddleCenter);
+            title.fontStyle = FontStyle.Bold;
+            SetRect(title.gameObject,
+                anchorMin: new Vector2(0.5f, 1f),
+                anchorMax: new Vector2(0.5f, 1f),
+                anchoredPos: new Vector2(0f, -30f),
+                sizeDelta: new Vector2(340f, 28f));
 
-            // Title
-            var titleGo = NewUI("Title", layout.transform);
-            var tTxt = EnsureComponent<Text>(titleGo);
-            tTxt.text = "FH Bingo Settings";
-            tTxt.font = _font;
-            tTxt.fontSize = 22;
-            tTxt.alignment = TextAnchor.MiddleCenter;
-            tTxt.color = Color.white;
-            SetRect(titleGo, sizeDelta: new Vector2(420, 36));
+            var subtitle = NewText("Subtitle", panel.transform, "Choose a size and a comfortable on-screen scale.", 12, TextMuted, TextAnchor.MiddleCenter);
+            SetRect(subtitle.gameObject,
+                anchorMin: new Vector2(0.5f, 1f),
+                anchorMax: new Vector2(0.5f, 1f),
+                anchoredPos: new Vector2(0f, -56f),
+                sizeDelta: new Vector2(430f, 18f));
 
-            void AddField(string labelText, GameObject control)
-            {
-                var row = NewUI("Row", layout.transform);
-                var rl = EnsureComponent<HorizontalLayoutGroup>(row);
-                rl.childAlignment = TextAnchor.MiddleLeft;
-                rl.childForceExpandWidth = true;
-                rl.childForceExpandHeight = false;
-                rl.spacing = 10;
-                SetRect(row, sizeDelta: new Vector2(420, 40));
+            var close = CreateButton("Close", panel.transform, "X", Secondary, () => SetVisible(false));
+            SetRect(close,
+                anchorMin: new Vector2(1f, 1f),
+                anchorMax: new Vector2(1f, 1f),
+                anchoredPos: new Vector2(-18f, -18f),
+                sizeDelta: new Vector2(32f, 26f));
 
-                var labGo = NewUI("Label", row.transform);
-                var labTxt = EnsureComponent<Text>(labGo);
-                labTxt.text = labelText;
-                labTxt.font = _font;
-                labTxt.fontSize = 13;
-                labTxt.alignment = TextAnchor.MiddleLeft;
-                labTxt.color = new Color(0.8f, 0.85f, 0.9f);
-                SetRect(labGo, sizeDelta: new Vector2(140, 30));
+            CreateChoiceRow(panel.transform, "Grid size", "How many fish squares appear on each side.", 76f,
+                () => GridSizes[_sizeIndex] + " x " + GridSizes[_sizeIndex], CycleGridSize);
+            CreateChoiceRow(panel.transform, "Card scale", "Cycles between compact, standard, and large.", 18f,
+                ScaleLabel, CycleCardScale);
 
-                control.transform.SetParent(row.transform, false);
-            }
+            var note = NewUI("DataNote", panel.transform);
+            AddImage(note, new Color(0.10f, 0.13f, 0.17f, 1f), false);
+            SetRect(note,
+                anchorMin: new Vector2(0.5f, 0.5f),
+                anchorMax: new Vector2(0.5f, 0.5f),
+                anchoredPos: new Vector2(0f, -68f),
+                sizeDelta: new Vector2(442f, 62f));
 
-            // Map dropdown
-            var mapOpts = new[] { "Single map", "Global (all maps)" };
-            var mapCtrl = MakeDropdown(mapOpts, _scopeIdx,
-                idx => { _scopeIdx = idx; CloseDropdown(); });
-            AddField("Map:", mapCtrl);
+            var noteText = NewText("Text", note.transform,
+                "This version uses the built-in sample fish list. Real Fisher Online names and images will be connected in a later feature pass.",
+                11, TextMuted, TextAnchor.MiddleCenter);
+            noteText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            noteText.verticalOverflow = VerticalWrapMode.Overflow;
+            SetRect(noteText.gameObject,
+                anchorMin: Vector2.zero,
+                anchorMax: Vector2.one,
+                offsetMin: new Vector2(12f, 6f),
+                offsetMax: new Vector2(-12f, -6f));
 
-            // Grid size dropdown
-            var sizeOpts = new[] { "3×3", "4×4", "5×5", "6×6", "7×7" };
-            var sizeCtrl = MakeDropdown(sizeOpts, _sizeIdx,
-                idx => { _sizeIdx = idx; CloseDropdown(); });
-            AddField("Grid size:", sizeCtrl);
+            var buttons = NewUI("Buttons", panel.transform);
+            var layout = EnsureComponent<HorizontalLayoutGroup>(buttons);
+            layout.childAlignment = TextAnchor.MiddleCenter;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = true;
+            layout.spacing = 8f;
+            SetRect(buttons,
+                anchorMin: new Vector2(0.5f, 0.5f),
+                anchorMax: new Vector2(0.5f, 0.5f),
+                anchoredPos: new Vector2(0f, -143f),
+                sizeDelta: new Vector2(442f, 36f));
 
-            // Language dropdown (English / Latin)
-            var langOpts = new[] { "English", "Latin" };
-            var langCtrl = MakeDropdown(langOpts, _languageIdx,
-                idx => { _languageIdx = idx; _includeLatin = (idx == 1); CloseDropdown(); });
-            AddField("Language:", langCtrl);
+            var reset = CreateButton("Reset", buttons.transform, "RESET", Secondary, ResetAppearance);
+            EnsureComponent<LayoutElement>(reset).flexibleWidth = 1f;
+            var cancel = CreateButton("Cancel", buttons.transform, "CANCEL", Secondary, () => SetVisible(false));
+            EnsureComponent<LayoutElement>(cancel).flexibleWidth = 1f;
+            var save = CreateButton("Save", buttons.transform, "SAVE", Primary, Save);
+            EnsureComponent<LayoutElement>(save).flexibleWidth = 1f;
 
-            // Toggle: Show Latin names
-            var latinRow = MakeToggle("Show Latin names", _includeLatin,
-                () => { _includeLatin = !_includeLatin; });
-            AddField("", latinRow);
-
-            // Toggle: Hide fish images
-            var hideRow = MakeToggle("Hide fish images", _hideImages,
-                () => { _hideImages = !_hideImages; });
-            AddField("", hideRow);
-
-            // Spacer
-            var spacer = NewUI("Spacer", layout.transform);
-            SetRect(spacer, sizeDelta: new Vector2(420, 20));
-
-            // Buttons
-            var btnRow = NewUI("ButtonRow", layout.transform);
-            var brl = EnsureComponent<HorizontalLayoutGroup>(btnRow);
-            brl.childAlignment = TextAnchor.MiddleCenter;
-            brl.childForceExpandWidth = true;
-            brl.childForceExpandHeight = false;
-            brl.spacing = 14;
-            SetRect(btnRow, sizeDelta: new Vector2(420, 36));
-
-            var saveBtn = MakeButton("Save", () => { SyncToSettings(); _mod.SaveSettings(); _mod.RebuildCard(); SetVisible(false); });
-            saveBtn.transform.SetParent(btnRow.transform, false);
-
-            var closeBtn = MakeButton("Close", () => SetVisible(false));
-            closeBtn.transform.SetParent(btnRow.transform, false);
+            var hint = NewText("Hint", panel.transform, "Tip: use F1 any time to close the card or this window.", 11, TextMuted, TextAnchor.MiddleCenter);
+            SetRect(hint.gameObject,
+                anchorMin: new Vector2(0.5f, 0.5f),
+                anchorMax: new Vector2(0.5f, 0.5f),
+                anchoredPos: new Vector2(0f, -177f),
+                sizeDelta: new Vector2(442f, 18f));
         }
 
-        // ------------------------------------------------------------------
-        // Cog wheel button (always visible top-right)
-        // ------------------------------------------------------------------
-
-        private void CreateCogButton()
+        private void CreateChoiceRow(Transform parent, string label, string description, float y, Func<string> value, Action onClick)
         {
-            // Dedicated always-active canvas so the cog renders even when the
-            // settings panel root is inactive. UI Image/Text only render under a Canvas.
-            var cogCanvas = new GameObject("FH_Bingo_CogCanvas");
-            var canvas = cogCanvas.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 400; // above the card UI
-            cogCanvas.AddComponent<GraphicRaycaster>();
-            UnityEngine.Object.DontDestroyOnLoad(cogCanvas);
+            var row = NewUI(label.Replace(" ", "") + "Row", parent);
+            AddImage(row, Row, false);
+            SetRect(row,
+                anchorMin: new Vector2(0.5f, 0.5f),
+                anchorMax: new Vector2(0.5f, 0.5f),
+                anchoredPos: new Vector2(0f, y),
+                sizeDelta: new Vector2(442f, 50f));
 
-            var go = new GameObject("FH_Bingo_CogButton");
-            go.transform.SetParent(cogCanvas.transform, false);
-            EnsureComponent<RectTransform>(go);
-            UnityEngine.Object.DontDestroyOnLoad(go);
+            var labelText = NewText("Label", row.transform, label, 14, Color.white, TextAnchor.MiddleLeft);
+            labelText.fontStyle = FontStyle.Bold;
+            SetRect(labelText.gameObject,
+                anchorMin: new Vector2(0f, 1f),
+                anchorMax: new Vector2(0f, 1f),
+                anchoredPos: new Vector2(14f, -15f),
+                sizeDelta: new Vector2(210f, 20f));
 
-            var rt = go.GetComponent<RectTransform>();
-            rt.anchorMin = new Vector2(1, 1);
-            rt.anchorMax = new Vector2(1, 1);
-            rt.pivot = new Vector2(1, 1);
-            rt.anchoredPosition = new Vector2(-20, -20);
-            rt.sizeDelta = new Vector2(44, 44);
+            var descriptionText = NewText("Description", row.transform, description, 10, TextMuted, TextAnchor.MiddleLeft);
+            SetRect(descriptionText.gameObject,
+                anchorMin: new Vector2(0f, 0f),
+                anchorMax: new Vector2(0f, 0f),
+                anchoredPos: new Vector2(14f, 12f),
+                sizeDelta: new Vector2(250f, 18f));
 
-            var img = EnsureComponent<Image>(go);
-            img.color = new Color(0.2f, 0.45f, 0.8f, 1f);
+            var choice = CreateButton("Choice", row.transform, value(), Primary, onClick);
+            SetRect(choice,
+                anchorMin: new Vector2(1f, 0.5f),
+                anchorMax: new Vector2(1f, 0.5f),
+                anchoredPos: new Vector2(-12f, 0f),
+                sizeDelta: new Vector2(142f, 32f));
 
-            var txtGo = NewUI("CogText", go.transform);
-            var txt = EnsureComponent<Text>(txtGo);
-            txt.text = "⚙";
-            txt.font = _font;
-            txt.fontSize = 24;
-            txt.alignment = TextAnchor.MiddleCenter;
-            txt.color = Color.white;
-            SetRect(txtGo,
-                anchorMin: Vector2.zero, anchorMax: Vector2.one,
-                offsetMin: Vector2.zero, offsetMax: Vector2.zero);
-
-            RegisterClickable(go, () => ToggleVisible());
-            _cogButton = go;
-        }
-
-        // ------------------------------------------------------------------
-        // Dropdown control
-        // ------------------------------------------------------------------
-
-        private GameObject MakeDropdown(string[] options, int selectedIndex, Action<int> onSelect)
-        {
-            var container = NewUI("DropdownContainer");
-            EnsureComponent<VerticalLayoutGroup>(container);
-            var crt = container.GetComponent<RectTransform>();
-            crt.sizeDelta = new Vector2(260, 32);
-
-            // Value button
-            var btn = NewUI("Button", container.transform);
-            var bImg = EnsureComponent<Image>(btn);
-            bImg.color = new Color(0.18f, 0.21f, 0.25f, 1f);
-            SetRect(btn, sizeDelta: new Vector2(260, 32));
-            EnsureComponent<LayoutElement>(btn);
-
-            var txtGo = NewUI("Text", btn.transform);
-            var txt = EnsureComponent<Text>(txtGo);
-            txt.text = options[Mathf.Clamp(selectedIndex, 0, options.Length - 1)];
-            txt.font = _font;
-            txt.fontSize = 14;
-            txt.alignment = TextAnchor.MiddleLeft;
-            txt.color = Color.white;
-            SetRect(txtGo,
-                anchorMin: Vector2.zero, anchorMax: Vector2.one,
-                offsetMin: new Vector2(8, 0), offsetMax: new Vector2(-8, 0));
-
-            // Popup panel (starts hidden)
-            var popup = NewUI("Popup", container.transform);
-            var pImg = EnsureComponent<Image>(popup);
-            pImg.color = new Color(0.15f, 0.18f, 0.22f, 1f);
-            var pv = EnsureComponent<VerticalLayoutGroup>(popup);
-            pv.childAlignment = TextAnchor.MiddleLeft;
-            pv.childForceExpandWidth = true;
-            pv.childForceExpandHeight = false;
-            pv.spacing = 0;
-            pv.padding = new RectOffset(0, 0, 2, 2);
-            SetRect(popup, sizeDelta: new Vector2(260, 0));
-            popup.SetActive(false);
-
-            for (int i = 0; i < options.Length; i++)
+            // The settings canvas is built while its root is inactive, so ask
+            // Unity to search inactive children as well.
+            var choiceText = choice.GetComponentInChildren<Text>(true);
+            _refreshLabels.Add(() =>
             {
-                int optIdx = i;
-                var optGo = NewUI("Option", popup.transform);
-                var oImg = EnsureComponent<Image>(optGo);
-                oImg.color = (i == selectedIndex) ? new Color(0.2f, 0.45f, 0.8f, 1f) : new Color(0.18f, 0.21f, 0.25f, 1f);
-                SetRect(optGo, sizeDelta: new Vector2(260, 28));
-                EnsureComponent<LayoutElement>(optGo);
-
-                var optTxtGo = NewUI("Text", optGo.transform);
-                var oTxt = EnsureComponent<Text>(optTxtGo);
-                oTxt.text = options[i];
-                oTxt.font = _font;
-                oTxt.fontSize = 14;
-                oTxt.alignment = TextAnchor.MiddleLeft;
-                oTxt.color = Color.white;
-                SetRect(optTxtGo,
-                    anchorMin: Vector2.zero, anchorMax: Vector2.one,
-                    offsetMin: new Vector2(8, 0), offsetMax: new Vector2(-8, 0));
-
-                RegisterClickable(optGo, () =>
-                {
-                    txt.text = options[optIdx];
-                    onSelect(optIdx);
-                    if (_dropdownPopup != null)
-                    {
-                        UnityEngine.Object.Destroy(_dropdownPopup);
-                        _dropdownPopup = null;
-                    }
-                });
-            }
-
-            RegisterClickable(btn, () =>
-            {
-                if (_dropdownPopup != null)
-                {
-                    UnityEngine.Object.Destroy(_dropdownPopup);
-                    _dropdownPopup = null;
-                }
-                else
-                {
-                    _dropdownPopup = popup;
-                    popup.SetActive(true);
-                }
+                if (choiceText != null) choiceText.text = value();
             });
-
-            return container;
         }
 
-        // ------------------------------------------------------------------
-        // Toggle control
-        // ------------------------------------------------------------------
-
-        private GameObject MakeToggle(string label, bool isOn, Action onClick)
+        private string ScaleLabel()
         {
-            var row = NewUI("ToggleRow");
-            var rl = EnsureComponent<HorizontalLayoutGroup>(row);
-            rl.childAlignment = TextAnchor.MiddleLeft;
-            rl.childForceExpandWidth = true;
-            rl.childForceExpandHeight = false;
-            rl.spacing = 8;
-            SetRect(row, sizeDelta: new Vector2(260, 30));
-
-            var bgGo = NewUI("Bg", row.transform);
-            var bImg = EnsureComponent<Image>(bgGo);
-            bImg.color = isOn ? new Color(0.2f, 0.45f, 0.8f, 1f) : new Color(0.15f, 0.18f, 0.22f, 1f);
-            SetRect(bgGo, sizeDelta: new Vector2(24, 24));
-            EnsureComponent<LayoutElement>(bgGo);
-
-            var checkGo = NewUI("Check", bgGo.transform);
-            var cTxt = EnsureComponent<Text>(checkGo);
-            cTxt.text = isOn ? "✓" : "✗";
-            cTxt.font = _font;
-            cTxt.fontSize = 14;
-            cTxt.alignment = TextAnchor.MiddleCenter;
-            cTxt.color = Color.white;
-            SetRect(checkGo,
-                anchorMin: Vector2.zero, anchorMax: Vector2.one,
-                offsetMin: Vector2.zero, offsetMax: Vector2.zero);
-
-            var labGo = NewUI("Label", row.transform);
-            var lTxt = EnsureComponent<Text>(labGo);
-            lTxt.text = label;
-            lTxt.font = _font;
-            lTxt.fontSize = 13;
-            lTxt.alignment = TextAnchor.MiddleLeft;
-            lTxt.color = Color.white;
-            SetRect(labGo, sizeDelta: new Vector2(200, 30));
-
-            RegisterClickable(bgGo, onClick);
-            RegisterClickable(labGo, onClick);
-            return row;
-        }
-
-        // ------------------------------------------------------------------
-        // Button control
-        // ------------------------------------------------------------------
-
-        private GameObject MakeButton(string text, Action onClick)
-        {
-            var go = NewUI("Button");
-            var bImg = EnsureComponent<Image>(go);
-            bImg.color = new Color(0.2f, 0.45f, 0.8f, 1f);
-            SetRect(go, sizeDelta: new Vector2(130, 32));
-            EnsureComponent<LayoutElement>(go);
-
-            var txtGo = NewUI("Text", go.transform);
-            var txt = EnsureComponent<Text>(txtGo);
-            txt.text = text;
-            txt.font = _font;
-            txt.fontSize = 13;
-            txt.alignment = TextAnchor.MiddleCenter;
-            txt.color = Color.white;
-            SetRect(txtGo,
-                anchorMin: Vector2.zero, anchorMax: Vector2.one,
-                offsetMin: Vector2.zero, offsetMax: Vector2.zero);
-
-            RegisterClickable(go, onClick);
-            return go;
-        }
-
-        // ------------------------------------------------------------------
-        // Helpers
-        // ------------------------------------------------------------------
-
-        private void CloseDropdown()
-        {
-            if (_dropdownPopup != null)
+            switch (_scaleIndex)
             {
-                UnityEngine.Object.Destroy(_dropdownPopup);
-                _dropdownPopup = null;
+                case 0: return "80%  COMPACT";
+                case 2: return "120%  LARGE";
+                default: return "100%  STANDARD";
             }
+        }
+
+        // ------------------------------------------------------------------
+        // UI helpers
+        // ------------------------------------------------------------------
+
+        private GameObject CreateButton(string name, Transform parent, string label, Color colour, Action onClick)
+        {
+            var button = NewUI(name, parent);
+            AddImage(button, colour, true);
+            var text = NewText("Text", button.transform, label, 11, Color.white, TextAnchor.MiddleCenter);
+            text.fontStyle = FontStyle.Bold;
+            SetRect(text.gameObject,
+                anchorMin: Vector2.zero,
+                anchorMax: Vector2.one,
+                offsetMin: new Vector2(4f, 0f),
+                offsetMax: new Vector2(-4f, 0f));
+            _clickables.Add((button, onClick));
+            return button;
+        }
+
+        private static Image AddImage(GameObject go, Color colour, bool raycastTarget)
+        {
+            var image = EnsureComponent<Image>(go);
+            image.color = colour;
+            image.raycastTarget = raycastTarget;
+            return image;
+        }
+
+        private Text NewText(string name, Transform parent, string value, int fontSize, Color colour, TextAnchor alignment)
+        {
+            var go = NewUI(name, parent);
+            var text = EnsureComponent<Text>(go);
+            text.text = value;
+            text.font = _font;
+            text.fontSize = fontSize;
+            text.alignment = alignment;
+            text.color = colour;
+            text.raycastTarget = false;
+            return text;
         }
 
         private static GameObject NewUI(string name, Transform parent = null)
         {
             var go = new GameObject(name);
             EnsureComponent<RectTransform>(go);
-            if (parent != null)
-                go.transform.SetParent(parent, false);
+            if (parent != null) go.transform.SetParent(parent, false);
             return go;
         }
 
@@ -522,13 +416,28 @@ namespace FH_Bingo
             Vector2? anchoredPos = null, Vector2? sizeDelta = null,
             Vector2? offsetMin = null, Vector2? offsetMax = null)
         {
-            var rt = go.GetComponent<RectTransform>();
-            if (anchorMin.HasValue) rt.anchorMin = anchorMin.Value;
-            if (anchorMax.HasValue) rt.anchorMax = anchorMax.Value;
-            if (anchoredPos.HasValue) rt.anchoredPosition = anchoredPos.Value;
-            if (sizeDelta.HasValue) rt.sizeDelta = sizeDelta.Value;
-            if (offsetMin.HasValue) rt.offsetMin = offsetMin.Value;
-            if (offsetMax.HasValue) rt.offsetMax = offsetMax.Value;
+            var rect = go.GetComponent<RectTransform>();
+            if (anchorMin.HasValue) rect.anchorMin = anchorMin.Value;
+            if (anchorMax.HasValue) rect.anchorMax = anchorMax.Value;
+            if (anchoredPos.HasValue) rect.anchoredPosition = anchoredPos.Value;
+            if (sizeDelta.HasValue) rect.sizeDelta = sizeDelta.Value;
+            if (offsetMin.HasValue) rect.offsetMin = offsetMin.Value;
+            if (offsetMax.HasValue) rect.offsetMax = offsetMax.Value;
+        }
+
+        private static Font GetFont()
+        {
+            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (font != null) return font;
+
+            font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            if (font != null) return font;
+
+            var fonts = Resources.FindObjectsOfTypeAll<Font>();
+            if (fonts.Length > 0) return fonts[0];
+
+            UnityEngine.Debug.LogWarning("[FH Bingo] No built-in font found; settings text may not render.");
+            return null;
         }
     }
 }

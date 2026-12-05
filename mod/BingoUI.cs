@@ -7,114 +7,132 @@ using UnityEngine.UI;
 namespace FH_Bingo
 {
     /// <summary>
-    /// View for a single bingo cell.
-    /// Holds references to Unity UI components so we can update colors
-    /// without destroying and rebuilding the card on every click.
+    /// View references for a visible bingo cell. Keeping these lets the card
+    /// refresh colours and labels without rebuilding after every click.
     /// </summary>
     class CellView
     {
-        public GameObject Go;
-        public Button Button;
         public Image Background;
         public Text Label;
+        public Text Mark;
     }
 
     /// <summary>
-    /// Unity UI overlay for the bingo card.
-    /// Canvas is created once and reused. Cell clicks are detected via
-    /// EventSystem raycast polling (UnityAction/lambdas do not work under
-    /// this IL2CPP version — see CS1660/CS1503 errors above).
+    /// Unity overlay for the bingo card. The overlay is deliberately built from
+    /// Unity's built-in UI pieces so it does not need any external assets.
     /// </summary>
     public class BingoUI
     {
-        private const int CellSize = 100;
-        private const int HeaderHeight = 34;
-        private const int Spacing = 4;
-        private const int Pad = 16;
+        private const float RequestedCellSize = 100f;
+        private const float PanelPadding = 24f;
+        private const float HeaderAreaHeight = 96f;
+        private const float ActionRowHeight = 36f;
+        private const float FooterHeight = 18f;
+        private const float PanelChromeHeight = 190f;
 
         private GameObject _root;
+        private GameObject _content;
         private Canvas _canvas;
-        private bool _visible = false;
-        private bool _created = false;
+        private bool _visible;
+        private bool _created;
 
         private BingoCard _card;
         private Action<int> _onCellClick;
+        private Action _onClearMarksClick;
+        private Action _onSettingsClick;
 
-        // Settings
-        private bool _useLatin = false;
-        private bool _hideImages = false;
+        // Appearance settings. Fish images and localized names are not loaded
+        // yet, but these values are retained so that feature can be added later
+        // without changing the settings file format.
+        private bool _useLatin;
+        private bool _hideImages;
         private float _cardScale = 1.0f;
 
-        // Scaled cell size (set in CreateRoot)
-        private float _cellSize = 100f;
+        private int _renderedSize = -1;
+        private float _renderedScale = -1f;
+        private float _cellSize;
 
-        private GameObject _panel;
-        private GridLayoutGroup _grid;
         private readonly List<CellView> _cellViews = new();
-
-        // Clickables registered for EventSystem raycast polling
         private readonly List<(GameObject go, Action onClick)> _clickables = new();
 
-        // Colors
-        private static readonly Color PanelBg = new Color(0.08f, 0.10f, 0.13f, 1f);
-        private static readonly Color CellEmpty = new Color(0.12f, 0.15f, 0.18f, 1f);
-        private static readonly Color CellFree = new Color(0.20f, 0.45f, 0.80f, 1f);   // blue
-        private static readonly Color CellMarked = new Color(0.14f, 0.53f, 0.21f, 1f);  // green
-        private static readonly Color LineComplete = new Color(0.90f, 0.80f, 0.10f, 0.35f); // gold tint
-        private static readonly Color TextColor = Color.white;
-        private static readonly Color TextMarked = new Color(0.7f, 0.7f, 0.7f, 1f);
+        private Text _progressLabel;
+        private Text _statusLabel;
+        private Image _clearButtonBackground;
+
+        private static readonly Color PanelBackground = new Color(0.055f, 0.075f, 0.10f, 0.98f);
+        private static readonly Color PanelBorder = new Color(0.86f, 0.69f, 0.20f, 1f);
+        private static readonly Color HeaderText = new Color(1f, 0.88f, 0.52f, 1f);
+        private static readonly Color MutedText = new Color(0.66f, 0.73f, 0.80f, 1f);
+        private static readonly Color CellEmpty = new Color(0.12f, 0.16f, 0.21f, 1f);
+        private static readonly Color CellFree = new Color(0.13f, 0.36f, 0.65f, 1f);
+        private static readonly Color CellMarked = new Color(0.12f, 0.52f, 0.28f, 1f);
+        private static readonly Color LineComplete = new Color(0.82f, 0.59f, 0.10f, 1f);
+        private static readonly Color PrimaryButton = new Color(0.16f, 0.43f, 0.75f, 1f);
+        private static readonly Color SecondaryButton = new Color(0.19f, 0.25f, 0.32f, 1f);
+        private static readonly Color DisabledButton = new Color(0.13f, 0.17f, 0.21f, 1f);
 
         public BingoUI()
+        {
+            CreateHostRoot();
+        }
+
+        /// <summary>
+        /// The game uses IL2CPP, so always look for an existing component before
+        /// adding one. This avoids duplicate UI components across scene changes.
+        /// </summary>
+        private static T EnsureComponent<T>(GameObject go) where T : Component
+        {
+            var component = go.GetComponent<T>();
+            if (component == null) component = go.AddComponent<T>();
+            return component;
+        }
+
+        private void CreateHostRoot()
         {
             _root = new GameObject("FH_Bingo_Overlay");
             EnsureComponent<RectTransform>(_root);
             UnityEngine.Object.DontDestroyOnLoad(_root);
-
-            // UI is created lazily — do NOT call CreateRoot() here.
-            // BingoMod calls EnsureCreated() on first F1 press.
-            SetVisible(false);
-        }
-
-        // ------------------------------------------------------------------
-        // IL2CPP-safe component helper: GetComponent first, then AddComponent.
-        // AddComponent<T>() can return null in IL2CPP if the type isn't
-        // registered, so we always try GetComponent first.
-        // ------------------------------------------------------------------
-        private static T EnsureComponent<T>(GameObject go) where T : Component
-        {
-            var comp = go.GetComponent<T>();
-            if (comp == null) comp = go.AddComponent<T>();
-            return comp;
+            _root.SetActive(false);
         }
 
         // ------------------------------------------------------------------
         // Public API
         // ------------------------------------------------------------------
 
-        public void SetCard(BingoCard card) => _card = card;
+        public void SetCard(BingoCard card)
+        {
+            _card = card;
+            if (_created) UpdateCard(card);
+        }
 
         public void SetCellClickHandler(Action<int> onCellClick) => _onCellClick = onCellClick;
 
+        public void SetClearMarksHandler(Action onClearMarksClick) => _onClearMarksClick = onClearMarksClick;
+
+        public void SetSettingsClickHandler(Action onSettingsClick) => _onSettingsClick = onSettingsClick;
+
         /// <summary>
-        /// Apply settings from SettingsUI. Rebuilds the card if scale changed.
+        /// Applies appearance settings. A scale change rebuilds only the visual
+        /// layout; it does not replace the card or erase marked squares.
         /// </summary>
         public void SetSettings(bool useLatin, bool hideImages, float cardScale)
         {
             _useLatin = useLatin;
             _hideImages = hideImages;
-            _cardScale = Mathf.Clamp(cardScale, 0.5f, 2.0f);
-            UpdateCard(_card);
+            _cardScale = Mathf.Clamp(cardScale, 0.75f, 1.25f);
+            if (_created && _card != null) UpdateCard(_card);
         }
 
         public void ToggleVisible()
         {
-            EnsureCreated();
             SetVisible(!_visible);
         }
 
         public void SetVisible(bool visible)
         {
+            if (visible) EnsureCreated();
             if (_visible == visible) return;
+
             _visible = visible;
             if (_root != null) _root.SetActive(_visible);
         }
@@ -123,31 +141,39 @@ namespace FH_Bingo
 
         public void DestroyRoot()
         {
-            if (_root != null)
-            {
-                UnityEngine.Object.Destroy(_root);
-                _root = null;
-                _created = false;
-            }
+            if (_root != null) UnityEngine.Object.Destroy(_root);
+            _root = null;
+            _content = null;
+            _created = false;
+            _visible = false;
+            _cellViews.Clear();
+            _clickables.Clear();
         }
 
         /// <summary>
-        /// Create the UI on first use (lazy creation).
+        /// Creates the canvas only when the player first opens the card.
         /// </summary>
         public void EnsureCreated()
         {
             if (_created) return;
-            CreateRoot();
+            if (_root == null) CreateHostRoot();
+
+            _canvas = EnsureComponent<Canvas>(_root);
+            _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            _canvas.sortingOrder = 100;
+            EnsureComponent<GraphicRaycaster>(_root);
+
             _created = true;
+            if (_card != null) RebuildContent();
         }
 
         /// <summary>
-        /// Poll for mouse clicks via EventSystem raycast and dispatch to
-        /// registered GameObject/Action pairs. Called from BingoMod.OnUpdate.
+        /// Manual click dispatch avoids UnityEvent/delegate issues seen with
+        /// this IL2CPP version of the game.
         /// </summary>
         public void CheckClicks()
         {
-            if (!_created || !Input.GetMouseButtonDown(0)) return;
+            if (!_visible || !_created || !Input.GetMouseButtonDown(0)) return;
             if (EventSystem.current == null) return;
 
             var pointerData = new PointerEventData(EventSystem.current);
@@ -157,253 +183,389 @@ namespace FH_Bingo
 
             foreach (var result in results)
             {
-                var go = result.gameObject;
-                while (go != null)
+                var current = result.gameObject;
+                while (current != null)
                 {
                     foreach (var pair in _clickables)
                     {
-                        if (go == pair.go)
+                        if (current == pair.go)
                         {
                             pair.onClick?.Invoke();
                             return;
                         }
                     }
-                    go = go.transform.parent?.gameObject;
+                    current = current.transform.parent?.gameObject;
                 }
             }
         }
 
         /// <summary>
-        /// Register a GameObject for click detection.
-        /// </summary>
-        public void RegisterClickable(GameObject go, Action onClick)
-        {
-            _clickables.Add((go, onClick));
-        }
-
-        /// <summary>
-        /// Update cell colors from the card data. Called after every click.
-        /// Does NOT rebuild the UI — just changes Image/Text colors.
+        /// Redraws card labels, marks, progress, and winning-line colours.
+        /// Rebuilds the visual grid only if its size or requested scale changed.
         /// </summary>
         public void UpdateCard(BingoCard card)
         {
             _card = card;
-            if (_cellViews.Count == 0) return;
+            if (!_created || card == null) return;
 
-            for (int i = 0; i < _cellViews.Count; i++)
-            {
-                var cv = _cellViews[i];
-                var cell = card.Cells[i];
+            if (_content == null || _renderedSize != card.Size || !Mathf.Approximately(_renderedScale, _cardScale))
+                RebuildContent();
 
-                // Background color
-                if (cell.IsFree)
-                    cv.Background.color = CellFree;
-                else if (cell.Marked)
-                    cv.Background.color = CellMarked;
-                else
-                    cv.Background.color = CellEmpty;
-
-                // Label — apply Latin names setting
-                string displayName = cell.Name;
-                if (_useLatin)
-                    displayName = "Lat. " + cell.Name;
-
-                cv.Label.text = displayName;
-                cv.Label.color = cell.Marked ? TextMarked : TextColor;
-            }
+            RefreshCardVisuals();
         }
 
         /// <summary>
-        /// Highlight completed lines with a gold tint.
+        /// Kept as a public API for the mod entry point. The normal refresh
+        /// already derives winning lines, so callers do not need to maintain
+        /// separate highlight state.
         /// </summary>
         public void HighlightLines(List<List<int>> lines)
         {
-            if (_cellViews.Count == 0) return;
+            if (_created && _card != null) RefreshCardVisuals();
+        }
 
-            // First clear all highlights
-            for (int i = 0; i < _cellViews.Count; i++)
-                _cellViews[i].Background.color = GetCellBaseColor(_card.Cells[i]);
+        // ------------------------------------------------------------------
+        // Visual layout
+        // ------------------------------------------------------------------
 
-            // Then apply gold tint to completed line cells
-            foreach (var line in lines)
+        private void RebuildContent()
+        {
+            if (_card == null || _root == null) return;
+
+            if (_content != null) UnityEngine.Object.Destroy(_content);
+            _content = NewUI("CardContent", _root.transform);
+            _cellViews.Clear();
+            _clickables.Clear();
+            _progressLabel = null;
+            _statusLabel = null;
+            _clearButtonBackground = null;
+
+            var metrics = CalculateLayout(_card.Size);
+            _cellSize = metrics.CellSize;
+            _renderedSize = _card.Size;
+            _renderedScale = _cardScale;
+
+            // The narrow gold border is created first so the dark card panel
+            // consistently renders above it.
+            var border = NewUI("Border", _content.transform);
+            var borderImage = AddImage(border, PanelBorder, false);
+            borderImage.raycastTarget = false;
+            SetRect(border,
+                anchorMin: new Vector2(0.5f, 0.5f),
+                anchorMax: new Vector2(0.5f, 0.5f),
+                anchoredPos: Vector2.zero,
+                sizeDelta: new Vector2(metrics.PanelWidth + 6f, metrics.PanelHeight + 6f));
+
+            var panel = NewUI("Panel", _content.transform);
+            var panelImage = AddImage(panel, PanelBackground, false);
+            panelImage.raycastTarget = false;
+            SetRect(panel,
+                anchorMin: new Vector2(0.5f, 0.5f),
+                anchorMax: new Vector2(0.5f, 0.5f),
+                anchoredPos: Vector2.zero,
+                sizeDelta: new Vector2(metrics.PanelWidth, metrics.PanelHeight));
+
+            CreateHeader(panel.transform, metrics);
+            CreateColumnHeaders(panel.transform, metrics);
+            CreateGrid(panel.transform, metrics);
+            CreateActionRow(panel.transform, metrics);
+            CreateFooter(panel.transform, metrics);
+        }
+
+        private LayoutMetrics CalculateLayout(int size)
+        {
+            // Respect the requested setting, but never let a large card run off
+            // a normal game resolution. The card remains legible at 7x7.
+            float screenWidth = Screen.width > 0 ? Screen.width : 1280f;
+            float screenHeight = Screen.height > 0 ? Screen.height : 720f;
+            float spacing = Mathf.Clamp(4f * _cardScale, 3f, 6f);
+            float requestedCell = RequestedCellSize * _cardScale;
+            float availableGridWidth = Mathf.Max(180f, screenWidth - 96f);
+            float availableGridHeight = Mathf.Max(180f, screenHeight - 220f);
+            float cellByWidth = (availableGridWidth - spacing * (size - 1)) / size;
+            float cellByHeight = (availableGridHeight - spacing * (size - 1)) / size;
+            float cellSize = Mathf.Min(requestedCell, Mathf.Min(cellByWidth, cellByHeight));
+            cellSize = Mathf.Max(40f, cellSize);
+
+            float gridWidth = size * cellSize + (size - 1) * spacing;
+            float gridHeight = gridWidth;
+            return new LayoutMetrics
             {
-                foreach (var idx in line)
-                {
-                    if (idx >= 0 && idx < _cellViews.Count)
-                        _cellViews[idx].Background.color = LineComplete;
-                }
+                CellSize = cellSize,
+                Spacing = spacing,
+                GridWidth = gridWidth,
+                GridHeight = gridHeight,
+                PanelWidth = gridWidth + PanelPadding * 2f,
+                PanelHeight = gridHeight + PanelChromeHeight,
+            };
+        }
+
+        private void CreateHeader(Transform panel, LayoutMetrics metrics)
+        {
+            var title = NewText("Title", panel, "FH BINGO", 22, HeaderText, TextAnchor.MiddleCenter);
+            title.fontStyle = FontStyle.Bold;
+            SetRect(title.gameObject,
+                anchorMin: new Vector2(0.5f, 1f),
+                anchorMax: new Vector2(0.5f, 1f),
+                anchoredPos: new Vector2(0f, -26f),
+                sizeDelta: new Vector2(metrics.PanelWidth - 120f, 28f));
+
+            _progressLabel = NewText("Progress", panel, "", 13, MutedText, TextAnchor.MiddleCenter);
+            SetRect(_progressLabel.gameObject,
+                anchorMin: new Vector2(0.5f, 1f),
+                anchorMax: new Vector2(0.5f, 1f),
+                anchoredPos: new Vector2(0f, -52f),
+                sizeDelta: new Vector2(metrics.PanelWidth - 120f, 20f));
+
+            var closeButton = CreateActionButton("CloseButton", panel, "F1 / X", SecondaryButton, () => SetVisible(false));
+            SetRect(closeButton,
+                anchorMin: new Vector2(1f, 1f),
+                anchorMax: new Vector2(1f, 1f),
+                anchoredPos: new Vector2(-16f, -18f),
+                sizeDelta: new Vector2(64f, 26f));
+        }
+
+        private void CreateColumnHeaders(Transform panel, LayoutMetrics metrics)
+        {
+            var headerRow = NewUI("ColumnHeaders", panel);
+            var layout = EnsureComponent<HorizontalLayoutGroup>(headerRow);
+            layout.childAlignment = TextAnchor.MiddleCenter;
+            layout.childForceExpandWidth = false;
+            layout.childForceExpandHeight = true;
+            layout.spacing = metrics.Spacing;
+            SetRect(headerRow,
+                anchorMin: new Vector2(0.5f, 1f),
+                anchorMax: new Vector2(0.5f, 1f),
+                anchoredPos: new Vector2(0f, -78f),
+                sizeDelta: new Vector2(metrics.GridWidth, 20f));
+
+            for (int column = 0; column < _card.Size; column++)
+            {
+                var header = NewText("Column_" + column, headerRow.transform, HeaderLabel(column, _card.Size), 15, HeaderText, TextAnchor.MiddleCenter);
+                header.fontStyle = FontStyle.Bold;
+                var element = EnsureComponent<LayoutElement>(header.gameObject);
+                element.preferredWidth = metrics.CellSize;
             }
         }
 
-        private Color GetCellBaseColor(BingoCell cell)
+        private void CreateGrid(Transform panel, LayoutMetrics metrics)
+        {
+            var grid = NewUI("Grid", panel);
+            var gridLayout = EnsureComponent<GridLayoutGroup>(grid);
+            gridLayout.cellSize = new Vector2(metrics.CellSize, metrics.CellSize);
+            gridLayout.spacing = new Vector2(metrics.Spacing, metrics.Spacing);
+            gridLayout.startCorner = GridLayoutGroup.Corner.UpperLeft;
+            gridLayout.startAxis = GridLayoutGroup.Axis.Horizontal;
+            gridLayout.childAlignment = TextAnchor.MiddleCenter;
+            gridLayout.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            gridLayout.constraintCount = _card.Size;
+            SetRect(grid,
+                anchorMin: new Vector2(0.5f, 1f),
+                anchorMax: new Vector2(0.5f, 1f),
+                anchoredPos: new Vector2(0f, -(HeaderAreaHeight + metrics.GridHeight / 2f)),
+                sizeDelta: new Vector2(metrics.GridWidth, metrics.GridHeight));
+
+            for (int index = 0; index < _card.Cells.Count; index++)
+                CreateCell(grid.transform, index);
+        }
+
+        private void CreateActionRow(Transform panel, LayoutMetrics metrics)
+        {
+            var row = NewUI("ActionRow", panel);
+            var layout = EnsureComponent<HorizontalLayoutGroup>(row);
+            layout.childAlignment = TextAnchor.MiddleCenter;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = true;
+            layout.spacing = 8f;
+            SetRect(row,
+                anchorMin: new Vector2(0.5f, 1f),
+                anchorMax: new Vector2(0.5f, 1f),
+                anchoredPos: new Vector2(0f, -(HeaderAreaHeight + metrics.GridHeight + 14f + ActionRowHeight / 2f)),
+                sizeDelta: new Vector2(metrics.GridWidth, ActionRowHeight));
+
+            var clearButton = CreateActionButton("ClearMarks", row.transform, "CLEAR MARKS", SecondaryButton, () => _onClearMarksClick?.Invoke());
+            _clearButtonBackground = clearButton.GetComponent<Image>();
+            EnsureComponent<LayoutElement>(clearButton).flexibleWidth = 1f;
+
+            var settingsButton = CreateActionButton("Settings", row.transform, "SETTINGS", PrimaryButton, () => _onSettingsClick?.Invoke());
+            EnsureComponent<LayoutElement>(settingsButton).flexibleWidth = 1f;
+        }
+
+        private void CreateFooter(Transform panel, LayoutMetrics metrics)
+        {
+            _statusLabel = NewText("Status", panel, "", 11, MutedText, TextAnchor.MiddleCenter);
+            SetRect(_statusLabel.gameObject,
+                anchorMin: new Vector2(0.5f, 1f),
+                anchorMax: new Vector2(0.5f, 1f),
+                anchoredPos: new Vector2(0f, -(HeaderAreaHeight + metrics.GridHeight + 14f + ActionRowHeight + 10f + FooterHeight / 2f)),
+                sizeDelta: new Vector2(metrics.GridWidth, FooterHeight));
+        }
+
+        private void CreateCell(Transform parent, int index)
+        {
+            var cell = NewUI("Cell_" + index, parent);
+            var background = AddImage(cell, CellEmpty, true);
+
+            var label = NewText("Label", cell.transform, "", CellFontSize(), Color.white, TextAnchor.MiddleCenter);
+            label.resizeTextForBestFit = true;
+            label.resizeTextMinSize = 8;
+            label.resizeTextMaxSize = CellFontSize();
+            label.horizontalOverflow = HorizontalWrapMode.Wrap;
+            label.verticalOverflow = VerticalWrapMode.Overflow;
+            SetRect(label.gameObject,
+                anchorMin: Vector2.zero,
+                anchorMax: Vector2.one,
+                offsetMin: new Vector2(6f, 6f),
+                offsetMax: new Vector2(-6f, -8f));
+
+            var mark = NewText("Mark", cell.transform, "", CellMarkFontSize(), HeaderText, TextAnchor.UpperRight);
+            mark.fontStyle = FontStyle.Bold;
+            SetRect(mark.gameObject,
+                anchorMin: Vector2.zero,
+                anchorMax: Vector2.one,
+                offsetMin: new Vector2(4f, 3f),
+                offsetMax: new Vector2(-5f, -3f));
+
+            _cellViews.Add(new CellView { Background = background, Label = label, Mark = mark });
+
+            int cellIndex = index;
+            RegisterClickable(cell, () => _onCellClick?.Invoke(cellIndex));
+        }
+
+        private void RefreshCardVisuals()
+        {
+            if (_card == null || _cellViews.Count != _card.Cells.Count) return;
+
+            var completedIndices = new HashSet<int>();
+            var lines = CardGenerator.GetCompletedLines(_card);
+            foreach (var line in lines)
+            {
+                foreach (var index in line) completedIndices.Add(index);
+            }
+
+            int markedCatchableCells = 0;
+            int catchableCells = 0;
+            for (int i = 0; i < _card.Cells.Count; i++)
+            {
+                var cell = _card.Cells[i];
+                var view = _cellViews[i];
+
+                if (!cell.IsFree)
+                {
+                    catchableCells++;
+                    if (cell.Marked) markedCatchableCells++;
+                }
+
+                view.Background.color = completedIndices.Contains(i)
+                    ? LineComplete
+                    : GetCellBaseColor(cell);
+                view.Label.text = DisplayName(cell);
+                view.Label.color = cell.Marked && !cell.IsFree
+                    ? new Color(0.92f, 0.96f, 0.92f, 1f)
+                    : Color.white;
+                view.Mark.text = cell.IsFree ? "FREE" : cell.Marked ? "X" : "";
+                view.Mark.color = cell.IsFree ? HeaderText : Color.white;
+            }
+
+            if (_progressLabel != null)
+                _progressLabel.text = _card.Size + " x " + _card.Size + "  |  " + markedCatchableCells + " / " + catchableCells + " caught";
+
+            if (_statusLabel != null)
+            {
+                _statusLabel.text = lines.Count > 0
+                    ? "BINGO! " + lines.Count + " completed " + (lines.Count == 1 ? "line" : "lines")
+                    : "Click a fish after you catch it. F1 closes the card.";
+            }
+
+            if (_clearButtonBackground != null)
+                _clearButtonBackground.color = markedCatchableCells > 0 ? SecondaryButton : DisabledButton;
+        }
+
+        private string DisplayName(BingoCell cell)
+        {
+            // The current mod intentionally uses its built-in fish list. Do not
+            // invent a fake Latin translation; real localized data can replace
+            // this one display boundary later.
+            return cell.Name;
+        }
+
+        private static Color GetCellBaseColor(BingoCell cell)
         {
             if (cell.IsFree) return CellFree;
             if (cell.Marked) return CellMarked;
             return CellEmpty;
         }
 
+        private int CellFontSize()
+        {
+            return Mathf.RoundToInt(Mathf.Clamp(_cellSize / 7f, 10f, 16f));
+        }
+
+        private int CellMarkFontSize()
+        {
+            return Mathf.RoundToInt(Mathf.Clamp(_cellSize / 4.5f, 12f, 22f));
+        }
+
+        private static string HeaderLabel(int column, int size)
+        {
+            if (size == 5)
+            {
+                var bingo = new[] { "B", "I", "N", "G", "O" };
+                return bingo[column];
+            }
+            return (column + 1).ToString();
+        }
+
         // ------------------------------------------------------------------
-        // UI construction (called once via EnsureCreated)
+        // UI helpers
         // ------------------------------------------------------------------
 
-        private void CreateRoot()
+        private void RegisterClickable(GameObject go, Action onClick)
         {
-            var s = _cardScale;
-            float cellSize = CellSize * s;
-            float spacing = Spacing * s;
-            float headerHeight = HeaderHeight * s;
-            _cellSize = cellSize;
-
-            // Canvas
-            _canvas = EnsureComponent<Canvas>(_root);
-            _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            _canvas.sortingOrder = 100;
-            EnsureComponent<GraphicRaycaster>(_root);
-
-        // Contrasted border behind panel (strong gold) — created FIRST so Panel renders on top
-        var border = NewUI("Border", _root.transform);
-        var borderImg = EnsureComponent<Image>(border);
-        borderImg.color = new Color(0.9f, 0.8f, 0.2f, 1f);
-        SetRect(border,
-            anchorMin: new Vector2(0.5f, 0.5f),
-            anchorMax: new Vector2(0.5f, 0.5f),
-            anchoredPos: Vector2.zero,
-            sizeDelta: new Vector2((int)(580 * s), (int)(660 * s)));
-
-        // Panel — dark background, centered (fully opaque, renders on top of border)
-        _panel = NewUI("Panel", _root.transform);
-        var pImg = EnsureComponent<Image>(_panel);
-        pImg.color = new Color(0.08f, 0.10f, 0.13f, 1f);
-        SetRect(_panel,
-            anchorMin: new Vector2(0.5f, 0.5f),
-            anchorMax: new Vector2(0.5f, 0.5f),
-            anchoredPos: Vector2.zero,
-            sizeDelta: new Vector2((int)(560 * s), (int)(640 * s)));
-
-        // Title — anchored center-top
-        var title = NewUI("Title", _panel.transform);
-        var tTxt = EnsureComponent<Text>(title);
-        tTxt.text = "FH Bingo";
-        tTxt.font = GetFont();
-        tTxt.fontSize = (int)(24 * s);
-        tTxt.alignment = TextAnchor.MiddleCenter;
-        tTxt.color = TextColor;
-        SetRect(title,
-            anchorMin: new Vector2(0.5f, 1),
-            anchorMax: new Vector2(0.5f, 1),
-            anchoredPos: new Vector2(0, -(int)(22 * s)),
-            sizeDelta: new Vector2((int)(400 * s), (int)(40 * s)));
-
-        // Column headers — B-I-N-G-O for the default 5×5, A/B/C/… for other sizes
-        string HeaderLetter(int col)
-        {
-            var @default = new[] { "B", "I", "N", "G", "O" };
-            return col < @default.Length ? @default[col] : ((char)('A' + col)).ToString();
+            _clickables.Add((go, onClick));
         }
 
-        var headerRow = NewUI("HeaderRow", _panel.transform);
-        var hLayout = EnsureComponent<HorizontalLayoutGroup>(headerRow);
-        hLayout.childAlignment = TextAnchor.MiddleCenter;
-        hLayout.childForceExpandWidth = true;
-        hLayout.childForceExpandHeight = false;
-        hLayout.spacing = spacing;
-        SetRect(headerRow,
-            anchorMin: new Vector2(0.5f, 1),
-            anchorMax: new Vector2(0.5f, 1),
-            anchoredPos: new Vector2(0, -(52 + cellSize / 2 + spacing / 2)),
-            sizeDelta: new Vector2((int)(_card.Size * cellSize + (_card.Size - 1) * spacing), (int)headerHeight));
-
-        int colCount = _card.Size;
-        for (int col = 0; col < colCount; col++)
+        private GameObject CreateActionButton(string name, Transform parent, string label, Color colour, Action onClick)
         {
-            var letter = HeaderLetter(col);
-            var letterGo = NewUI("Header_" + letter, headerRow.transform);
-            var letterTxt = EnsureComponent<Text>(letterGo);
-            letterTxt.text = letter;
-            letterTxt.font = GetFont();
-            letterTxt.fontSize = (int)(20 * s);
-            letterTxt.alignment = TextAnchor.MiddleCenter;
-            letterTxt.color = new Color(0.9f, 0.8f, 0.2f);
-            SetRect(letterGo, sizeDelta: new Vector2(cellSize, headerHeight));
-        }
-
-        // Grid with cells — positioned below headers
-        var gridGo = NewUI("Grid", _panel.transform);
-        _grid = EnsureComponent<GridLayoutGroup>(gridGo);
-        _grid.cellSize = new Vector2(cellSize, cellSize);
-        _grid.spacing = new Vector2(spacing, spacing);
-        _grid.startCorner = GridLayoutGroup.Corner.UpperLeft;
-        _grid.startAxis = GridLayoutGroup.Axis.Horizontal;
-        _grid.childAlignment = TextAnchor.MiddleCenter;
-        _grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-        _grid.constraintCount = _card.Size;
-        SetRect(gridGo,
-            anchorMin: new Vector2(0.5f, 1),
-            anchorMax: new Vector2(0.5f, 1),
-            anchoredPos: new Vector2(0, -(52 + headerHeight + spacing + cellSize * _card.Size / 2 + spacing * 2)),
-            sizeDelta: new Vector2((int)(_card.Size * cellSize + (_card.Size - 1) * spacing), (int)(_card.Size * cellSize + (_card.Size - 1) * spacing)));
-
-        // Create one cell per card cell
-        for (int i = 0; i < _card.Cells.Count; i++)
-        {
-            CreateCell(i);
-        }
-
-        // Populate cell labels/marks now that views exist
-        UpdateCard(_card);
-        }
-
-        private void CreateCell(int index)
-        {
-            var cellGo = NewUI("Cell_" + index, _grid.transform);
-
-            // Button component on the cell (for visual click handling semantics)
-            var btn = EnsureComponent<Button>(cellGo);
-
-            // Background image — the whole cell area is clickable
-            var bg = EnsureComponent<Image>(cellGo);
-            bg.color = CellEmpty;
-
-            // Label text
-            var labelGo = NewUI("Label", cellGo.transform);
-            var label = EnsureComponent<Text>(labelGo);
-            label.font = GetFont();
-            label.fontSize = 12;
-            label.alignment = TextAnchor.MiddleCenter;
-            label.color = TextColor;
-            SetRect(labelGo,
+            var button = NewUI(name, parent);
+            AddImage(button, colour, true);
+            var text = NewText("Text", button.transform, label, 11, Color.white, TextAnchor.MiddleCenter);
+            text.fontStyle = FontStyle.Bold;
+            SetRect(text.gameObject,
                 anchorMin: Vector2.zero,
                 anchorMax: Vector2.one,
-                offsetMin: Vector2.zero,
-                offsetMax: Vector2.zero);
-
-            // Store view reference
-            var cv = new CellView
-            {
-                Go = cellGo,
-                Button = btn,
-                Background = bg,
-                Label = label
-            };
-            _cellViews.Add(cv);
-
-            // Register clickable — index captured by value
-            int cellIndex = index;
-            RegisterClickable(cellGo, () => _onCellClick?.Invoke(cellIndex));
-
-            SetRect(cellGo, sizeDelta: new Vector2(_cellSize - 4, _cellSize - 4));
+                offsetMin: new Vector2(4f, 0f),
+                offsetMax: new Vector2(-4f, 0f));
+            RegisterClickable(button, onClick);
+            return button;
         }
 
-        // ------------------------------------------------------------------
-        // Helpers
-        // ------------------------------------------------------------------
+        private static Image AddImage(GameObject go, Color colour, bool raycastTarget)
+        {
+            var image = EnsureComponent<Image>(go);
+            image.color = colour;
+            image.raycastTarget = raycastTarget;
+            return image;
+        }
+
+        private static Text NewText(string name, Transform parent, string value, int fontSize, Color colour, TextAnchor alignment)
+        {
+            var go = NewUI(name, parent);
+            var text = EnsureComponent<Text>(go);
+            text.text = value;
+            text.font = GetFont();
+            text.fontSize = fontSize;
+            text.alignment = alignment;
+            text.color = colour;
+            text.raycastTarget = false;
+            return text;
+        }
 
         private static GameObject NewUI(string name, Transform parent = null)
         {
             var go = new GameObject(name);
             EnsureComponent<RectTransform>(go);
-            if (parent != null)
-                go.transform.SetParent(parent, false);
+            if (parent != null) go.transform.SetParent(parent, false);
             return go;
         }
 
@@ -412,35 +574,38 @@ namespace FH_Bingo
             Vector2? anchoredPos = null, Vector2? sizeDelta = null,
             Vector2? offsetMin = null, Vector2? offsetMax = null)
         {
-            var rt = go.GetComponent<RectTransform>();
-            if (anchorMin.HasValue) rt.anchorMin = anchorMin.Value;
-            if (anchorMax.HasValue) rt.anchorMax = anchorMax.Value;
-            if (anchoredPos.HasValue) rt.anchoredPosition = anchoredPos.Value;
-            if (sizeDelta.HasValue) rt.sizeDelta = sizeDelta.Value;
-            if (offsetMin.HasValue) rt.offsetMin = offsetMin.Value;
-            if (offsetMax.HasValue) rt.offsetMax = offsetMax.Value;
+            var rect = go.GetComponent<RectTransform>();
+            if (anchorMin.HasValue) rect.anchorMin = anchorMin.Value;
+            if (anchorMax.HasValue) rect.anchorMax = anchorMax.Value;
+            if (anchoredPos.HasValue) rect.anchoredPosition = anchoredPos.Value;
+            if (sizeDelta.HasValue) rect.sizeDelta = sizeDelta.Value;
+            if (offsetMin.HasValue) rect.offsetMin = offsetMin.Value;
+            if (offsetMax.HasValue) rect.offsetMax = offsetMax.Value;
         }
 
-        /// <summary>
-        /// Robust font loading with fallback chain.
-        /// Never returns null — Text without a font shows nothing.
-        /// </summary>
         private static Font GetFont()
         {
-            // Try LegacyRuntime.ttf first (standard Unity builtin)
             var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             if (font != null) return font;
 
-            // Fallback to Arial.ttf
             font = Resources.GetBuiltinResource<Font>("Arial.ttf");
             if (font != null) return font;
 
-            // Last resort — search for any available font
             var fonts = Resources.FindObjectsOfTypeAll<Font>();
             if (fonts.Length > 0) return fonts[0];
 
-            UnityEngine.Debug.LogWarning("[FH Bingo] No builtin font found — Text may not render.");
+            UnityEngine.Debug.LogWarning("[FH Bingo] No built-in font found; text may not render.");
             return null;
+        }
+
+        private class LayoutMetrics
+        {
+            public float CellSize;
+            public float Spacing;
+            public float GridWidth;
+            public float GridHeight;
+            public float PanelWidth;
+            public float PanelHeight;
         }
     }
 }

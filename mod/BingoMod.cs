@@ -10,8 +10,8 @@ using UnityEngine;
 namespace FH_Bingo
 {
     /// <summary>
-    /// Minimal FH Bingo mod for Fisher Online (MelonLoader / Il2Cpp / net6).
-    /// Shows a text-only 5x5 bingo card when F1 is pressed.
+    /// FH Bingo overlay for Fisher Online (MelonLoader / Il2Cpp / net6).
+    /// Press F1 to show or hide the in-game card.
     /// </summary>
     public class BingoMod : MelonMod
     {
@@ -29,8 +29,13 @@ namespace FH_Bingo
 
             try
             {
-                // Load settings from disk
+                // Load settings from disk, then keep old/bad values from a
+                // prior mod version from preventing the overlay from starting.
                 LoadSettings();
+                _settings.Size = Mathf.Clamp(_settings.Size, 3, 7);
+                if (float.IsNaN(_settings.CardScale) || float.IsInfinity(_settings.CardScale))
+                    _settings.CardScale = 1.0f;
+                _settings.CardScale = Mathf.Clamp(_settings.CardScale, 0.75f, 1.25f);
 
                 // Build hardcoded fish names (no external data needed)
                 var names = BuildFishNames();
@@ -42,9 +47,14 @@ namespace FH_Bingo
                 _ui = new BingoUI();
                 _ui.SetCard(_card);
                 _ui.SetCellClickHandler(OnCellClicked);
+                _ui.SetClearMarksHandler(OnClearMarksClicked);
                 _ui.SetSettings(_settings.PreferLatin, _settings.HideImages, _settings.CardScale);
 
                 _settingsUI = new SettingsUI(this, _settings);
+                _ui.SetSettingsClickHandler(() =>
+                {
+                    if (_settingsUI != null) _settingsUI.ToggleVisible();
+                });
                 _uiCreated = true;
 
                 MelonLogger.Msg("[FH Bingo] Mod initialized. Press F1 to toggle bingo card.");
@@ -65,20 +75,31 @@ namespace FH_Bingo
             // Ensure EventSystem exists (scene changes destroy it)
             EnsureEventSystem();
 
-            // Toggle key (defaults to F1)
+            // Toggle key (defaults to F1). When the settings dialog is open,
+            // F1 closes that dialog instead of passing a click through to the card.
             if (Input.GetKeyDown(_settings.ToggleKey))
             {
-                // Don't toggle card if settings is open
-                if (_settingsUI != null && _settingsUI.IsVisible) return;
+                if (_settingsUI != null && _settingsUI.IsVisible)
+                {
+                    _settingsUI.SetVisible(false);
+                    return;
+                }
 
                 string keyName = Enum.GetName(typeof(KeyCode), _settings.ToggleKey) ?? _settings.ToggleKey.ToString();
                 MelonLogger.Msg("[FH Bingo] " + keyName + " pressed — toggling card.");
                 _ui.ToggleVisible();
                 MelonLogger.Msg("[FH Bingo] Card " + (_ui.IsVisible ? "shown" : "hidden"));
+                return;
             }
 
-            // Poll UI clicks
-            if (_settingsUI != null) _settingsUI.CheckClicks();
+            // A modal settings dialog consumes clicks on its own. This prevents
+            // a settings click from also marking a bingo square behind it.
+            if (_settingsUI != null && _settingsUI.IsVisible)
+            {
+                _settingsUI.CheckClicks();
+                return;
+            }
+
             _ui.CheckClicks();
         }
 
@@ -97,39 +118,59 @@ namespace FH_Bingo
         }
 
         /// <summary>
-        /// Called when a cell is clicked. Toggles the mark and checks for wins.
+        /// Called when a cell is clicked. Toggles its mark and reports a newly
+        /// completed line; the overlay derives its visual highlights itself.
         /// </summary>
         private void OnCellClicked(int index)
         {
             if (_card == null || _ui == null) return;
 
-            MelonLogger.Msg("[FH Bingo] Cell clicked: " + index);
-
+            int completedBefore = CardGenerator.GetCompletedLines(_card).Count;
             _card = CardGenerator.ToggleCell(_card, index);
             _ui.UpdateCard(_card);
 
-            var lines = CardGenerator.GetCompletedLines(_card);
-            if (lines.Count > 0)
-            {
-                MelonLogger.Msg("[FH Bingo] BINGO! " + lines.Count + " line(s) completed!");
-                _ui.HighlightLines(lines);
-            }
+            int completedAfter = CardGenerator.GetCompletedLines(_card).Count;
+            if (completedAfter > completedBefore)
+                MelonLogger.Msg("[FH Bingo] BINGO! " + completedAfter + " line(s) completed!");
         }
 
         /// <summary>
-        /// Regenerate card with current settings (called from SettingsUI Save).
+        /// Clears player marks while retaining the free centre square and the
+        /// same card layout.
         /// </summary>
-        public void RebuildCard()
+        private void OnClearMarksClicked()
         {
             if (_card == null || _ui == null) return;
 
-            // Apply settings to UI
+            _card = CardGenerator.ClearMarks(_card);
+            _ui.UpdateCard(_card);
+            MelonLogger.Msg("[FH Bingo] Cleared marked squares.");
+        }
+
+        /// <summary>
+        /// Applies visual settings without losing progress. A grid-size change
+        /// requires a fresh card because it has a different cell count.
+        /// </summary>
+        public void ApplySettings(bool regenerateCard)
+        {
+            if (_card == null || _ui == null) return;
+
             _ui.SetSettings(_settings.PreferLatin, _settings.HideImages, _settings.CardScale);
+            if (!regenerateCard) return;
 
             var names = BuildFishNames();
             _card = CardGenerator.GenerateCard(_settings.Size, names, 12345);
             _ui.UpdateCard(_card);
-            MelonLogger.Msg("[FH Bingo] New card generated: " + _settings.Size + "×" + _settings.Size);
+            MelonLogger.Msg("[FH Bingo] New " + _settings.Size + "×" + _settings.Size + " card generated.");
+        }
+
+        /// <summary>
+        /// Compatibility entry point for callers that explicitly request a new
+        /// card with the current settings.
+        /// </summary>
+        public void RebuildCard()
+        {
+            ApplySettings(true);
         }
 
         /// <summary>
@@ -240,7 +281,7 @@ namespace FH_Bingo
         }
 
         /// <summary>
-        /// Hardcoded list of 24 example fish names.
+        /// Hardcoded list of 50 example fish names.
         /// Works with zero external data files.
         /// </summary>
         private static List<string> BuildFishNames()
