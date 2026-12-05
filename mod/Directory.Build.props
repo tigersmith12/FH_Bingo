@@ -1,0 +1,32 @@
+<Project>
+
+  <!--
+    Keeps `dotnet build` output OUT of the source tree.
+
+    Why: mod/obj and mod/bin fill up with binary caches such as
+    FH_Bingo.csproj.AssemblyReference.cache and FH_Bingo.assets.cache.
+    Any tool that walks the project folder and tries to read files as UTF-8
+    text (AI coding agents especially) dies on them with:
+        'utf-8' codec can't decode byte 0xad in position 121
+    A .gitignore does not prevent that, because those tools scan the
+    filesystem, not just git's index.
+
+    Output therefore goes to:
+        %LOCALAPPDATA%\FH_Bingo\build\FH_Bingo\{obj,bin}\
+
+    Override with (keep the trailing backslash):
+        dotnet build mod/FH_Bingo.csproj -p:FHBingoBuildRoot="D:\somewhere\"
+  -->
+
+  <PropertyGroup>
+    <FHBingoBuildRoot Condition="'$(FHBingoBuildRoot)' == '' And '$(LOCALAPPDATA)' != ''">$(LOCALAPPDATA)\FH_Bingo\build\</FHBingoBuildRoot>
+    <FHBingoBuildRoot Condition="'$(FHBingoBuildRoot)' == ''">$(MSBuildThisFileDirectory)..\.build\</FHBingoBuildRoot>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <!-- Must end with a trailing slash. -->
+    <BaseIntermediateOutputPath>$(FHBingoBuildRoot)$(MSBuildProjectName)\obj\</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(FHBingoBuildRoot)$(MSBuildProjectName)\bin\</BaseOutputPath>
+  </PropertyGroup>
+
+</Project>

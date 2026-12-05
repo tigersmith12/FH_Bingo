@@ -25,7 +25,10 @@ dotnet build mod/FH_Bingo.csproj -c Release -p:GameInstallPath="$GameInstallPath
 if ($LASTEXITCODE -ne 0) { throw "dotnet build failed" }
 
 # 3. Copy DLL to game Mods folder
-$dllSrc = Join-Path -Path "mod/bin/Release/net6.0" -ChildPath "FH_Bingo.dll"
+# Build output is redirected outside the repo by mod/Directory.Build.props, so
+# nothing binary ever lands in the source tree (agents can't choke on it).
+$buildRoot = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA "FH_Bingo\build" } else { Join-Path $PSScriptRoot ".build" }
+$dllSrc = Join-Path -Path $buildRoot -ChildPath "FH_Bingo/bin/Release/net6.0/FH_Bingo.dll"
 $dllDst = Join-Path -Path $GameInstallPath -ChildPath "Mods/FH_Bingo.dll"
 
 if (-not (Test-Path $dllSrc)) {

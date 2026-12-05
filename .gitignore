@@ -7,6 +7,15 @@ build/
 .out/
 coverage/
 
+# .NET build artifacts (dotnet build): binaries and caches, never source.
+# Kept out of git and out of AI-agent scans — some caches are binary and
+# will fail UTF-8 decoding if a tool tries to read them as text.
+bin/
+obj/
+[Bb]in/
+[Oo]bj/
+.build/
+
 # Vite / tool caches
 .vite/
 .cache/

@@ -1,0 +1,57 @@
+# Files and folders Aider / AI agents must never read.
+# Same syntax as .gitignore. Keep binary and generated content out so tools
+# don't crash on UTF-8 decoding or waste context tokens on non-source files.
+
+# Dependencies
+node_modules/
+
+# Build output (web app)
+dist/
+build/
+.out/
+coverage/
+.vite/
+.cache/
+.turbo/
+
+# .NET build artifacts — these contain BINARY caches. Reading them as text
+# fails with "can't decode byte ... invalid start byte".
+bin/
+obj/
+**/bin/
+**/obj/
+.build/
+*.dll
+*.pdb
+*.cache
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Large generated data — data, not code; eats context for no benefit
+public/data/catalog.json
+
+# Local-only / proprietary game data (never committed, never read)
+auth/
+outbox/
+drafts/
+captures/
+samples/
+game-assets/
+public/game-assets/
+public/local-assets/
+public/data/i18n/
+localization.zip
+localization*.zip
+**/fishLang.txt
+**/maps.txt
+**/_LANGINFO.xml
+
+# Logs / binaries / OS noise
+*.log
+*.bin
+.DS_Store
+Thumbs.db
