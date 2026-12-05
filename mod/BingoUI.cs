@@ -63,6 +63,7 @@ namespace FH_Bingo
         private readonly List<(GameObject go, Action onClick)> _clickables = new();
         private readonly Dictionary<string, Texture2D> _textureCache = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _failedTexturePaths = new(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> _reportedUnavailableCardArt = new(StringComparer.OrdinalIgnoreCase);
 
         private Text _progressLabel;
         private Text _statusLabel;
@@ -526,14 +527,18 @@ namespace FH_Bingo
 
         private void UpdateCellIcon(CellView view, BingoCell cell, bool isCompleted)
         {
-            bool shouldShow = !_hideImages && !cell.IsFree && !string.IsNullOrWhiteSpace(cell.TexturePath);
+            bool hasAssignedBaseArt = !string.IsNullOrWhiteSpace(cell.TexturePath);
+            bool shouldShow = !_hideImages && !cell.IsFree && hasAssignedBaseArt;
+
+            if (!_hideImages && !cell.IsFree && !hasAssignedBaseArt)
+                LogUnavailableCardArt(cell);
 
             if (shouldShow && !string.Equals(view.LoadedTexturePath, cell.TexturePath, StringComparison.OrdinalIgnoreCase))
             {
                 // RawImage exposes a generic Texture wrapper on readback under
                 // IL2CPP. Keep our original Texture2D reference instead of
                 // casting that wrapper again on later card refreshes.
-                view.LoadedTexture = GetTexture(cell.TexturePath);
+                view.LoadedTexture = GetTexture(cell);
                 view.Icon.texture = view.LoadedTexture;
                 view.LoadedTexturePath = cell.TexturePath;
             }
@@ -545,11 +550,19 @@ namespace FH_Bingo
                 : Color.clear;
         }
 
-        private Texture2D GetTexture(string texturePath)
+        private Texture2D GetTexture(BingoCell cell)
         {
+            string texturePath = cell.TexturePath;
             if (string.IsNullOrWhiteSpace(texturePath)) return null;
             if (_textureCache.TryGetValue(texturePath, out var cached)) return cached;
-            if (_failedTexturePaths.Contains(texturePath) || !File.Exists(texturePath)) return null;
+            if (_failedTexturePaths.Contains(texturePath)) return null;
+
+            if (!File.Exists(texturePath))
+            {
+                _failedTexturePaths.Add(texturePath);
+                MelonLogger.Msg("[FH Bingo] Base art file was unavailable when the card opened for " + DescribeFish(cell) + ": " + texturePath);
+                return null;
+            }
 
             try
             {
@@ -562,20 +575,36 @@ namespace FH_Bingo
                 {
                     UnityEngine.Object.Destroy(texture);
                     _failedTexturePaths.Add(texturePath);
-                    MelonLogger.Msg("[FH Bingo] Could not decode base fish art: " + Path.GetFileName(texturePath));
+                    MelonLogger.Msg("[FH Bingo] Could not decode base fish art for " + DescribeFish(cell) + ": " + Path.GetFileName(texturePath));
                     return null;
                 }
 
                 texture.name = "FH_Bingo_" + Path.GetFileNameWithoutExtension(texturePath);
                 _textureCache[texturePath] = texture;
+                MelonLogger.Msg("[FH Bingo] Loaded base fish art for " + DescribeFish(cell) + ": " + Path.GetFileName(texturePath));
                 return texture;
             }
             catch (Exception ex)
             {
                 _failedTexturePaths.Add(texturePath);
-                MelonLogger.Msg("[FH Bingo] Could not load base fish art " + Path.GetFileName(texturePath) + ": " + ex.Message);
+                MelonLogger.Msg("[FH Bingo] Could not load base fish art for " + DescribeFish(cell) + ": " + ex.Message);
                 return null;
             }
+        }
+
+        private void LogUnavailableCardArt(BingoCell cell)
+        {
+            string identity = cell.GameId.HasValue ? cell.GameId.Value.ToString() : cell.Name ?? string.Empty;
+            if (!_reportedUnavailableCardArt.Add(identity)) return;
+
+            MelonLogger.Msg("[FH Bingo] Card has no local base art assigned for " + DescribeFish(cell) + ". See fh_bingo_fish_asset_report.txt for the expected PNG path.");
+        }
+
+        private static string DescribeFish(BingoCell cell)
+        {
+            string id = cell.GameId.HasValue ? cell.GameId.Value.ToString() : "unknown";
+            string name = (cell.Name ?? string.Empty).Replace("\r", " ").Replace("\n", " ");
+            return "id=" + id + ", name=\"" + name + "\"";
         }
 
         private void ReleaseTextures()
@@ -586,6 +615,7 @@ namespace FH_Bingo
             }
             _textureCache.Clear();
             _failedTexturePaths.Clear();
+            _reportedUnavailableCardArt.Clear();
         }
 
         private string DisplayName(BingoCell cell)

@@ -169,6 +169,75 @@ namespace FH_Bingo
         }
 
         /// <summary>
+        /// Writes a text-only audit of the local names and base-image files.
+        /// It records paths and metadata only; no Fisher Online images are
+        /// copied out of StreamingAssets.
+        /// </summary>
+        public static string WriteAssetReport(
+            string reportDirectory,
+            string streamingAssetsPath,
+            List<FishAsset> assets)
+        {
+            if (string.IsNullOrWhiteSpace(reportDirectory))
+                throw new ArgumentException("A report directory is required.", nameof(reportDirectory));
+            if (assets == null)
+                throw new ArgumentNullException(nameof(assets));
+
+            Directory.CreateDirectory(reportDirectory);
+            string reportPath = Path.Combine(reportDirectory, "fh_bingo_fish_asset_report.txt");
+            string fishTextureDirectory = Path.Combine(streamingAssetsPath ?? string.Empty, "Textures", "Fish");
+            var records = new StringBuilder();
+            int foundCount = 0;
+            int missingCount = 0;
+
+            foreach (var asset in assets)
+            {
+                string expectedPath = Path.Combine(fishTextureDirectory, asset.GameId + ".png");
+                bool found = !string.IsNullOrWhiteSpace(asset.TexturePath) && File.Exists(asset.TexturePath);
+                string status = found ? "FOUND" : "MISSING";
+                string fileSize = string.Empty;
+
+                if (found)
+                {
+                    foundCount++;
+                    try
+                    {
+                        fileSize = new FileInfo(asset.TexturePath).Length.ToString(CultureInfo.InvariantCulture);
+                    }
+                    catch
+                    {
+                        fileSize = "unknown";
+                    }
+                }
+                else
+                {
+                    missingCount++;
+                }
+
+                records.Append(status).Append(" | ")
+                    .Append(asset.GameId).Append(" | ")
+                    .Append(ReportField(asset.Name)).Append(" | ")
+                    .Append(ReportField(asset.LatinName)).Append(" | ")
+                    .Append(expectedPath).Append(" | ")
+                    .Append(fileSize).AppendLine();
+            }
+
+            var report = new StringBuilder();
+            report.AppendLine("FH Bingo local fish asset report");
+            report.AppendLine("Generated (UTC): " + DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+            report.AppendLine("This is a text-only diagnostic report. It does not copy game images.");
+            report.AppendLine("StreamingAssets: " + (streamingAssetsPath ?? string.Empty));
+            report.AppendLine("Expected base art: Textures\\Fish\\<game id>.png");
+            report.AppendLine("Named fish records: " + assets.Count + "; base images found: " + foundCount + "; unavailable: " + missingCount + ".");
+            report.AppendLine();
+            report.AppendLine("STATUS | GAME ID | COMMON NAME | LATIN NAME | EXPECTED BASE IMAGE | BYTES");
+            report.Append(records);
+
+            File.WriteAllText(reportPath, report.ToString(), new UTF8Encoding(false));
+            return reportPath;
+        }
+
+        /// <summary>
         /// Keeps the mod usable if the local game files are unavailable.
         /// </summary>
         public static List<FishAsset> CreateFallback(int count)
@@ -177,6 +246,14 @@ namespace FH_Bingo
             for (int i = 1; i <= count; i++)
                 assets.Add(new FishAsset(i, "Fish " + i, string.Empty, string.Empty));
             return assets;
+        }
+
+        private static string ReportField(string value)
+        {
+            return (value ?? string.Empty)
+                .Replace("\r", " ")
+                .Replace("\n", " ")
+                .Replace("|", "/");
         }
 
         private static string FindLanguageDirectory(string localizationRoot, string requestedLanguage)

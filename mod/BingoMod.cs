@@ -290,6 +290,8 @@ namespace FH_Bingo
         private static List<FishAsset> LoadFishAssets()
         {
             var assets = GameFishAssets.LoadFromStreamingAssets(Application.streamingAssetsPath, string.Empty, out string status);
+            if (assets.Count > 0) WriteFishAssetReport(assets);
+
             if (assets.Count >= GameFishAssets.MinimumFishForLargestCard)
             {
                 MelonLogger.Msg("[FH Bingo] " + status);
@@ -298,6 +300,24 @@ namespace FH_Bingo
 
             MelonLogger.Msg("[FH Bingo] " + status + " Using fallback fish names.");
             return GameFishAssets.CreateFallback(50);
+        }
+
+        private static void WriteFishAssetReport(List<FishAsset> assets)
+        {
+            try
+            {
+                string reportPath = GameFishAssets.WriteAssetReport(
+                    GetModSettingsDirectory(),
+                    Application.streamingAssetsPath,
+                    assets);
+                MelonLogger.Msg("[FH Bingo] Fish asset audit written to: " + reportPath);
+            }
+            catch (Exception ex)
+            {
+                // An audit is diagnostic only; it must never stop the bingo
+                // card from using local fish data.
+                MelonLogger.Error("[FH Bingo] Could not write fish asset audit: " + ex.Message);
+            }
         }
     }
 }
