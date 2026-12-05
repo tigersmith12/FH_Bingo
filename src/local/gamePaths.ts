@@ -94,7 +94,7 @@ export function mapTexturePath(paths: GamePaths, gameId: number): string {
 
 export interface FishTextureName {
   gameId: number;
-  /** 0..3 for `<gameId>_<n>.png` variant art; undefined for the base `<gameId>.png`. */
+  /** 0..4 for `<gameId>_<n>.png` variant art; 0 is smallest and 4 is largest. Undefined for the base `<gameId>.png`. */
   variant?: number;
 }
 

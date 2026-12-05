@@ -19,7 +19,7 @@ Usage:
   python scripts/sync-fish-assets.py --fish-dir "E:\\...\\Textures\\Fish" \
       --catalog "C:\\...\\catalog-cache\\<hash>.json" --out public/local-assets/fish
   python scripts/sync-fish-assets.py --dry-run           # show plan, write nothing
-  python scripts/sync-fish-assets.py --include-variants  # also copy <id>_0..3.png as-is
+  python scripts/sync-fish-assets.py --include-variants  # also copy <id>_0..4.png as-is
   python scripts/sync-fish-assets.py --force             # overwrite existing files
   python scripts/verify-fish-assets.py                   # prove the result is complete/intact
 """
@@ -241,7 +241,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--fish-dir", type=Path, default=None, help="Folder with <id>.png textures (default: auto-detect via game-path.txt / known paths)")
     ap.add_argument("--catalog", type=Path, default=None, help="Path to the FisherHUB catalog-cache JSON (default: newest in the mod's catalog-cache)")
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT, help="Output folder (default: <repo>/public/local-assets/fish — git-ignored, local test only)")
-    ap.add_argument("--include-variants", action="store_true", help="Also copy <id>_0..3.png verbatim (e.g. 5_0.png)")
+    ap.add_argument("--include-variants", action="store_true", help="Also copy <id>_0..4.png verbatim (e.g. 5_0.png)")
     ap.add_argument("--force", action="store_true", help="Overwrite existing output files")
     ap.add_argument("--dry-run", action="store_true", help="Print the plan without copying anything")
     args = ap.parse_args(argv)

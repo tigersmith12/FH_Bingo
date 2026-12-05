@@ -85,7 +85,7 @@ namespace FH_Bingo
                     else
                     {
                         // Some game fish ship only alternate art such as
-                        // <id>_0.png through <id>_3.png. Use the first local
+                        // <id>_0.png through <id>_4.png. Use the largest local
                         // variant rather than showing an empty card square.
                         texturePath = FindVariantTexture(fishTextureDirectory, pair.Key);
                         if (string.IsNullOrEmpty(texturePath)) missingThumbnailCount++;
@@ -179,7 +179,9 @@ namespace FH_Bingo
 
         private static string FindVariantTexture(string fishTextureDirectory, int gameId)
         {
-            for (int variant = 0; variant <= 3; variant++)
+            // The game defines 0 = smallest through 4 = largest. Larger art is
+            // easier to recognize in a bingo square, so prefer it first.
+            for (int variant = 4; variant >= 0; variant--)
             {
                 string variantPath = Path.Combine(fishTextureDirectory, gameId + "_" + variant + ".png");
                 if (File.Exists(variantPath)) return variantPath;
