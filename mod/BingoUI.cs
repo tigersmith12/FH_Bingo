@@ -40,6 +40,14 @@ namespace FH_Bingo
         private BingoCard _card;
         private Action<int> _onCellClick;
 
+        // Settings
+        private bool _useLatin = false;
+        private bool _hideImages = false;
+        private float _cardScale = 1.0f;
+
+        // Scaled cell size (set in CreateRoot)
+        private float _cellSize = 100f;
+
         private GameObject _panel;
         private GridLayoutGroup _grid;
         private readonly List<CellView> _cellViews = new();
@@ -48,7 +56,7 @@ namespace FH_Bingo
         private readonly List<(GameObject go, Action onClick)> _clickables = new();
 
         // Colors
-        private static readonly Color PanelBg = new Color(0.08f, 0.10f, 0.13f, 0.97f);
+        private static readonly Color PanelBg = new Color(0.08f, 0.10f, 0.13f, 1f);
         private static readonly Color CellEmpty = new Color(0.12f, 0.15f, 0.18f, 1f);
         private static readonly Color CellFree = new Color(0.20f, 0.45f, 0.80f, 1f);   // blue
         private static readonly Color CellMarked = new Color(0.14f, 0.53f, 0.21f, 1f);  // green
@@ -86,6 +94,17 @@ namespace FH_Bingo
         public void SetCard(BingoCard card) => _card = card;
 
         public void SetCellClickHandler(Action<int> onCellClick) => _onCellClick = onCellClick;
+
+        /// <summary>
+        /// Apply settings from SettingsUI. Rebuilds the card if scale changed.
+        /// </summary>
+        public void SetSettings(bool useLatin, bool hideImages, float cardScale)
+        {
+            _useLatin = useLatin;
+            _hideImages = hideImages;
+            _cardScale = Mathf.Clamp(cardScale, 0.5f, 2.0f);
+            UpdateCard(_card);
+        }
 
         public void ToggleVisible()
         {
@@ -184,8 +203,12 @@ namespace FH_Bingo
                 else
                     cv.Background.color = CellEmpty;
 
-                // Label
-                cv.Label.text = cell.Name;
+                // Label — apply Latin names setting
+                string displayName = cell.Name;
+                if (_useLatin)
+                    displayName = "Lat. " + cell.Name;
+
+                cv.Label.text = displayName;
                 cv.Label.color = cell.Marked ? TextMarked : TextColor;
             }
         }
@@ -225,6 +248,12 @@ namespace FH_Bingo
 
         private void CreateRoot()
         {
+            var s = _cardScale;
+            float cellSize = CellSize * s;
+            float spacing = Spacing * s;
+            float headerHeight = HeaderHeight * s;
+            _cellSize = cellSize;
+
             // Canvas
             _canvas = EnsureComponent<Canvas>(_root);
             _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -239,7 +268,7 @@ namespace FH_Bingo
             anchorMin: new Vector2(0.5f, 0.5f),
             anchorMax: new Vector2(0.5f, 0.5f),
             anchoredPos: Vector2.zero,
-            sizeDelta: new Vector2(580, 660));
+            sizeDelta: new Vector2((int)(580 * s), (int)(660 * s)));
 
         // Panel — dark background, centered (fully opaque, renders on top of border)
         _panel = NewUI("Panel", _root.transform);
@@ -249,69 +278,79 @@ namespace FH_Bingo
             anchorMin: new Vector2(0.5f, 0.5f),
             anchorMax: new Vector2(0.5f, 0.5f),
             anchoredPos: Vector2.zero,
-            sizeDelta: new Vector2(560, 640));
+            sizeDelta: new Vector2((int)(560 * s), (int)(640 * s)));
 
         // Title — anchored center-top
         var title = NewUI("Title", _panel.transform);
         var tTxt = EnsureComponent<Text>(title);
         tTxt.text = "FH Bingo";
         tTxt.font = GetFont();
-        tTxt.fontSize = 24;
+        tTxt.fontSize = (int)(24 * s);
         tTxt.alignment = TextAnchor.MiddleCenter;
         tTxt.color = TextColor;
         SetRect(title,
             anchorMin: new Vector2(0.5f, 1),
             anchorMax: new Vector2(0.5f, 1),
-            anchoredPos: new Vector2(0, -22),
-            sizeDelta: new Vector2(400, 40));
+            anchoredPos: new Vector2(0, -(int)(22 * s)),
+            sizeDelta: new Vector2((int)(400 * s), (int)(40 * s)));
 
-        // B-I-N-G-O header row (gold letters above columns)
+        // Column headers — B-I-N-G-O for the default 5×5, A/B/C/… for other sizes
+        string HeaderLetter(int col)
+        {
+            var @default = new[] { "B", "I", "N", "G", "O" };
+            return col < @default.Length ? @default[col] : ((char)('A' + col)).ToString();
+        }
+
         var headerRow = NewUI("HeaderRow", _panel.transform);
         var hLayout = EnsureComponent<HorizontalLayoutGroup>(headerRow);
         hLayout.childAlignment = TextAnchor.MiddleCenter;
         hLayout.childForceExpandWidth = true;
         hLayout.childForceExpandHeight = false;
-        hLayout.spacing = 4;
+        hLayout.spacing = spacing;
         SetRect(headerRow,
             anchorMin: new Vector2(0.5f, 1),
             anchorMax: new Vector2(0.5f, 1),
-            anchoredPos: new Vector2(0, -(52 + CellSize / 2 + Spacing / 2)),
-            sizeDelta: new Vector2(5 * CellSize + 4 * Spacing, HeaderHeight));
+            anchoredPos: new Vector2(0, -(52 + cellSize / 2 + spacing / 2)),
+            sizeDelta: new Vector2((int)(_card.Size * cellSize + (_card.Size - 1) * spacing), (int)headerHeight));
 
-        var bingoLetters = new[] { "B", "I", "N", "G", "O" };
-        for (int col = 0; col < 5; col++)
+        int colCount = _card.Size;
+        for (int col = 0; col < colCount; col++)
         {
-            var letterGo = NewUI("Header_" + bingoLetters[col], headerRow.transform);
+            var letter = HeaderLetter(col);
+            var letterGo = NewUI("Header_" + letter, headerRow.transform);
             var letterTxt = EnsureComponent<Text>(letterGo);
-            letterTxt.text = bingoLetters[col];
+            letterTxt.text = letter;
             letterTxt.font = GetFont();
-            letterTxt.fontSize = 20;
+            letterTxt.fontSize = (int)(20 * s);
             letterTxt.alignment = TextAnchor.MiddleCenter;
             letterTxt.color = new Color(0.9f, 0.8f, 0.2f);
-            SetRect(letterGo, sizeDelta: new Vector2(CellSize, HeaderHeight));
+            SetRect(letterGo, sizeDelta: new Vector2(cellSize, headerHeight));
         }
 
         // Grid with cells — positioned below headers
         var gridGo = NewUI("Grid", _panel.transform);
         _grid = EnsureComponent<GridLayoutGroup>(gridGo);
-        _grid.cellSize = new Vector2(CellSize, CellSize);
-        _grid.spacing = new Vector2(Spacing, Spacing);
+        _grid.cellSize = new Vector2(cellSize, cellSize);
+        _grid.spacing = new Vector2(spacing, spacing);
         _grid.startCorner = GridLayoutGroup.Corner.UpperLeft;
         _grid.startAxis = GridLayoutGroup.Axis.Horizontal;
         _grid.childAlignment = TextAnchor.MiddleCenter;
         _grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-        _grid.constraintCount = 5;
+        _grid.constraintCount = _card.Size;
         SetRect(gridGo,
             anchorMin: new Vector2(0.5f, 1),
             anchorMax: new Vector2(0.5f, 1),
-            anchoredPos: new Vector2(0, -(52 + HeaderHeight + Spacing + CellSize * 5 / 2 + Spacing * 2)),
-            sizeDelta: new Vector2(5 * CellSize + 4 * Spacing, 5 * CellSize + 4 * Spacing));
+            anchoredPos: new Vector2(0, -(52 + headerHeight + spacing + cellSize * _card.Size / 2 + spacing * 2)),
+            sizeDelta: new Vector2((int)(_card.Size * cellSize + (_card.Size - 1) * spacing), (int)(_card.Size * cellSize + (_card.Size - 1) * spacing)));
 
-        // Create 25 cells
-        for (int i = 0; i < 25; i++)
+        // Create one cell per card cell
+        for (int i = 0; i < _card.Cells.Count; i++)
         {
             CreateCell(i);
         }
+
+        // Populate cell labels/marks now that views exist
+        UpdateCard(_card);
         }
 
         private void CreateCell(int index)
@@ -352,7 +391,7 @@ namespace FH_Bingo
             int cellIndex = index;
             RegisterClickable(cellGo, () => _onCellClick?.Invoke(cellIndex));
 
-            SetRect(cellGo, sizeDelta: new Vector2(CellSize - 4, CellSize - 4));
+            SetRect(cellGo, sizeDelta: new Vector2(_cellSize - 4, _cellSize - 4));
         }
 
         // ------------------------------------------------------------------
