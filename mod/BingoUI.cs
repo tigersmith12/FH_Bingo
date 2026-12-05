@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.EventSystems;
+using UnityEngine.Events;
 using UnityEngine.UI;
 
 namespace FH_Bingo
@@ -17,6 +17,18 @@ namespace FH_Bingo
         public Button Button;
         public Image Background;
         public Text Label;
+    }
+
+    /// <summary>
+    /// Closure class for cell click callbacks.
+    /// Under IL2CPP, UnityAction cannot accept lambdas directly,
+    /// so we use a method group from this class instead.
+    /// </summary>
+    class CellClickHandler
+    {
+        public Action<int> Callback;
+        public int Index;
+        public void Invoke() => Callback?.Invoke(Index);
     }
 
     /// <summary>
@@ -250,12 +262,10 @@ namespace FH_Bingo
             };
             _cellViews.Add(cv);
 
-            // Wire click — capture index by value
-            int cellIndex = index;
-            btn.onClick.AddListener(() =>
-            {
-                _onCellClick?.Invoke(cellIndex);
-            });
+            // Wire click — capture index by value via closure class
+            // (UnityAction under IL2CPP cannot accept lambdas directly)
+            var handler = new CellClickHandler { Callback = _onCellClick, Index = cellIndex };
+            btn.onClick.AddListener(new UnityAction(handler.Invoke));
 
             SetRect(cellGo, sizeDelta: new Vector2(CellSize - 4, CellSize - 4));
         }

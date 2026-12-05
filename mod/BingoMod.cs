@@ -36,7 +36,7 @@ namespace FH_Bingo
                 _ui.SetCellClickHandler(OnCellClicked);
                 _uiCreated = true;
 
-                LoggerInstance.Log("[FH Bingo] Mod initialized. Press F1 to toggle bingo card.");
+                LoggerInstance.Msg("[FH Bingo] Mod initialized. Press F1 to toggle bingo card.");
             }
             catch (Exception ex)
             {
@@ -55,7 +55,7 @@ namespace FH_Bingo
             if (Input.GetKeyDown(KeyCode.F1))
             {
                 _ui.ToggleVisible();
-                LoggerInstance.Log("[FH Bingo] Card " + (_ui.IsVisible ? "shown" : "hidden"));
+                LoggerInstance.Msg("[FH Bingo] Card " + (_ui.IsVisible ? "shown" : "hidden"));
             }
         }
 
@@ -72,7 +72,7 @@ namespace FH_Bingo
             var lines = CardGenerator.GetCompletedLines(_card);
             if (lines.Count > 0)
             {
-                LoggerInstance.Log("[FH Bingo] BINGO! " + lines.Count + " line(s) completed!");
+                LoggerInstance.Msg("[FH Bingo] BINGO! " + lines.Count + " line(s) completed!");
                 _ui.HighlightLines(lines);
             }
         }
