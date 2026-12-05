@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
+using MelonLoader;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -561,6 +562,7 @@ namespace FH_Bingo
                 {
                     UnityEngine.Object.Destroy(texture);
                     _failedTexturePaths.Add(texturePath);
+                    MelonLogger.Msg("[FH Bingo] Could not decode base fish art: " + Path.GetFileName(texturePath));
                     return null;
                 }
 
@@ -571,7 +573,7 @@ namespace FH_Bingo
             catch (Exception ex)
             {
                 _failedTexturePaths.Add(texturePath);
-                UnityEngine.Debug.LogWarning("[FH Bingo] Could not load fish texture " + Path.GetFileName(texturePath) + ": " + ex.Message);
+                MelonLogger.Msg("[FH Bingo] Could not load base fish art " + Path.GetFileName(texturePath) + ": " + ex.Message);
                 return null;
             }
         }

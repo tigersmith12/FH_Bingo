@@ -72,11 +72,14 @@ namespace FH_Bingo
 
                 var fishTextureDirectory = Path.Combine(streamingAssetsPath, "Textures", "Fish");
                 var assets = new List<FishAsset>();
+                var missingPreview = new List<string>();
                 int baseThumbnailCount = 0;
-                int variantThumbnailCount = 0;
                 int missingThumbnailCount = 0;
                 foreach (var pair in names)
                 {
+                    // <id>.png is the game's normal fish art. The numbered
+                    // files are Tiny through Trophy variants and are reserved
+                    // for a future size-specific bingo objective.
                     string texturePath = Path.Combine(fishTextureDirectory, pair.Key + ".png");
                     if (File.Exists(texturePath))
                     {
@@ -84,12 +87,10 @@ namespace FH_Bingo
                     }
                     else
                     {
-                        // Some game fish ship only alternate art such as
-                        // <id>_0.png through <id>_4.png. Use the largest local
-                        // variant rather than showing an empty card square.
-                        texturePath = FindVariantTexture(fishTextureDirectory, pair.Key);
-                        if (string.IsNullOrEmpty(texturePath)) missingThumbnailCount++;
-                        else variantThumbnailCount++;
+                        texturePath = string.Empty;
+                        missingThumbnailCount++;
+                        if (missingPreview.Count < 8)
+                            missingPreview.Add(pair.Value.Name + " (" + pair.Key + ")");
                     }
 
                     assets.Add(new FishAsset(pair.Key, pair.Value.Name, pair.Value.LatinName, texturePath));
@@ -97,8 +98,9 @@ namespace FH_Bingo
                 assets.Sort((left, right) => left.GameId.CompareTo(right.GameId));
 
                 status = "Loaded " + assets.Count + " fish names from " + Path.GetFileName(languageDirectory) +
-                    "; thumbnails: " + baseThumbnailCount + " base, " + variantThumbnailCount +
-                    " variant fallback, " + missingThumbnailCount + " unavailable.";
+                    "; base thumbnails: " + baseThumbnailCount + " found, " + missingThumbnailCount + " unavailable.";
+                if (missingPreview.Count > 0)
+                    status += " First missing: " + string.Join(", ", missingPreview) + ".";
                 return assets;
             }
             catch (Exception ex)
@@ -175,18 +177,6 @@ namespace FH_Bingo
             for (int i = 1; i <= count; i++)
                 assets.Add(new FishAsset(i, "Fish " + i, string.Empty, string.Empty));
             return assets;
-        }
-
-        private static string FindVariantTexture(string fishTextureDirectory, int gameId)
-        {
-            // The game defines 0 = smallest through 4 = largest. Larger art is
-            // easier to recognize in a bingo square, so prefer it first.
-            for (int variant = 4; variant >= 0; variant--)
-            {
-                string variantPath = Path.Combine(fishTextureDirectory, gameId + "_" + variant + ".png");
-                if (File.Exists(variantPath)) return variantPath;
-            }
-            return string.Empty;
         }
 
         private static string FindLanguageDirectory(string localizationRoot, string requestedLanguage)
