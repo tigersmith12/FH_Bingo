@@ -14,6 +14,7 @@ namespace FH_Bingo
     class CellView
     {
         public GameObject Go;
+        public Button Button;
         public Image Background;
         public Text Label;
     }
@@ -21,8 +22,8 @@ namespace FH_Bingo
     /// <summary>
     /// Unity UI overlay for the bingo card.
     /// Canvas is created once and reused. Cell clicks are detected via
-    /// EventSystem raycast polling (most reliable under IL2CPP — avoids
-    /// UnityAction/UnityEvent delegate issues entirely).
+    /// EventSystem raycast polling (UnityAction/lambdas do not work under
+    /// this IL2CPP version — see CS1660/CS1503 errors above).
     /// </summary>
     public class BingoUI
     {
@@ -33,6 +34,7 @@ namespace FH_Bingo
         private GameObject _root;
         private Canvas _canvas;
         private bool _visible = false;
+        private bool _created = false;
 
         private BingoCard _card;
         private Action<int> _onCellClick;
@@ -59,7 +61,8 @@ namespace FH_Bingo
             EnsureComponent<RectTransform>(_root);
             UnityEngine.Object.DontDestroyOnLoad(_root);
 
-            CreateRoot();
+            // UI is created lazily — do NOT call CreateRoot() here.
+            // BingoMod calls EnsureCreated() on first F1 press.
             SetVisible(false);
         }
 
@@ -83,7 +86,11 @@ namespace FH_Bingo
 
         public void SetCellClickHandler(Action<int> onCellClick) => _onCellClick = onCellClick;
 
-        public void ToggleVisible() => SetVisible(!_visible);
+        public void ToggleVisible()
+        {
+            EnsureCreated();
+            SetVisible(!_visible);
+        }
 
         public void SetVisible(bool visible)
         {
@@ -100,7 +107,18 @@ namespace FH_Bingo
             {
                 UnityEngine.Object.Destroy(_root);
                 _root = null;
+                _created = false;
             }
+        }
+
+        /// <summary>
+        /// Create the UI on first use (lazy creation).
+        /// </summary>
+        public void EnsureCreated()
+        {
+            if (_created) return;
+            CreateRoot();
+            _created = true;
         }
 
         /// <summary>
@@ -109,7 +127,7 @@ namespace FH_Bingo
         /// </summary>
         public void CheckClicks()
         {
-            if (!Input.GetMouseButtonDown(0)) return;
+            if (!_created || !Input.GetMouseButtonDown(0)) return;
             if (EventSystem.current == null) return;
 
             var pointerData = new PointerEventData(EventSystem.current);
@@ -201,7 +219,7 @@ namespace FH_Bingo
         }
 
         // ------------------------------------------------------------------
-        // UI construction (called once in constructor)
+        // UI construction (called once via EnsureCreated)
         // ------------------------------------------------------------------
 
         private void CreateRoot()
@@ -263,6 +281,9 @@ namespace FH_Bingo
         {
             var cellGo = NewUI("Cell_" + index, _grid.transform);
 
+            // Button component on the cell (for visual click handling semantics)
+            var btn = EnsureComponent<Button>(cellGo);
+
             // Background image — the whole cell area is clickable
             var bg = EnsureComponent<Image>(cellGo);
             bg.color = CellEmpty;
@@ -284,6 +305,7 @@ namespace FH_Bingo
             var cv = new CellView
             {
                 Go = cellGo,
+                Button = btn,
                 Background = bg,
                 Label = label
             };
@@ -337,7 +359,10 @@ namespace FH_Bingo
             font = Resources.GetBuiltinResource<Font>("Arial.ttf");
             if (font != null) return font;
 
-            // Last resort — return null and let Text use default
+            // Last resort — search for any available font
+            var fonts = Resources.FindObjectsOfTypeAll<Font>();
+            if (fonts.Length > 0) return fonts[0];
+
             UnityEngine.Debug.LogWarning("[FH Bingo] No builtin font found — Text may not render.");
             return null;
         }

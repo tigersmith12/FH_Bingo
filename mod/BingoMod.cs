@@ -30,18 +30,18 @@ namespace FH_Bingo
                 // Generate the card (deterministic seed)
                 _card = CardGenerator.GenerateCard(5, names, 12345);
 
-                // Create UI once
+                // Create UI instance (lazy — CreateRoot is NOT called yet)
                 _ui = new BingoUI();
                 _ui.SetCard(_card);
                 _ui.SetCellClickHandler(OnCellClicked);
                 _uiCreated = true;
 
-                LoggerInstance.Msg("[FH Bingo] Mod initialized. Press F1 to toggle bingo card.");
+                MelonLogger.Msg("[FH Bingo] Mod initialized. Press F1 to toggle bingo card.");
             }
             catch (Exception ex)
             {
-                LoggerInstance.Error("[FH Bingo] Failed to initialize: " + ex.Message);
-                LoggerInstance.Error("[FH Bingo] Stack trace: " + ex.StackTrace);
+                MelonLogger.Error("[FH Bingo] Failed to initialize: " + ex.Message);
+                MelonLogger.Error("[FH Bingo] Stack trace: " + ex.StackTrace);
             }
         }
 
@@ -51,12 +51,33 @@ namespace FH_Bingo
 
             if (!_uiCreated || _ui == null) return;
 
+            // Ensure EventSystem exists (scene changes can destroy it)
+            EnsureEventSystem();
+
             // Toggle key — F1 by default
             if (Input.GetKeyDown(KeyCode.F1))
             {
+                MelonLogger.Msg("[FH Bingo] F1 pressed — toggling card.");
                 _ui.ToggleVisible();
-                LoggerInstance.Msg("[FH Bingo] Card " + (_ui.IsVisible ? "shown" : "hidden"));
+                MelonLogger.Msg("[FH Bingo] Card " + (_ui.IsVisible ? "shown" : "hidden"));
             }
+
+            // Poll UI clicks (SettingsUI buttons/cog, BingoUI cells)
+            _ui.CheckClicks();
+        }
+
+        /// <summary>
+        /// Create an EventSystem if one doesn't exist (scene changes destroy it).
+        /// </summary>
+        private void EnsureEventSystem()
+        {
+            if (UnityEngine.Object.FindObjectOfType<UnityEngine.EventSystems.EventSystem>() != null) return;
+
+            var esGo = new GameObject("EventSystem");
+            esGo.AddComponent<UnityEngine.EventSystems.EventSystem>();
+            esGo.AddComponent<UnityEngine.EventSystems.StandaloneInputModule>();
+            UnityEngine.Object.DontDestroyOnLoad(esGo);
+            MelonLogger.Msg("[FH Bingo] Created EventSystem.");
         }
 
         /// <summary>
@@ -66,13 +87,15 @@ namespace FH_Bingo
         {
             if (_card == null || _ui == null) return;
 
+            MelonLogger.Msg("[FH Bingo] Cell clicked: " + index);
+
             _card = CardGenerator.ToggleCell(_card, index);
             _ui.UpdateCard(_card);
 
             var lines = CardGenerator.GetCompletedLines(_card);
             if (lines.Count > 0)
             {
-                LoggerInstance.Msg("[FH Bingo] BINGO! " + lines.Count + " line(s) completed!");
+                MelonLogger.Msg("[FH Bingo] BINGO! " + lines.Count + " line(s) completed!");
                 _ui.HighlightLines(lines);
             }
         }

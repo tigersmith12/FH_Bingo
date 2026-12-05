@@ -5,7 +5,7 @@ using System.Linq;
 namespace FH_Bingo
 {
     /// <summary>
-    /// A single cell on the bingo card.
+    /// A single cell on the bingo card. Pure data — no Unity references.
     /// </summary>
     public class BingoCell
     {
@@ -17,23 +17,22 @@ namespace FH_Bingo
 
     /// <summary>
     /// A bingo card: 5x5 grid of cells with a FREE center.
-    /// Pure data — no Unity references.
     /// </summary>
     public class BingoCard
     {
         public int Size { get; set; } = 5;
         public List<BingoCell> Cells { get; set; } = new();
-        public bool IsBlackout => Cells.All(c => c.IsFree || c.Marked);
         public int DaubedCount => Cells.Count(c => c.Marked);
     }
 
     /// <summary>
     /// Card generation, marking, and win-line checking logic.
+    /// Pure logic — no Unity references.
     /// </summary>
     public static class CardGenerator
     {
         /// <summary>
-        /// Generate a 5x5 bingo card from a list of 24 names.
+        /// Generate a 5x5 bingo card from 24 names.
         /// Center cell (index 12) is FREE and always marked.
         /// </summary>
         public static BingoCard GenerateCard(int size, List<string> names, uint seed)
@@ -46,6 +45,7 @@ namespace FH_Bingo
 
             var rng = new SeededRng(seed);
             var shuffled = new List<string>(names);
+
             // Fisher-Yates shuffle
             for (int i = shuffled.Count - 1; i > 0; i--)
             {
