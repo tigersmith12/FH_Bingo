@@ -20,6 +20,7 @@ namespace FH_Bingo
         public Text Label;
         public Text Mark;
         public string LoadedTexturePath;
+        public Texture2D LoadedTexture;
     }
 
     /// <summary>
@@ -172,7 +173,11 @@ namespace FH_Bingo
             EnsureComponent<GraphicRaycaster>(_root);
 
             _created = true;
-            if (_card != null) RebuildContent();
+            if (_card != null)
+            {
+                RebuildContent();
+                RefreshCardVisuals();
+            }
         }
 
         /// <summary>
@@ -521,23 +526,18 @@ namespace FH_Bingo
         private void UpdateCellIcon(CellView view, BingoCell cell, bool isCompleted)
         {
             bool shouldShow = !_hideImages && !cell.IsFree && !string.IsNullOrWhiteSpace(cell.TexturePath);
-            Texture2D texture = null;
 
-            if (shouldShow)
+            if (shouldShow && !string.Equals(view.LoadedTexturePath, cell.TexturePath, StringComparison.OrdinalIgnoreCase))
             {
-                if (!string.Equals(view.LoadedTexturePath, cell.TexturePath, StringComparison.OrdinalIgnoreCase))
-                {
-                    texture = GetTexture(cell.TexturePath);
-                    view.Icon.texture = texture;
-                    view.LoadedTexturePath = cell.TexturePath;
-                }
-                else
-                {
-                    texture = view.Icon.texture as Texture2D;
-                }
+                // RawImage exposes a generic Texture wrapper on readback under
+                // IL2CPP. Keep our original Texture2D reference instead of
+                // casting that wrapper again on later card refreshes.
+                view.LoadedTexture = GetTexture(cell.TexturePath);
+                view.Icon.texture = view.LoadedTexture;
+                view.LoadedTexturePath = cell.TexturePath;
             }
 
-            bool hasTexture = shouldShow && texture != null;
+            bool hasTexture = shouldShow && view.LoadedTexture != null;
             view.Icon.gameObject.SetActive(hasTexture);
             view.LabelShade.color = hasTexture
                 ? (isCompleted ? new Color(0.45f, 0.27f, 0.02f, 0.62f) : new Color(0.01f, 0.02f, 0.03f, 0.44f))
