@@ -11,7 +11,7 @@ namespace FH_Bingo
     /// Holds references to Unity UI components so we can update colors
     /// without destroying and rebuilding the card on every click.
     /// </summary>
-    private class CellView
+    class CellView
     {
         public GameObject Go;
         public Button Button;
