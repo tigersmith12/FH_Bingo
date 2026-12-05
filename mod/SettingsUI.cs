@@ -275,7 +275,7 @@ namespace FH_Bingo
                 sizeDelta: new Vector2(442f, 62f));
 
             var noteText = NewText("Text", note.transform,
-                "This version uses the built-in sample fish list. Real Fisher Online names and images will be connected in a later feature pass.",
+                "Fish names and thumbnails are read directly from your installed game files. Nothing is uploaded or copied into FH Bingo.",
                 11, TextMuted, TextAnchor.MiddleCenter);
             noteText.horizontalOverflow = HorizontalWrapMode.Wrap;
             noteText.verticalOverflow = VerticalWrapMode.Overflow;

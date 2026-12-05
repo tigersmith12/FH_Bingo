@@ -47,6 +47,7 @@ $requiredAssemblies = @(
     (Join-Path -Path $il2CppRoot -ChildPath "UnityEngine.UIModule.dll")
     (Join-Path -Path $il2CppRoot -ChildPath "UnityEngine.TextRenderingModule.dll")
     (Join-Path -Path $il2CppRoot -ChildPath "UnityEngine.InputLegacyModule.dll")
+    (Join-Path -Path $il2CppRoot -ChildPath "UnityEngine.ImageConversionModule.dll")
     (Join-Path -Path $net6Root -ChildPath "MelonLoader.dll")
     (Join-Path -Path $net6Root -ChildPath "0Harmony.dll")
     (Join-Path -Path $net6Root -ChildPath "Il2CppInterop.Runtime.dll")

@@ -10,7 +10,10 @@ namespace FH_Bingo
     public class BingoCell
     {
         public int Index { get; set; }
+        public int? GameId { get; set; }
         public string Name { get; set; } = "";
+        public string LatinName { get; set; } = "";
+        public string TexturePath { get; set; } = "";
         public bool Marked { get; set; }
         public bool IsFree { get; set; }
     }
@@ -32,11 +35,22 @@ namespace FH_Bingo
     public static class CardGenerator
     {
         /// <summary>
-        /// Generate a size×size bingo card from names.
-        /// Odd sizes get a FREE center cell (always marked). Even sizes have
-        /// no FREE cell — every cell is a regular name cell.
+        /// Compatibility overload for callers that only have display names.
+        /// Odd sizes get a FREE center cell; even sizes have no FREE cell.
         /// </summary>
         public static BingoCard GenerateCard(int size, List<string> names, uint seed)
+        {
+            var fish = new List<FishAsset>();
+            for (int i = 0; i < names.Count; i++)
+                fish.Add(new FishAsset(i + 1, names[i], string.Empty, string.Empty));
+            return GenerateCard(size, fish, seed);
+        }
+
+        /// <summary>
+        /// Generates a card from local game fish assets. Each cell retains its
+        /// game id and texture path so the UI can display the matching art.
+        /// </summary>
+        public static BingoCard GenerateCard(int size, List<FishAsset> fish, uint seed)
         {
             if (size < 3 || size > 7)
                 throw new ArgumentOutOfRangeException(nameof(size), size, "Size must be between 3 and 7.");
@@ -45,11 +59,11 @@ namespace FH_Bingo
             bool hasFree = (size % 2 == 1);
             int needed = hasFree ? total - 1 : total;
 
-            if (names.Count < needed)
-                throw new ArgumentException($"Need at least {needed} names for a {size}×{size} card.", nameof(names));
+            if (fish.Count < needed)
+                throw new ArgumentException($"Need at least {needed} fish for a {size}×{size} card.", nameof(fish));
 
             var rng = new SeededRng(seed);
-            var shuffled = new List<string>(names);
+            var shuffled = new List<FishAsset>(fish);
 
             // Fisher-Yates shuffle
             for (int i = shuffled.Count - 1; i > 0; i--)
@@ -61,7 +75,7 @@ namespace FH_Bingo
             }
 
             var cells = new List<BingoCell>();
-            int nameIdx = 0;
+            int fishIndex = 0;
             int freeIndex = hasFree ? total / 2 : -1; // center for odd sizes
 
             for (int i = 0; i < total; i++)
@@ -78,10 +92,14 @@ namespace FH_Bingo
                 }
                 else
                 {
+                    var entry = shuffled[fishIndex++];
                     cells.Add(new BingoCell
                     {
                         Index = i,
-                        Name = shuffled[nameIdx++],
+                        GameId = entry.GameId,
+                        Name = entry.Name,
+                        LatinName = entry.LatinName,
+                        TexturePath = entry.TexturePath,
                         Marked = false,
                         IsFree = false
                     });
@@ -144,13 +162,7 @@ namespace FH_Bingo
             if (cell.IsFree) return card;
 
             var nextCells = new List<BingoCell>(card.Cells);
-            nextCells[index] = new BingoCell
-            {
-                Index = cell.Index,
-                Name = cell.Name,
-                Marked = !cell.Marked,
-                IsFree = cell.IsFree
-            };
+            nextCells[index] = CloneCell(cell, !cell.Marked);
 
             return new BingoCard
             {
@@ -169,16 +181,24 @@ namespace FH_Bingo
             {
                 var c = nextCells[i];
                 if (!c.IsFree)
-                    nextCells[i] = new BingoCell
-                    {
-                        Index = c.Index,
-                        Name = c.Name,
-                        Marked = false,
-                        IsFree = c.IsFree
-                    };
+                    nextCells[i] = CloneCell(c, false);
             }
 
             return new BingoCard { Size = card.Size, Cells = nextCells };
+        }
+
+        private static BingoCell CloneCell(BingoCell cell, bool marked)
+        {
+            return new BingoCell
+            {
+                Index = cell.Index,
+                GameId = cell.GameId,
+                Name = cell.Name,
+                LatinName = cell.LatinName,
+                TexturePath = cell.TexturePath,
+                Marked = marked,
+                IsFree = cell.IsFree
+            };
         }
     }
 

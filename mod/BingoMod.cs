@@ -20,6 +20,7 @@ namespace FH_Bingo
         private BingoUI _ui;
         private SettingsUI _settingsUI;
         private BingoCard _card;
+        private List<FishAsset> _fishAssets = new List<FishAsset>();
         private ModSettings _settings = new ModSettings();
         private bool _uiCreated = false;
 
@@ -37,11 +38,13 @@ namespace FH_Bingo
                     _settings.CardScale = 1.0f;
                 _settings.CardScale = Mathf.Clamp(_settings.CardScale, 0.75f, 1.25f);
 
-                // Build hardcoded fish names (no external data needed)
-                var names = BuildFishNames();
+                // Read the player's own local fish names and texture paths.
+                // The fallback keeps the overlay usable if a game update moves
+                // or temporarily removes those assets.
+                _fishAssets = LoadFishAssets();
 
                 // Generate the card (deterministic seed)
-                _card = CardGenerator.GenerateCard(_settings.Size, names, 12345);
+                _card = CardGenerator.GenerateCard(_settings.Size, _fishAssets, 12345);
 
                 // Create UI instances (lazy — CreateRoot NOT called yet)
                 _ui = new BingoUI();
@@ -158,8 +161,7 @@ namespace FH_Bingo
             _ui.SetSettings(_settings.PreferLatin, _settings.HideImages, _settings.CardScale);
             if (!regenerateCard) return;
 
-            var names = BuildFishNames();
-            _card = CardGenerator.GenerateCard(_settings.Size, names, 12345);
+            _card = CardGenerator.GenerateCard(_settings.Size, _fishAssets, 12345);
             _ui.UpdateCard(_card);
             MelonLogger.Msg("[FH Bingo] New " + _settings.Size + "×" + _settings.Size + " card generated.");
         }
@@ -281,15 +283,21 @@ namespace FH_Bingo
         }
 
         /// <summary>
-        /// Hardcoded list of 50 example fish names.
-        /// Works with zero external data files.
+        /// Uses the running game's StreamingAssets folder rather than bundling
+        /// any names or art with this mod. A small fallback list protects the
+        /// card from a missing or changed local game installation.
         /// </summary>
-        private static List<string> BuildFishNames()
+        private static List<FishAsset> LoadFishAssets()
         {
-            var names = new List<string>();
-            for (int i = 1; i <= 50; i++)
-                names.Add("Fish " + i);
-            return names;
+            var assets = GameFishAssets.LoadFromStreamingAssets(Application.streamingAssetsPath, string.Empty, out string status);
+            if (assets.Count >= GameFishAssets.MinimumFishForLargestCard)
+            {
+                MelonLogger.Msg("[FH Bingo] " + status);
+                return assets;
+            }
+
+            MelonLogger.Msg("[FH Bingo] " + status + " Using fallback fish names.");
+            return GameFishAssets.CreateFallback(50);
         }
     }
 }

@@ -1,0 +1,211 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+
+namespace FH_Bingo
+{
+    /// <summary>
+    /// One fish as represented by the player's own installed game files.
+    /// GameId is shared by fishLang.txt and Textures/Fish/&lt;id&gt;.png.
+    /// </summary>
+    public sealed class FishAsset
+    {
+        public int GameId { get; }
+        public string Name { get; }
+        public string LatinName { get; }
+        public string TexturePath { get; }
+
+        public FishAsset(int gameId, string name, string latinName, string texturePath)
+        {
+            GameId = gameId;
+            Name = name ?? string.Empty;
+            LatinName = latinName ?? string.Empty;
+            TexturePath = texturePath ?? string.Empty;
+        }
+    }
+
+    /// <summary>
+    /// Reads local Fisher Online data only. Nothing from StreamingAssets is
+    /// copied, uploaded, or committed: the mod holds file paths and loads the
+    /// few textures that are visible on the current card at runtime.
+    /// </summary>
+    public static class GameFishAssets
+    {
+        public const int MinimumFishForLargestCard = 48;
+
+        /// <summary>
+        /// Loads fish names from Localization/&lt;language&gt;/fishLang.txt and pairs
+        /// them with the game's own Textures/Fish/&lt;gameId&gt;.png when it exists.
+        /// An empty requestedLanguage prefers English, then any valid language.
+        /// </summary>
+        public static List<FishAsset> LoadFromStreamingAssets(
+            string streamingAssetsPath,
+            string requestedLanguage,
+            out string status)
+        {
+            status = string.Empty;
+            if (string.IsNullOrWhiteSpace(streamingAssetsPath) || !Directory.Exists(streamingAssetsPath))
+            {
+                status = "StreamingAssets folder was not available.";
+                return new List<FishAsset>();
+            }
+
+            try
+            {
+                var localizationRoot = Path.Combine(streamingAssetsPath, "Localization");
+                var languageDirectory = FindLanguageDirectory(localizationRoot, requestedLanguage);
+                if (string.IsNullOrEmpty(languageDirectory))
+                {
+                    status = "No Localization language folder with fishLang.txt was found.";
+                    return new List<FishAsset>();
+                }
+
+                var fishLanguagePath = Path.Combine(languageDirectory, "fishLang.txt");
+                var names = ParseFishLanguage(File.ReadAllText(fishLanguagePath, new UTF8Encoding(false, false)));
+                if (names.Count == 0)
+                {
+                    status = "fishLang.txt contained no usable [FISHES] name entries.";
+                    return new List<FishAsset>();
+                }
+
+                var fishTextureDirectory = Path.Combine(streamingAssetsPath, "Textures", "Fish");
+                var assets = new List<FishAsset>();
+                int thumbnailCount = 0;
+                foreach (var pair in names)
+                {
+                    string texturePath = Path.Combine(fishTextureDirectory, pair.Key + ".png");
+                    if (!File.Exists(texturePath)) texturePath = string.Empty;
+                    else thumbnailCount++;
+
+                    assets.Add(new FishAsset(pair.Key, pair.Value.Name, pair.Value.LatinName, texturePath));
+                }
+                assets.Sort((left, right) => left.GameId.CompareTo(right.GameId));
+
+                status = "Loaded " + assets.Count + " fish names and " + thumbnailCount +
+                    " local thumbnails from " + Path.GetFileName(languageDirectory) + ".";
+                return assets;
+            }
+            catch (Exception ex)
+            {
+                status = "Could not read local game fish data: " + ex.Message;
+                return new List<FishAsset>();
+            }
+        }
+
+        /// <summary>
+        /// Parses the verified game's INI-style [FISHES] keys:
+        /// &lt;positive id&gt;_Name and &lt;positive id&gt;_Latn. The last non-empty
+        /// value wins, matching the game's localization-file behavior.
+        /// </summary>
+        public static Dictionary<int, FishNamePair> ParseFishLanguage(string text)
+        {
+            var commonNames = new Dictionary<int, string>();
+            var latinNames = new Dictionary<int, string>();
+            bool inFishSection = false;
+
+            if (string.IsNullOrEmpty(text)) return new Dictionary<int, FishNamePair>();
+
+            var lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+            foreach (var rawLine in lines)
+            {
+                var line = rawLine.Trim();
+                if (line.Length == 0 || line.StartsWith("//") || line.StartsWith(";") || line.StartsWith("#"))
+                    continue;
+
+                if (line.StartsWith("[") && line.EndsWith("]") && line.Length >= 3)
+                {
+                    var section = line.Substring(1, line.Length - 2).Trim();
+                    inFishSection = string.Equals(section, "FISHES", StringComparison.OrdinalIgnoreCase);
+                    continue;
+                }
+
+                if (!inFishSection) continue;
+
+                int equalsIndex = line.IndexOf('=');
+                if (equalsIndex <= 0) continue;
+
+                string key = line.Substring(0, equalsIndex).Trim();
+                string value = line.Substring(equalsIndex + 1).Trim();
+                if (value.Length == 0) continue;
+
+                int underscoreIndex = key.IndexOf('_');
+                if (underscoreIndex <= 0 || underscoreIndex >= key.Length - 1) continue;
+
+                if (!int.TryParse(key.Substring(0, underscoreIndex), NumberStyles.Integer, CultureInfo.InvariantCulture, out int gameId) || gameId <= 0)
+                    continue;
+
+                string suffix = key.Substring(underscoreIndex + 1);
+                if (string.Equals(suffix, "Name", StringComparison.OrdinalIgnoreCase))
+                    commonNames[gameId] = value;
+                else if (string.Equals(suffix, "Latn", StringComparison.OrdinalIgnoreCase))
+                    latinNames[gameId] = value;
+            }
+
+            var result = new Dictionary<int, FishNamePair>();
+            foreach (var pair in commonNames)
+            {
+                latinNames.TryGetValue(pair.Key, out string latinName);
+                result[pair.Key] = new FishNamePair(pair.Value, latinName ?? string.Empty);
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Keeps the mod usable if the local game files are unavailable.
+        /// </summary>
+        public static List<FishAsset> CreateFallback(int count)
+        {
+            var assets = new List<FishAsset>();
+            for (int i = 1; i <= count; i++)
+                assets.Add(new FishAsset(i, "Fish " + i, string.Empty, string.Empty));
+            return assets;
+        }
+
+        private static string FindLanguageDirectory(string localizationRoot, string requestedLanguage)
+        {
+            if (!Directory.Exists(localizationRoot)) return string.Empty;
+
+            var candidates = new List<string>();
+            foreach (var directory in Directory.GetDirectories(localizationRoot))
+            {
+                if (File.Exists(Path.Combine(directory, "fishLang.txt"))) candidates.Add(directory);
+            }
+            if (candidates.Count == 0) return string.Empty;
+
+            if (!string.IsNullOrWhiteSpace(requestedLanguage))
+            {
+                foreach (var candidate in candidates)
+                {
+                    if (string.Equals(Path.GetFileName(candidate), requestedLanguage.Trim(), StringComparison.OrdinalIgnoreCase))
+                        return candidate;
+                }
+            }
+
+            foreach (var candidate in candidates)
+            {
+                if (string.Equals(Path.GetFileName(candidate), "English", StringComparison.OrdinalIgnoreCase))
+                    return candidate;
+            }
+
+            candidates.Sort(StringComparer.OrdinalIgnoreCase);
+            return candidates[0];
+        }
+    }
+
+    /// <summary>
+    /// The two name forms available in fishLang.txt for a game fish id.
+    /// </summary>
+    public sealed class FishNamePair
+    {
+        public string Name { get; }
+        public string LatinName { get; }
+
+        public FishNamePair(string name, string latinName)
+        {
+            Name = name ?? string.Empty;
+            LatinName = latinName ?? string.Empty;
+        }
+    }
+}

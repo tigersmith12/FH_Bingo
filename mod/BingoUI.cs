@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -13,8 +15,11 @@ namespace FH_Bingo
     class CellView
     {
         public Image Background;
+        public RawImage Icon;
+        public Image LabelShade;
         public Text Label;
         public Text Mark;
+        public string LoadedTexturePath;
     }
 
     /// <summary>
@@ -41,9 +46,9 @@ namespace FH_Bingo
         private Action _onClearMarksClick;
         private Action _onSettingsClick;
 
-        // Appearance settings. Fish images and localized names are not loaded
-        // yet, but these values are retained so that feature can be added later
-        // without changing the settings file format.
+        // Appearance settings. Localized names and local game thumbnails are
+        // optional per-cell data, so these controls still work when a game
+        // installation has a missing or incomplete asset.
         private bool _useLatin;
         private bool _hideImages;
         private float _cardScale = 1.0f;
@@ -54,6 +59,8 @@ namespace FH_Bingo
 
         private readonly List<CellView> _cellViews = new();
         private readonly List<(GameObject go, Action onClick)> _clickables = new();
+        private readonly Dictionary<string, Texture2D> _textureCache = new(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> _failedTexturePaths = new(StringComparer.OrdinalIgnoreCase);
 
         private Text _progressLabel;
         private Text _statusLabel;
@@ -148,6 +155,7 @@ namespace FH_Bingo
             _visible = false;
             _cellViews.Clear();
             _clickables.Clear();
+            ReleaseTextures();
         }
 
         /// <summary>
@@ -406,6 +414,27 @@ namespace FH_Bingo
             var cell = NewUI("Cell_" + index, parent);
             var background = AddImage(cell, CellEmpty, true);
 
+            // The image is loaded only when the cell has a matching local PNG.
+            // It lives behind a light shade so the fish name stays readable.
+            var iconGo = NewUI("Icon", cell.transform);
+            var icon = EnsureComponent<RawImage>(iconGo);
+            icon.color = Color.white;
+            icon.raycastTarget = false;
+            SetRect(iconGo,
+                anchorMin: Vector2.zero,
+                anchorMax: Vector2.one,
+                offsetMin: new Vector2(5f, 5f),
+                offsetMax: new Vector2(-5f, -5f));
+            iconGo.SetActive(false);
+
+            var shadeGo = NewUI("LabelShade", cell.transform);
+            var labelShade = AddImage(shadeGo, Color.clear, false);
+            SetRect(shadeGo,
+                anchorMin: Vector2.zero,
+                anchorMax: Vector2.one,
+                offsetMin: Vector2.zero,
+                offsetMax: Vector2.zero);
+
             var label = NewText("Label", cell.transform, "", CellFontSize(), Color.white, TextAnchor.MiddleCenter);
             label.resizeTextForBestFit = true;
             label.resizeTextMinSize = 8;
@@ -426,7 +455,15 @@ namespace FH_Bingo
                 offsetMin: new Vector2(4f, 3f),
                 offsetMax: new Vector2(-5f, -3f));
 
-            _cellViews.Add(new CellView { Background = background, Label = label, Mark = mark });
+            _cellViews.Add(new CellView
+            {
+                Background = background,
+                Icon = icon,
+                LabelShade = labelShade,
+                Label = label,
+                Mark = mark,
+                LoadedTexturePath = string.Empty
+            });
 
             int cellIndex = index;
             RegisterClickable(cell, () => _onCellClick?.Invoke(cellIndex));
@@ -456,9 +493,9 @@ namespace FH_Bingo
                     if (cell.Marked) markedCatchableCells++;
                 }
 
-                view.Background.color = completedIndices.Contains(i)
-                    ? LineComplete
-                    : GetCellBaseColor(cell);
+                bool isCompleted = completedIndices.Contains(i);
+                view.Background.color = isCompleted ? LineComplete : GetCellBaseColor(cell);
+                UpdateCellIcon(view, cell, isCompleted);
                 view.Label.text = DisplayName(cell);
                 view.Label.color = cell.Marked && !cell.IsFree
                     ? new Color(0.92f, 0.96f, 0.92f, 1f)
@@ -481,11 +518,77 @@ namespace FH_Bingo
                 _clearButtonBackground.color = markedCatchableCells > 0 ? SecondaryButton : DisabledButton;
         }
 
+        private void UpdateCellIcon(CellView view, BingoCell cell, bool isCompleted)
+        {
+            bool shouldShow = !_hideImages && !cell.IsFree && !string.IsNullOrWhiteSpace(cell.TexturePath);
+            Texture2D texture = null;
+
+            if (shouldShow)
+            {
+                if (!string.Equals(view.LoadedTexturePath, cell.TexturePath, StringComparison.OrdinalIgnoreCase))
+                {
+                    texture = GetTexture(cell.TexturePath);
+                    view.Icon.texture = texture;
+                    view.LoadedTexturePath = cell.TexturePath;
+                }
+                else
+                {
+                    texture = view.Icon.texture as Texture2D;
+                }
+            }
+
+            bool hasTexture = shouldShow && texture != null;
+            view.Icon.gameObject.SetActive(hasTexture);
+            view.LabelShade.color = hasTexture
+                ? (isCompleted ? new Color(0.45f, 0.27f, 0.02f, 0.62f) : new Color(0.01f, 0.02f, 0.03f, 0.44f))
+                : Color.clear;
+        }
+
+        private Texture2D GetTexture(string texturePath)
+        {
+            if (string.IsNullOrWhiteSpace(texturePath)) return null;
+            if (_textureCache.TryGetValue(texturePath, out var cached)) return cached;
+            if (_failedTexturePaths.Contains(texturePath) || !File.Exists(texturePath)) return null;
+
+            try
+            {
+                // Generated IL2CPP Unity methods expect an Il2Cpp byte array,
+                // not a normal managed byte[]. Mark it non-readable after load
+                // because card thumbnails never need pixel access.
+                var imageBytes = new Il2CppStructArray<byte>(File.ReadAllBytes(texturePath));
+                var texture = new Texture2D(2, 2);
+                if (!ImageConversion.LoadImage(texture, imageBytes, true))
+                {
+                    UnityEngine.Object.Destroy(texture);
+                    _failedTexturePaths.Add(texturePath);
+                    return null;
+                }
+
+                texture.name = "FH_Bingo_" + Path.GetFileNameWithoutExtension(texturePath);
+                _textureCache[texturePath] = texture;
+                return texture;
+            }
+            catch (Exception ex)
+            {
+                _failedTexturePaths.Add(texturePath);
+                UnityEngine.Debug.LogWarning("[FH Bingo] Could not load fish texture " + Path.GetFileName(texturePath) + ": " + ex.Message);
+                return null;
+            }
+        }
+
+        private void ReleaseTextures()
+        {
+            foreach (var texture in _textureCache.Values)
+            {
+                if (texture != null) UnityEngine.Object.Destroy(texture);
+            }
+            _textureCache.Clear();
+            _failedTexturePaths.Clear();
+        }
+
         private string DisplayName(BingoCell cell)
         {
-            // The current mod intentionally uses its built-in fish list. Do not
-            // invent a fake Latin translation; real localized data can replace
-            // this one display boundary later.
+            if (_useLatin && !string.IsNullOrWhiteSpace(cell.LatinName)) return cell.LatinName;
             return cell.Name;
         }
 
