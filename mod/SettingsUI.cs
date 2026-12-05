@@ -322,22 +322,28 @@ namespace FH_Bingo
                 anchoredPos: new Vector2(0f, y),
                 sizeDelta: new Vector2(442f, 50f));
 
+            // These controls are edge-anchored, so their pivots must be on the
+            // matching edge too. Unity defaults RectTransforms to a centre pivot,
+            // which would otherwise push text and the choice button outside row.
             var labelText = NewText("Label", row.transform, label, 14, Color.white, TextAnchor.MiddleLeft);
             labelText.fontStyle = FontStyle.Bold;
+            labelText.rectTransform.pivot = new Vector2(0f, 1f);
             SetRect(labelText.gameObject,
                 anchorMin: new Vector2(0f, 1f),
                 anchorMax: new Vector2(0f, 1f),
-                anchoredPos: new Vector2(14f, -15f),
-                sizeDelta: new Vector2(210f, 20f));
+                anchoredPos: new Vector2(14f, -7f),
+                sizeDelta: new Vector2(250f, 20f));
 
             var descriptionText = NewText("Description", row.transform, description, 10, TextMuted, TextAnchor.MiddleLeft);
+            descriptionText.rectTransform.pivot = new Vector2(0f, 0f);
             SetRect(descriptionText.gameObject,
                 anchorMin: new Vector2(0f, 0f),
                 anchorMax: new Vector2(0f, 0f),
-                anchoredPos: new Vector2(14f, 12f),
+                anchoredPos: new Vector2(14f, 5f),
                 sizeDelta: new Vector2(250f, 18f));
 
             var choice = CreateButton("Choice", row.transform, value(), Primary, onClick);
+            choice.GetComponent<RectTransform>().pivot = new Vector2(1f, 0.5f);
             SetRect(choice,
                 anchorMin: new Vector2(1f, 0.5f),
                 anchorMax: new Vector2(1f, 0.5f),
