@@ -28,6 +28,7 @@ namespace FH_Bingo
     public class BingoUI
     {
         private const int CellSize = 100;
+        private const int HeaderHeight = 34;
         private const int Spacing = 4;
         private const int Pad = 16;
 
@@ -230,51 +231,87 @@ namespace FH_Bingo
             _canvas.sortingOrder = 100;
             EnsureComponent<GraphicRaycaster>(_root);
 
-            // Panel — dark background, centered
-            _panel = NewUI("Panel", _root.transform);
-            var pImg = EnsureComponent<Image>(_panel);
-            pImg.color = PanelBg;
-            SetRect(_panel,
-                anchorMin: new Vector2(0.5f, 0.5f),
-                anchorMax: new Vector2(0.5f, 0.5f),
-                anchoredPos: Vector2.zero,
-                sizeDelta: new Vector2(540, 600));
+        // Panel — dark background, centered
+        _panel = NewUI("Panel", _root.transform);
+        var pImg = EnsureComponent<Image>(_panel);
+        pImg.color = PanelBg;
+        SetRect(_panel,
+            anchorMin: new Vector2(0.5f, 0.5f),
+            anchorMax: new Vector2(0.5f, 0.5f),
+            anchoredPos: Vector2.zero,
+            sizeDelta: new Vector2(560, 640));
 
-            // Title — anchored center-top so it always appears at top of panel
-            var title = NewUI("Title", _panel.transform);
-            var tTxt = EnsureComponent<Text>(title);
-            tTxt.text = "FH Bingo";
-            tTxt.font = GetFont();
-            tTxt.fontSize = 24;
-            tTxt.alignment = TextAnchor.MiddleCenter;
-            tTxt.color = TextColor;
-            SetRect(title,
-                anchorMin: new Vector2(0.5f, 1),
-                anchorMax: new Vector2(0.5f, 1),
-                anchoredPos: new Vector2(0, -22),
-                sizeDelta: new Vector2(400, 40));
+        // Contrasted border behind panel (strong gold)
+        var border = NewUI("Border", _root.transform);
+        var borderImg = EnsureComponent<Image>(border);
+        borderImg.color = new Color(0.9f, 0.8f, 0.2f, 1f);
+        SetRect(border,
+            anchorMin: new Vector2(0.5f, 0.5f),
+            anchorMax: new Vector2(0.5f, 0.5f),
+            anchoredPos: Vector2.zero,
+            sizeDelta: new Vector2(580, 660));
 
-            // Grid with cells
-            var gridGo = NewUI("Grid", _panel.transform);
-            _grid = EnsureComponent<GridLayoutGroup>(gridGo);
-            _grid.cellSize = new Vector2(CellSize, CellSize);
-            _grid.spacing = new Vector2(Spacing, Spacing);
-            _grid.startCorner = GridLayoutGroup.Corner.UpperLeft;
-            _grid.startAxis = GridLayoutGroup.Axis.Horizontal;
-            _grid.childAlignment = TextAnchor.MiddleCenter;
-            _grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-            _grid.constraintCount = 5;
-            SetRect(gridGo,
-                anchorMin: new Vector2(0.5f, 0.5f),
-                anchorMax: new Vector2(0.5f, 0.5f),
-                anchoredPos: Vector2.zero,
-                sizeDelta: new Vector2(5 * CellSize + 4 * Spacing, 5 * CellSize + 4 * Spacing));
+        // Title — anchored center-top
+        var title = NewUI("Title", _panel.transform);
+        var tTxt = EnsureComponent<Text>(title);
+        tTxt.text = "FH Bingo";
+        tTxt.font = GetFont();
+        tTxt.fontSize = 24;
+        tTxt.alignment = TextAnchor.MiddleCenter;
+        tTxt.color = TextColor;
+        SetRect(title,
+            anchorMin: new Vector2(0.5f, 1),
+            anchorMax: new Vector2(0.5f, 1),
+            anchoredPos: new Vector2(0, -22),
+            sizeDelta: new Vector2(400, 40));
 
-            // Create 25 cells
-            for (int i = 0; i < 25; i++)
-            {
-                CreateCell(i);
-            }
+        // B-I-N-G-O header row (gold letters above columns)
+        var headerRow = NewUI("HeaderRow", _panel.transform);
+        var hLayout = EnsureComponent<HorizontalLayoutGroup>(headerRow);
+        hLayout.childAlignment = TextAnchor.MiddleCenter;
+        hLayout.childForceExpandWidth = true;
+        hLayout.childForceExpandHeight = false;
+        hLayout.spacing = 4;
+        SetRect(headerRow,
+            anchorMin: new Vector2(0.5f, 1),
+            anchorMax: new Vector2(0.5f, 1),
+            anchoredPos: new Vector2(0, -(52 + CellSize / 2 + Spacing / 2)),
+            sizeDelta: new Vector2(5 * CellSize + 4 * Spacing, HeaderHeight));
+
+        var bingoLetters = new[] { "B", "I", "N", "G", "O" };
+        for (int col = 0; col < 5; col++)
+        {
+            var letterGo = NewUI("Header_" + bingoLetters[col], headerRow.transform);
+            var letterTxt = EnsureComponent<Text>(letterGo);
+            letterTxt.text = bingoLetters[col];
+            letterTxt.font = GetFont();
+            letterTxt.fontSize = 20;
+            letterTxt.alignment = TextAnchor.MiddleCenter;
+            letterTxt.color = new Color(0.9f, 0.8f, 0.2f);
+            SetRect(letterGo, sizeDelta: new Vector2(CellSize, HeaderHeight));
+        }
+
+        // Grid with cells — positioned below headers
+        var gridGo = NewUI("Grid", _panel.transform);
+        _grid = EnsureComponent<GridLayoutGroup>(gridGo);
+        _grid.cellSize = new Vector2(CellSize, CellSize);
+        _grid.spacing = new Vector2(Spacing, Spacing);
+        _grid.startCorner = GridLayoutGroup.Corner.UpperLeft;
+        _grid.startAxis = GridLayoutGroup.Axis.Horizontal;
+        _grid.childAlignment = TextAnchor.MiddleCenter;
+        _grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+        _grid.constraintCount = 5;
+        SetRect(gridGo,
+            anchorMin: new Vector2(0.5f, 1),
+            anchorMax: new Vector2(0.5f, 1),
+            anchoredPos: new Vector2(0, -(52 + HeaderHeight + Spacing + CellSize * 5 / 2 + Spacing * 2)),
+            sizeDelta: new Vector2(5 * CellSize + 4 * Spacing, 5 * CellSize + 4 * Spacing));
+
+        // Create 25 cells
+        for (int i = 0; i < 25; i++)
+        {
+            CreateCell(i);
+        }
         }
 
         private void CreateCell(int index)
