@@ -14,10 +14,20 @@ Write-Host "Branch: $Branch" -ForegroundColor Gray
 Write-Host "Game path: $GameInstallPath" -ForegroundColor Gray
 Write-Host ""
 
-# 1. Pull latest from the branch
-Write-Host "[1/3] git pull origin $Branch ..." -ForegroundColor Yellow
-git pull origin $Branch
-if ($LASTEXITCODE -ne 0) { throw "git pull failed" }
+# 1. Pull latest from the intended branch without creating a merge commit.
+# --ff-only either updates cleanly or stops with an explanation; it never opens
+# Vim to ask for a merge-commit message.
+$currentBranch = (git branch --show-current).Trim()
+if ($LASTEXITCODE -ne 0) { throw "Could not determine the current Git branch" }
+if ($currentBranch -ne $Branch) {
+    throw "This checkout is on '$currentBranch', but deploy.ps1 is set for '$Branch'. Run: git switch $Branch"
+}
+
+Write-Host "[1/3] git pull --ff-only origin $Branch ..." -ForegroundColor Yellow
+git pull --ff-only origin $Branch
+if ($LASTEXITCODE -ne 0) {
+    throw "Git could not fast-forward safely. If a merge is in progress, run: git merge --abort"
+}
 
 # 2. Build
 Write-Host "`n[2/3] dotnet build ..." -ForegroundColor Yellow
