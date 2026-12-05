@@ -32,16 +32,21 @@ namespace FH_Bingo
     public static class CardGenerator
     {
         /// <summary>
-        /// Generate a 5x5 bingo card from 24 names.
-        /// Center cell (index 12) is FREE and always marked.
+        /// Generate a size×size bingo card from names.
+        /// Odd sizes get a FREE center cell (always marked). Even sizes have
+        /// no FREE cell — every cell is a regular name cell.
         /// </summary>
         public static BingoCard GenerateCard(int size, List<string> names, uint seed)
         {
-            if (size != 5)
-                throw new ArgumentOutOfRangeException(nameof(size), size, "Only size 5 is supported.");
+            if (size < 3 || size > 7)
+                throw new ArgumentOutOfRangeException(nameof(size), size, "Size must be between 3 and 7.");
 
-            if (names.Count < size * size - 1)
-                throw new ArgumentException("Need at least 24 names for a 5x5 card with FREE center.", nameof(names));
+            int total = size * size;
+            bool hasFree = (size % 2 == 1);
+            int needed = hasFree ? total - 1 : total;
+
+            if (names.Count < needed)
+                throw new ArgumentException($"Need at least {needed} names for a {size}×{size} card.", nameof(names));
 
             var rng = new SeededRng(seed);
             var shuffled = new List<string>(names);
@@ -57,9 +62,9 @@ namespace FH_Bingo
 
             var cells = new List<BingoCell>();
             int nameIdx = 0;
-            int freeIndex = (size * size) / 2; // center = 12 for 5x5
+            int freeIndex = hasFree ? total / 2 : -1; // center for odd sizes
 
-            for (int i = 0; i < size * size; i++)
+            for (int i = 0; i < total; i++)
             {
                 if (i == freeIndex)
                 {
