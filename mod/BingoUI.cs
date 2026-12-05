@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Events;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace FH_Bingo
@@ -14,27 +14,15 @@ namespace FH_Bingo
     class CellView
     {
         public GameObject Go;
-        public Button Button;
         public Image Background;
         public Text Label;
     }
 
     /// <summary>
-    /// Closure class for cell click callbacks.
-    /// Under IL2CPP, UnityAction cannot accept lambdas directly,
-    /// so we use a method group from this class instead.
-    /// </summary>
-    class CellClickHandler
-    {
-        public Action<int> Callback;
-        public int Index;
-        public void Invoke() => Callback?.Invoke(Index);
-    }
-
-    /// <summary>
     /// Unity UI overlay for the bingo card.
-    /// Canvas is created once and reused. Cell clicks are handled via
-    /// UnityEngine.UI.Button onClick events (most reliable under IL2CPP).
+    /// Canvas is created once and reused. Cell clicks are detected via
+    /// EventSystem raycast polling (most reliable under IL2CPP — avoids
+    /// UnityAction/UnityEvent delegate issues entirely).
     /// </summary>
     public class BingoUI
     {
@@ -52,6 +40,9 @@ namespace FH_Bingo
         private GameObject _panel;
         private GridLayoutGroup _grid;
         private readonly List<CellView> _cellViews = new();
+
+        // Clickables registered for EventSystem raycast polling
+        private readonly List<(GameObject go, Action onClick)> _clickables = new();
 
         // Colors
         private static readonly Color PanelBg = new Color(0.08f, 0.10f, 0.13f, 0.97f);
@@ -110,6 +101,46 @@ namespace FH_Bingo
                 UnityEngine.Object.Destroy(_root);
                 _root = null;
             }
+        }
+
+        /// <summary>
+        /// Poll for mouse clicks via EventSystem raycast and dispatch to
+        /// registered GameObject/Action pairs. Called from BingoMod.OnUpdate.
+        /// </summary>
+        public void CheckClicks()
+        {
+            if (!Input.GetMouseButtonDown(0)) return;
+            if (EventSystem.current == null) return;
+
+            var pointerData = new PointerEventData(EventSystem.current);
+            pointerData.position = Input.mousePosition;
+            var results = new Il2CppSystem.Collections.Generic.List<RaycastResult>();
+            EventSystem.current.RaycastAll(pointerData, results);
+
+            foreach (var result in results)
+            {
+                var go = result.gameObject;
+                while (go != null)
+                {
+                    foreach (var pair in _clickables)
+                    {
+                        if (go == pair.go)
+                        {
+                            pair.onClick?.Invoke();
+                            return;
+                        }
+                    }
+                    go = go.transform.parent?.gameObject;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Register a GameObject for click detection.
+        /// </summary>
+        public void RegisterClickable(GameObject go, Action onClick)
+        {
+            _clickables.Add((go, onClick));
         }
 
         /// <summary>
@@ -232,10 +263,7 @@ namespace FH_Bingo
         {
             var cellGo = NewUI("Cell_" + index, _grid.transform);
 
-            // Button on the cell GameObject itself — receives clicks for the whole cell area
-            var btn = EnsureComponent<Button>(cellGo);
-
-            // Background image
+            // Background image — the whole cell area is clickable
             var bg = EnsureComponent<Image>(cellGo);
             bg.color = CellEmpty;
 
@@ -256,16 +284,14 @@ namespace FH_Bingo
             var cv = new CellView
             {
                 Go = cellGo,
-                Button = btn,
                 Background = bg,
                 Label = label
             };
             _cellViews.Add(cv);
 
-            // Wire click — capture index by value via closure class
-            // (UnityAction under IL2CPP cannot accept lambdas directly)
-            var handler = new CellClickHandler { Callback = _onCellClick, Index = cellIndex };
-            btn.onClick.AddListener(new UnityAction(handler.Invoke));
+            // Register clickable — index captured by value
+            int cellIndex = index;
+            RegisterClickable(cellGo, () => _onCellClick?.Invoke(cellIndex));
 
             SetRect(cellGo, sizeDelta: new Vector2(CellSize - 4, CellSize - 4));
         }
