@@ -1,10 +1,10 @@
 #!/usr/bin/env pwsh
 param(
     [Parameter(Mandatory=$false)]
-    [string]$GameInstallPath = "E:\SteamLibrary\steamapps\steamapps\common\theFisher Online",
+    [string]$GameInstallPath = "E:\SteamLibrary\steamapps\common\theFisher Online",
 
     [Parameter(Mandatory=$false)]
-    [string]$Branch = "arena/1f8e29aa-fh-bingo"
+    [string]$Branch = "arena/815c6e5f-fh-bingo"
 )
 
 $ErrorActionPreference = "Stop"
