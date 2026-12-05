@@ -231,17 +231,17 @@ namespace FH_Bingo
             _canvas.sortingOrder = 100;
             EnsureComponent<GraphicRaycaster>(_root);
 
-        // Panel — dark background, centered
+        // Panel — dark background, centered (fully opaque so gold border doesn't bleed through)
         _panel = NewUI("Panel", _root.transform);
         var pImg = EnsureComponent<Image>(_panel);
-        pImg.color = PanelBg;
+        pImg.color = new Color(0.08f, 0.10f, 0.13f, 1f);
         SetRect(_panel,
             anchorMin: new Vector2(0.5f, 0.5f),
             anchorMax: new Vector2(0.5f, 0.5f),
             anchoredPos: Vector2.zero,
             sizeDelta: new Vector2(560, 640));
 
-        // Contrasted border behind panel (strong gold)
+        // Contrasted border behind panel (strong gold) — sibling before Panel so Panel renders on top
         var border = NewUI("Border", _root.transform);
         var borderImg = EnsureComponent<Image>(border);
         borderImg.color = new Color(0.9f, 0.8f, 0.2f, 1f);
