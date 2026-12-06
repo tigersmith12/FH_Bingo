@@ -522,14 +522,10 @@ namespace FH_Bingo
             var copy = CreateActionButton("CopySeed", panel, "", SecondaryButton, CopySeed);
             SetRect(copy, anchorMin: new Vector2(1f, 0f), anchorMax: new Vector2(1f, 0f),
                 anchoredPos: new Vector2(-25f, 14f), sizeDelta: new Vector2(26f, 22f));
-            var font = GetFont();
-            if (font != null && font.HasCharacter('\u29c9'))
-            {
-                var icon = NewText("CopyIcon", copy.transform, "\u29c9", 17, Color.white, TextAnchor.MiddleCenter);
-                SetRect(icon.gameObject, anchorMin: Vector2.zero, anchorMax: Vector2.one,
-                    offsetMin: Vector2.zero, offsetMax: Vector2.zero);
-            }
-            else DrawCopyIcon(copy.transform);
+            // Unity's legacy Text font can claim a symbol is available while
+            // drawing a missing-glyph box. Draw a clipboard instead of relying
+            // on color-emoji / surrogate-pair support in the game's font.
+            DrawCopyIcon(copy.transform);
         }
 
         private void CopySeed()
@@ -543,13 +539,14 @@ namespace FH_Bingo
         private static void DrawCopyIcon(Transform parent)
         {
             Color ink = new Color(0.87f, 0.94f, 0.91f, 1f);
-            // Two overlapping outlined sheets, composed from built-in UI shapes.
-            IconPiece(parent, "BackTop", new Vector2(-2f, 6f), new Vector2(10f, 1.5f), ink);
-            IconPiece(parent, "BackLeft", new Vector2(-7f, 1f), new Vector2(1.5f, 10f), ink);
-            IconPiece(parent, "FrontTop", new Vector2(2f, 2f), new Vector2(10f, 1.5f), ink);
-            IconPiece(parent, "FrontBottom", new Vector2(2f, -7f), new Vector2(10f, 1.5f), ink);
-            IconPiece(parent, "FrontLeft", new Vector2(-3f, -2.5f), new Vector2(1.5f, 10f), ink);
-            IconPiece(parent, "FrontRight", new Vector2(7f, -2.5f), new Vector2(1.5f, 10f), ink);
+            // Clipboard outline and clip, inspired by the clipboard emoji.
+            IconPiece(parent, "BoardTop", new Vector2(0f, 7f), new Vector2(14f, 1.5f), ink);
+            IconPiece(parent, "BoardBottom", new Vector2(0f, -7f), new Vector2(14f, 1.5f), ink);
+            IconPiece(parent, "BoardLeft", new Vector2(-7f, 0f), new Vector2(1.5f, 14f), ink);
+            IconPiece(parent, "BoardRight", new Vector2(7f, 0f), new Vector2(1.5f, 14f), ink);
+            IconPiece(parent, "Clip", new Vector2(0f, 7f), new Vector2(7f, 3f), ink);
+            IconPiece(parent, "Line1", new Vector2(0f, 2f), new Vector2(7f, 1f), ink);
+            IconPiece(parent, "Line2", new Vector2(0f, -2f), new Vector2(7f, 1f), ink);
         }
 
         private void CreateCell(Transform parent, int index)
