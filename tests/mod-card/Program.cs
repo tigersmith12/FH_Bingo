@@ -47,3 +47,26 @@ Check(normal.Cells.Where(c => !c.IsFree).Select(c => c.GameId).Distinct().Count(
     "Normal cards must not repeat fish");
 Check(normal.Cells.All(c => c.IsFree || c.SizeRequirement == ""), "Normal cards have no size requirement");
 Console.WriteLine("Mod card tests passed.");
+
+var temp = Path.Combine(Path.GetTempPath(), "fh-bingo-language-test-" + Guid.NewGuid());
+try
+{
+    string root = Path.Combine(temp, "Localization");
+    string english = Path.Combine(root, "English");
+    string russian = Path.Combine(root, "Russian");
+    Directory.CreateDirectory(english);
+    Directory.CreateDirectory(russian);
+    File.WriteAllText(Path.Combine(english, "fishLang.txt"), "[FISHES]\n1_Name=Example\n");
+    File.WriteAllText(Path.Combine(russian, "fishLang.txt"), "[FISHES]\n1_Name=Рыба\n");
+    File.WriteAllText(Path.Combine(russian, "_LANGINFO.xml"), "<langinfo><lang full=\"Русский\" /></langinfo>");
+    File.WriteAllText(Path.Combine(russian, "InterfaceLang.txt"), "[INTERFACE]\nsettings=Настройки\n[OTHER]\nsettings=Wrong\n");
+    File.WriteAllText(Path.Combine(russian, "maps.txt"), "[MAP_NAMES]\n1_Name=Озеро\n");
+    var languages = GameLocalization.Discover(temp);
+    Check(languages.Count == 2 && languages.Any(l => l.Folder == "Russian" && l.DisplayName == "Русский"), "Discover installed languages and metadata");
+    Check(GameLocalization.LoadInterface(temp, "Russian")["settings"] == "Настройки", "Load indexed interface strings in selected language");
+    Check(GameLocalization.LoadInterface(temp, "../Russian").Count == 0, "Reject undiscovered language paths");
+    Check(GameFishAssets.LoadFromStreamingAssets(temp, "Russian", out _).Single().Name == "Рыба", "Load selected fish language");
+    Check(GameFishAssets.LoadMapNamesFromStreamingAssets(temp, "Russian", out _)[1] == "Озеро", "Load selected map language");
+    Console.WriteLine("Localization tests passed.");
+}
+finally { if (Directory.Exists(temp)) Directory.Delete(temp, true); }

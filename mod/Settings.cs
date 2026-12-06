@@ -35,6 +35,7 @@ namespace FH_Bingo
         public int MapId { get; set; } = 1;
         public int Size { get; set; } = 5;
         public bool PreferLatin { get; set; } = false;
+        public string Language { get; set; } = "English";
         public bool HideImages { get; set; } = false;
         public bool SizeRequirements { get; set; } = false;
         public bool HiddenFishImages { get; set; } = false;

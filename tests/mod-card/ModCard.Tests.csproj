@@ -7,5 +7,6 @@
   <ItemGroup>
     <Compile Include="../../mod/BingoCard.cs" Link="BingoCard.cs" />
     <Compile Include="../../mod/GameFishAssets.cs" Link="GameFishAssets.cs" />
+    <Compile Include="../../mod/GameLocalization.cs" Link="GameLocalization.cs" />
   </ItemGroup>
 </Project>

@@ -18,7 +18,7 @@ namespace FH_Bingo
         private static readonly float[] CardScales = { 0.80f, 1.00f, 1.20f };
 
         private const float PopupWidth = 300f;
-        private const float PopupHeight = 438f;
+        private const float PopupHeight = 482f;
         private GameObject _root;
         private GameObject _popup;
         private Rect _popupBounds;
@@ -35,6 +35,7 @@ namespace FH_Bingo
         private float _shownCardScale;
         private CardScope _scopeKind;
         private int _mapIndex;
+        private int _languageIndex;
         private bool _sizeRequirements;
         private bool _hiddenFishImages;
         private bool _preferLatin;
@@ -237,6 +238,14 @@ namespace FH_Bingo
             _sizeRequirements = _settings.SizeRequirements;
             _hiddenFishImages = _settings.HiddenFishImages;
             _preferLatin = _settings.PreferLatin;
+            _languageIndex = 0;
+            var languages = _mod.GetAvailableLanguages();
+            for (int i = 0; i < languages.Count; i++)
+                if (string.Equals(languages[i].Folder, _settings.Language, StringComparison.OrdinalIgnoreCase))
+                {
+                    _languageIndex = i;
+                    break;
+                }
 
             var maps = _mod.GetAvailableMaps();
             _mapIndex = 0;
@@ -259,6 +268,9 @@ namespace FH_Bingo
             _settings.SizeRequirements = _sizeRequirements;
             _settings.HiddenFishImages = _hiddenFishImages;
             _settings.PreferLatin = _preferLatin;
+            var languages = _mod.GetAvailableLanguages();
+            if (languages.Count > 0)
+                _settings.Language = languages[Mathf.Clamp(_languageIndex, 0, languages.Count - 1)].Folder;
 
             var maps = _mod.GetAvailableMaps();
             if (maps.Count == 0)
@@ -315,6 +327,21 @@ namespace FH_Bingo
                 enabled.Add(available);
             }
             OpenMenu("Grid size", options, _sizeIndex, index => { _sizeIndex = index; }, enabled);
+        }
+
+        private string LanguageLabel()
+        {
+            var languages = _mod.GetAvailableLanguages();
+            return languages.Count == 0 ? "NO LANGUAGES" : languages[Mathf.Clamp(_languageIndex, 0, languages.Count - 1)].DisplayName;
+        }
+
+        private void OpenLanguageMenu()
+        {
+            var languages = _mod.GetAvailableLanguages();
+            if (languages.Count == 0) return;
+            var names = new List<string>();
+            foreach (var language in languages) names.Add(language.DisplayName);
+            OpenMenu("Language", names, _languageIndex, index => { _languageIndex = index; });
         }
 
         private void OpenScaleMenu()
@@ -484,9 +511,11 @@ namespace FH_Bingo
             int oldSize = _settings.Size;
             CardScope oldScope = _settings.ScopeKind;
             int oldMapId = _settings.MapId;
+            string oldLanguage = _settings.Language;
             bool oldSizeRequirements = _settings.SizeRequirements;
             bool seedChanged = seed != _mod.CardSeed;
             SyncToSettings();
+            if (!string.Equals(oldLanguage, _settings.Language, StringComparison.OrdinalIgnoreCase)) _mod.ReloadLanguage();
             _mod.SetCardSeed(seed);
             _mod.SaveSettings();
 
@@ -531,7 +560,8 @@ namespace FH_Bingo
             SetRect(panel, anchorMin: Vector2.zero, anchorMax: Vector2.one,
                 offsetMin: new Vector2(1f, 1f), offsetMax: new Vector2(-1f, -1f));
 
-            var title = NewText("Title", panel.transform, "CARD SETTINGS", 15, new Color(0.87f, 0.83f, 0.62f, 1f), TextAnchor.MiddleLeft);
+            var title = NewText("Title", panel.transform, _mod.InterfaceText("settings", "Settings"), 15, new Color(0.87f, 0.83f, 0.62f, 1f), TextAnchor.MiddleLeft);
+            _refreshLabels.Add(() => { if (title != null) title.text = _mod.InterfaceText("settings", "Settings"); });
             title.fontStyle = FontStyle.Bold;
             SetRect(title.gameObject, anchorMin: new Vector2(0f, 1f), anchorMax: new Vector2(0f, 1f),
                 anchoredPos: new Vector2(91f, -22f), sizeDelta: new Vector2(158f, 24f));
@@ -545,18 +575,19 @@ namespace FH_Bingo
             CreateChoiceRow(panel.transform, "Fish pool", -153f, ScopeLabel, OpenScopeMenu);
             CreateChoiceRow(panel.transform, "Map", -197f, MapLabel, OpenMapMenu);
 
-            CreateSeedRow(panel.transform, -241f);
-            CreateOptionCheckbox(panel.transform, "SizeRequirements", "SIZE REQUIRED", -283f, -65f, 150f,
+            CreateChoiceRow(panel.transform, "Language", -241f, LanguageLabel, OpenLanguageMenu);
+            CreateSeedRow(panel.transform, -285f);
+            CreateOptionCheckbox(panel.transform, "SizeRequirements", "SIZE REQUIRED", -327f, -65f, 150f,
                 () => _sizeRequirements, () => { _sizeRequirements = !_sizeRequirements; RefreshControls(); });
-            CreateOptionCheckbox(panel.transform, "HiddenImages", "HIDDEN", -283f, 79f, 112f,
+            CreateOptionCheckbox(panel.transform, "HiddenImages", "HIDDEN", -327f, 79f, 112f,
                 () => _hiddenFishImages, () => { _hiddenFishImages = !_hiddenFishImages; RefreshControls(); });
-            CreateOptionCheckbox(panel.transform, "LatinNames", "LATIN NAMES", -323f, -65f, 150f,
+            CreateOptionCheckbox(panel.transform, "LatinNames", "LATIN NAMES", -367f, -65f, 150f,
                 () => _preferLatin, () => { _preferLatin = !_preferLatin; RefreshControls(); });
             _seedMessage = NewText("Note", panel.transform, "Hidden replaces images, not names.",
                 10, TextMuted, TextAnchor.MiddleLeft);
             _seedMessage.horizontalOverflow = HorizontalWrapMode.Wrap;
             SetRect(_seedMessage.gameObject, anchorMin: new Vector2(0.5f, 1f), anchorMax: new Vector2(0.5f, 1f),
-                anchoredPos: new Vector2(0f, -366f), sizeDelta: new Vector2(270f, 34f));
+                anchoredPos: new Vector2(0f, -410f), sizeDelta: new Vector2(270f, 34f));
 
             var reset = CreateButton("Reset", panel.transform, "RESET", Secondary, ResetAppearance);
             SetRect(reset, anchorMin: new Vector2(0.5f, 0f), anchorMax: new Vector2(0.5f, 0f),

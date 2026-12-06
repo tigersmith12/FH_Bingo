@@ -24,6 +24,8 @@ namespace FH_Bingo
         private readonly System.Random _seedRandom = new System.Random();
         private List<FishAsset> _fishAssets = new List<FishAsset>();
         private MapCatalog _mapCatalog;
+        private List<GameLanguage> _languages = new List<GameLanguage>();
+        private Dictionary<string, string> _interfaceStrings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private ModSettings _settings = new ModSettings();
         private bool _usingFallbackFishAssets;
         private string _activePoolLabel = "GLOBAL";
@@ -49,6 +51,9 @@ namespace FH_Bingo
                 // Read the player's own local fish names and texture paths.
                 // The fallback keeps the overlay usable if a game update moves
                 // or temporarily removes those assets.
+                _languages = GameLocalization.Discover(Application.streamingAssetsPath);
+                _settings.Language = ResolveLanguage(_settings.Language);
+                _interfaceStrings = GameLocalization.LoadInterface(Application.streamingAssetsPath, _settings.Language);
                 _fishAssets = LoadFishAssets();
                 _mapCatalog = LoadMapCatalog();
 
@@ -210,6 +215,49 @@ namespace FH_Bingo
         }
 
         public bool HasMapCatalog => _mapCatalog != null && _mapCatalog.Maps.Count > 0;
+        public IList<GameLanguage> GetAvailableLanguages() => _languages;
+
+        public string InterfaceText(string key, string fallback)
+        {
+            return _interfaceStrings.TryGetValue(key, out string value) ? value : fallback;
+        }
+
+        private string ResolveLanguage(string requested)
+        {
+            foreach (var language in _languages)
+                if (string.Equals(language.Folder, requested, StringComparison.OrdinalIgnoreCase)) return language.Folder;
+            foreach (var language in _languages)
+                if (string.Equals(language.Folder, "English", StringComparison.OrdinalIgnoreCase)) return language.Folder;
+            return _languages.Count > 0 ? _languages[0].Folder : string.Empty;
+        }
+
+        public void ReloadLanguage()
+        {
+            string previousMap = _mapCatalog?.FindMap(_settings.MapId)?.Name;
+            _settings.Language = ResolveLanguage(_settings.Language);
+            _interfaceStrings = GameLocalization.LoadInterface(Application.streamingAssetsPath, _settings.Language);
+            _fishAssets = LoadFishAssets();
+            _mapCatalog = LoadMapCatalog();
+
+            // Keep the same objectives and marks; only replace names by game ID.
+            var byId = new Dictionary<int, FishAsset>();
+            foreach (var fish in _fishAssets) byId[fish.GameId] = fish;
+            if (_card != null && !_usingFallbackFishAssets)
+                foreach (var cell in _card.Cells)
+                    if (!cell.IsFree && cell.GameId.HasValue && byId.TryGetValue(cell.GameId.Value, out FishAsset fish))
+                    {
+                        cell.Name = fish.Name;
+                        cell.LatinName = fish.LatinName;
+                    }
+            string currentMap = _mapCatalog?.FindMap(_settings.MapId)?.Name;
+            if (!string.IsNullOrEmpty(previousMap) && !string.IsNullOrEmpty(currentMap))
+                _activePoolLabel = _activePoolLabel.Replace(previousMap, currentMap);
+            if (_ui != null)
+            {
+                _ui.UpdateCard(_card);
+                _ui.SetPoolLabel(_activePoolLabel);
+            }
+        }
 
         /// <summary>
         /// Applies visual settings without losing progress. A grid-size or pool
@@ -254,6 +302,7 @@ namespace FH_Bingo
                     ["MapId"] = _settings.MapId,
                     ["Size"] = _settings.Size,
                     ["PreferLatin"] = _settings.PreferLatin,
+                    ["Language"] = _settings.Language,
                     ["HideImages"] = _settings.HideImages,
                     ["SizeRequirements"] = _settings.SizeRequirements,
                     ["HiddenFishImages"] = _settings.HiddenFishImages,
@@ -293,6 +342,7 @@ namespace FH_Bingo
                     MapId = GetInt(obj, "MapId", 1),
                     Size = GetInt(obj, "Size", 5),
                     PreferLatin = GetBool(obj, "PreferLatin", false),
+                    Language = GetStr(obj, "Language", "English"),
                     HideImages = GetBool(obj, "HideImages", false),
                     SizeRequirements = GetBool(obj, "SizeRequirements", false),
                     HiddenFishImages = GetBool(obj, "HiddenFishImages", false),
@@ -355,7 +405,7 @@ namespace FH_Bingo
         /// </summary>
         private List<FishAsset> LoadFishAssets()
         {
-            var assets = GameFishAssets.LoadFromStreamingAssets(Application.streamingAssetsPath, string.Empty, out string status);
+            var assets = GameFishAssets.LoadFromStreamingAssets(Application.streamingAssetsPath, _settings.Language, out string status);
             if (assets.Count > 0) WriteFishAssetReport(assets);
 
             if (assets.Count >= GameFishAssets.MinimumFishForLargestCard)
@@ -370,7 +420,7 @@ namespace FH_Bingo
             return GameFishAssets.CreateFallback(50);
         }
 
-        private static MapCatalog LoadMapCatalog()
+        private MapCatalog LoadMapCatalog()
         {
             var catalog = LocalMapCatalog.LoadLatest(out string status);
             MelonLogger.Msg("[FH Bingo] " + status);
@@ -378,7 +428,7 @@ namespace FH_Bingo
 
             var mapNames = GameFishAssets.LoadMapNamesFromStreamingAssets(
                 Application.streamingAssetsPath,
-                string.Empty,
+                _settings.Language,
                 out string mapNameStatus);
             int appliedNames = catalog.ApplyLocalizedNames(mapNames);
             MelonLogger.Msg("[FH Bingo] " + mapNameStatus + " Applied " + appliedNames + " local map names to the catalog.");
