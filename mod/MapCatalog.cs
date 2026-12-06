@@ -137,7 +137,11 @@ namespace FH_Bingo
             foreach (var path in candidates)
             {
                 var catalog = LoadFromFile(path, out string fileStatus);
-                if (catalog != null) return catalog;
+                if (catalog != null)
+                {
+                    status = fileStatus;
+                    return catalog;
+                }
                 if (errors.Count < 2) errors.Add(Path.GetFileName(path) + ": " + fileStatus);
             }
 
