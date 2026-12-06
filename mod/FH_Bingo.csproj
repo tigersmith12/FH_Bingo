@@ -16,28 +16,15 @@
     Order:
       1. -p:GameInstallPath="..." (command line)
       2. FH_Bingo_GamePath environment variable
-      3. Known Steam locations
+      3. Default Steam location
+    deploy.ps1 discovers configured Steam libraries and passes the path in.
   -->
   <PropertyGroup Condition="'$(GameInstallPath)' == '' And '$(FH_Bingo_GamePath)' != ''">
     <GameInstallPath>$(FH_Bingo_GamePath)</GameInstallPath>
   </PropertyGroup>
 
-  <!-- Nested custom Steam-library layout. -->
-  <PropertyGroup Condition="'$(GameInstallPath)' == '' And Exists('E:\SteamLibrary\steamapps\steamapps\common\theFisher Online\MelonLoader\Il2CppAssemblies\UnityEngine.CoreModule.dll')">
-    <GameInstallPath>E:\SteamLibrary\steamapps\steamapps\common\theFisher Online</GameInstallPath>
-  </PropertyGroup>
-
-  <!-- Standard custom Steam-library layout. -->
-  <PropertyGroup Condition="'$(GameInstallPath)' == '' And Exists('E:\SteamLibrary\steamapps\common\theFisher Online\MelonLoader\Il2CppAssemblies\UnityEngine.CoreModule.dll')">
-    <GameInstallPath>E:\SteamLibrary\steamapps\common\theFisher Online</GameInstallPath>
-  </PropertyGroup>
-
   <PropertyGroup Condition="'$(GameInstallPath)' == '' And Exists('$(ProgramFiles(x86))\Steam\steamapps\common\theFisher Online\MelonLoader\Il2CppAssemblies\UnityEngine.CoreModule.dll')">
     <GameInstallPath>$(ProgramFiles(x86))\Steam\steamapps\common\theFisher Online</GameInstallPath>
-  </PropertyGroup>
-
-  <PropertyGroup Condition="'$(GameInstallPath)' == '' And Exists('$(ProgramFiles)\Steam\steamapps\common\theFisher Online\MelonLoader\Il2CppAssemblies\UnityEngine.CoreModule.dll')">
-    <GameInstallPath>$(ProgramFiles)\Steam\steamapps\common\theFisher Online</GameInstallPath>
   </PropertyGroup>
 
   <Target Name="CheckGameInstallPath" BeforeTargets="Build">

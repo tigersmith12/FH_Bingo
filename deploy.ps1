@@ -33,8 +33,8 @@ function Find-FisherOnlinePaths {
             }
         }
     }
-    foreach ($base in @(${env:ProgramFiles(x86)}, $env:ProgramFiles)) {
-        if (-not [string]::IsNullOrWhiteSpace($base)) { $steamRoots.Add((Join-Path $base 'Steam')) }
+    if (-not [string]::IsNullOrWhiteSpace(${env:ProgramFiles(x86)})) {
+        $steamRoots.Add((Join-Path ${env:ProgramFiles(x86)} 'Steam'))
     }
 
     foreach ($steamRoot in $steamRoots) {
@@ -58,16 +58,14 @@ function Find-FisherOnlinePaths {
         }
     }
 
-    # Retain the previously configured location as a fallback, including its
-    # intentional double steamapps, even if Steam's registry is unavailable.
+    # Libraries can themselves be located in a folder named steamapps.
+    # Check both layouts relative to the roots Steam actually configured.
     $candidates = New-Object 'System.Collections.Generic.List[string]'
     foreach ($library in $libraryRoots) {
         foreach ($relative in @('steamapps\common\theFisher Online', 'steamapps\steamapps\common\theFisher Online')) {
             $candidates.Add((Join-Path $library $relative))
         }
     }
-    $candidates.Add('E:\SteamLibrary\steamapps\steamapps\common\theFisher Online')
-    $candidates.Add('E:\SteamLibrary\steamapps\common\theFisher Online')
 
     foreach ($candidate in $candidates) {
         if (Test-Path -LiteralPath $candidate -PathType Container) {
@@ -98,16 +96,15 @@ if ($LASTEXITCODE -ne 0) {
 # errors even though the bingo source itself is not the problem.
 Write-Host "`n[2/4] Checking Fisher Online and MelonLoader files ..." -ForegroundColor Yellow
 if ([string]::IsNullOrWhiteSpace($GameInstallPath)) {
-    if (-not [string]::IsNullOrWhiteSpace($env:FH_Bingo_GamePath)) {
-        if (Test-Path -LiteralPath $env:FH_Bingo_GamePath -PathType Container) {
-            $GameInstallPath = $env:FH_Bingo_GamePath
-            Write-Host "Using FH_Bingo_GamePath environment variable." -ForegroundColor Gray
-        }
-        else {
-            Write-Warning "FH_Bingo_GamePath points to a missing folder: $env:FH_Bingo_GamePath. Searching Steam libraries instead."
-        }
+    $defaultGamePath = $null
+    if (-not [string]::IsNullOrWhiteSpace(${env:ProgramFiles(x86)})) {
+        $defaultGamePath = Join-Path ${env:ProgramFiles(x86)} 'Steam\steamapps\common\theFisher Online'
     }
-    if ([string]::IsNullOrWhiteSpace($GameInstallPath)) {
+    if ($defaultGamePath -and (Test-Path -LiteralPath $defaultGamePath -PathType Container)) {
+        $GameInstallPath = $defaultGamePath
+        Write-Host "Found Fisher Online in the default Steam location." -ForegroundColor Gray
+    }
+    else {
         $matches = @(Find-FisherOnlinePaths)
         if ($matches.Count -eq 0) {
             throw "Could not find Fisher Online in the configured Steam libraries.`nPass the game folder explicitly: .\deploy.ps1 -GameInstallPath 'C:\path\to\theFisher Online'"
@@ -117,6 +114,7 @@ if ([string]::IsNullOrWhiteSpace($GameInstallPath)) {
             throw "Found more than one Fisher Online folder:`n - $choices`nChoose the correct installation with: .\deploy.ps1 -GameInstallPath 'C:\path\to\theFisher Online'"
         }
         $GameInstallPath = $matches[0]
+        Write-Host "Found Fisher Online in a configured Steam library." -ForegroundColor Gray
     }
 }
 Write-Host "Game path: $GameInstallPath" -ForegroundColor Gray
