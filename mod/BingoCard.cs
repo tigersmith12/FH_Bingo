@@ -14,6 +14,7 @@ namespace FH_Bingo
         public string Name { get; set; } = "";
         public string LatinName { get; set; } = "";
         public string TexturePath { get; set; } = "";
+        public string SizeRequirement { get; set; } = "";
         public bool Marked { get; set; }
         public bool IsFree { get; set; }
     }
@@ -50,7 +51,7 @@ namespace FH_Bingo
         /// Generates a card from local game fish assets. Each cell retains its
         /// game id and texture path so the UI can display the matching art.
         /// </summary>
-        public static BingoCard GenerateCard(int size, List<FishAsset> fish, uint seed)
+        public static BingoCard GenerateCard(int size, List<FishAsset> fish, uint seed, bool requireSize = false)
         {
             if (size < 3 || size > 7)
                 throw new ArgumentOutOfRangeException(nameof(size), size, "Size must be between 3 and 7.");
@@ -93,13 +94,21 @@ namespace FH_Bingo
                 else
                 {
                     var entry = shuffled[fishIndex++];
+                    FishSizeVariant variant = null;
+                    if (requireSize)
+                    {
+                        if (entry.SizeVariants.Count == 0)
+                            throw new ArgumentException("Size requirements need a local size image for each fish.", nameof(fish));
+                        variant = entry.SizeVariants[rng.Next(0, entry.SizeVariants.Count)];
+                    }
                     cells.Add(new BingoCell
                     {
                         Index = i,
                         GameId = entry.GameId,
                         Name = entry.Name,
                         LatinName = entry.LatinName,
-                        TexturePath = entry.TexturePath,
+                        TexturePath = variant != null ? variant.TexturePath : entry.TexturePath,
+                        SizeRequirement = variant != null ? variant.Name : string.Empty,
                         Marked = false,
                         IsFree = false
                     });
@@ -196,6 +205,7 @@ namespace FH_Bingo
                 Name = cell.Name,
                 LatinName = cell.LatinName,
                 TexturePath = cell.TexturePath,
+                SizeRequirement = cell.SizeRequirement,
                 Marked = marked,
                 IsFree = cell.IsFree
             };

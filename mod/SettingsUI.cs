@@ -18,7 +18,7 @@ namespace FH_Bingo
         private static readonly float[] CardScales = { 0.80f, 1.00f, 1.20f };
 
         private const float PopupWidth = 300f;
-        private const float PopupHeight = 354f;
+        private const float PopupHeight = 398f;
         private GameObject _root;
         private GameObject _popup;
         private Rect _popupBounds;
@@ -35,6 +35,8 @@ namespace FH_Bingo
         private float _shownCardScale;
         private CardScope _scopeKind;
         private int _mapIndex;
+        private bool _sizeRequirements;
+        private bool _hiddenFishImages;
         private InputField _seedInput;
         private Text _seedMessage;
         private uint _shownCardSeed;
@@ -107,7 +109,7 @@ namespace FH_Bingo
                 EnsureCreated();
                 _shownCardSeed = _mod.CardSeed;
                 _seedInput.text = _shownCardSeed.ToString(CultureInfo.InvariantCulture);
-                _seedMessage.text = "Map count: catalog fish / required.";
+                _seedMessage.text = "Hidden replaces images, not names.";
                 RefreshControls();
             }
 
@@ -230,6 +232,8 @@ namespace FH_Bingo
             _pendingScale = _settings.CardScale;
             _shownCardScale = _settings.CardScale;
             _scopeKind = _settings.ScopeKind;
+            _sizeRequirements = _settings.SizeRequirements;
+            _hiddenFishImages = _settings.HiddenFishImages;
 
             var maps = _mod.GetAvailableMaps();
             _mapIndex = 0;
@@ -249,6 +253,8 @@ namespace FH_Bingo
         {
             _settings.Size = GridSizes[Mathf.Clamp(_sizeIndex, 0, GridSizes.Length - 1)];
             _settings.CardScale = _pendingScale;
+            _settings.SizeRequirements = _sizeRequirements;
+            _settings.HiddenFishImages = _hiddenFishImages;
 
             var maps = _mod.GetAvailableMaps();
             if (maps.Count == 0)
@@ -438,6 +444,7 @@ namespace FH_Bingo
             int oldSize = _settings.Size;
             CardScope oldScope = _settings.ScopeKind;
             int oldMapId = _settings.MapId;
+            bool oldSizeRequirements = _settings.SizeRequirements;
             bool seedChanged = seed != _mod.CardSeed;
             SyncToSettings();
             _mod.SetCardSeed(seed);
@@ -445,7 +452,7 @@ namespace FH_Bingo
 
             // Only card-affecting changes replace the card and its marks.
             bool poolChanged = oldScope != _settings.ScopeKind || oldMapId != _settings.MapId;
-            _mod.ApplySettings(oldSize != _settings.Size || poolChanged || seedChanged);
+            _mod.ApplySettings(oldSize != _settings.Size || poolChanged || seedChanged || oldSizeRequirements != _settings.SizeRequirements);
             SetVisible(false);
         }
 
@@ -499,11 +506,15 @@ namespace FH_Bingo
             CreateChoiceRow(panel.transform, "Map", -197f, MapLabel, OpenMapMenu);
 
             CreateSeedRow(panel.transform, -241f);
-            _seedMessage = NewText("Note", panel.transform, "Map count: catalog fish / required.",
+            CreateOptionCheckbox(panel.transform, "SizeRequirements", "SIZE REQUIRED", -283f, -65f, 150f,
+                () => _sizeRequirements, () => { _sizeRequirements = !_sizeRequirements; RefreshControls(); });
+            CreateOptionCheckbox(panel.transform, "HiddenImages", "HIDDEN", -283f, 79f, 112f,
+                () => _hiddenFishImages, () => { _hiddenFishImages = !_hiddenFishImages; RefreshControls(); });
+            _seedMessage = NewText("Note", panel.transform, "Hidden replaces images, not names.",
                 10, TextMuted, TextAnchor.MiddleLeft);
             _seedMessage.horizontalOverflow = HorizontalWrapMode.Wrap;
             SetRect(_seedMessage.gameObject, anchorMin: new Vector2(0.5f, 1f), anchorMax: new Vector2(0.5f, 1f),
-                anchoredPos: new Vector2(0f, -282f), sizeDelta: new Vector2(270f, 34f));
+                anchoredPos: new Vector2(0f, -326f), sizeDelta: new Vector2(270f, 34f));
 
             var reset = CreateButton("Reset", panel.transform, "RESET", Secondary, ResetAppearance);
             SetRect(reset, anchorMin: new Vector2(0.5f, 0f), anchorMax: new Vector2(0.5f, 0f),
@@ -516,6 +527,31 @@ namespace FH_Bingo
                 anchoredPos: new Vector2(92f, 23f), sizeDelta: new Vector2(84f, 30f));
 
             CreateSelectionMenu();
+        }
+
+        private void CreateOptionCheckbox(Transform parent, string name, string label, float y, float x, float width,
+            Func<bool> value, Action onClick)
+        {
+            var box = NewUI(name, parent);
+            AddImage(box, Row, true);
+            SetRect(box, anchorMin: new Vector2(0.5f, 1f), anchorMax: new Vector2(0.5f, 1f),
+                anchoredPos: new Vector2(x, y), sizeDelta: new Vector2(width, 34f));
+            var square = NewUI("Checkbox", box.transform);
+            AddImage(square, Secondary, false);
+            SetRect(square, anchorMin: new Vector2(0f, 0.5f), anchorMax: new Vector2(0f, 0.5f),
+                anchoredPos: new Vector2(16f, 0f), sizeDelta: new Vector2(18f, 18f));
+            var mark = NewText("Check", square.transform, "", 13, Color.white, TextAnchor.MiddleCenter);
+            mark.fontStyle = FontStyle.Bold;
+            SetRect(mark.gameObject, anchorMin: Vector2.zero, anchorMax: Vector2.one,
+                offsetMin: Vector2.zero, offsetMax: Vector2.zero);
+            var title = NewText("Label", box.transform, label, 10, Color.white, TextAnchor.MiddleLeft);
+            title.resizeTextForBestFit = true;
+            title.resizeTextMinSize = 8;
+            title.resizeTextMaxSize = 10;
+            SetRect(title.gameObject, anchorMin: Vector2.zero, anchorMax: Vector2.one,
+                offsetMin: new Vector2(30f, 0f), offsetMax: new Vector2(-3f, 0f));
+            _clickables.Add((box, onClick));
+            _refreshLabels.Add(() => { if (mark != null) mark.text = value() ? "X" : ""; });
         }
 
         private void CreateSeedRow(Transform parent, float y)

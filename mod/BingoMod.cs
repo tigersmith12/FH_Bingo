@@ -58,13 +58,14 @@ namespace FH_Bingo
                 // Create UI instances (lazy — CreateRoot NOT called yet)
                 _ui = new BingoUI();
                 _ui.SetCard(_card);
+                _ui.SetMysteryImageDirectory(Path.Combine(Application.streamingAssetsPath, "Textures", "Fish"));
                 _ui.SetPoolLabel(_activePoolLabel);
                 _ui.SetSeed(_cardSeed);
                 _ui.SetCellClickHandler(OnCellClicked);
                 _ui.SetClearMarksHandler(OnClearMarksClicked);
                 _ui.SetNewCardHandler(OnNewCardClicked);
                 _ui.SetScaleChangedHandler(OnCardScaleChanged);
-                _ui.SetSettings(_settings.PreferLatin, _settings.HideImages, _settings.CardScale);
+                _ui.SetSettings(_settings.PreferLatin, _settings.HideImages, _settings.HiddenFishImages, _settings.CardScale);
 
                 _settingsUI = new SettingsUI(this, _settings);
                 _ui.SetSettingsClickHandler(() =>
@@ -218,7 +219,7 @@ namespace FH_Bingo
         {
             if (_card == null || _ui == null) return;
 
-            _ui.SetSettings(_settings.PreferLatin, _settings.HideImages, _settings.CardScale);
+            _ui.SetSettings(_settings.PreferLatin, _settings.HideImages, _settings.HiddenFishImages, _settings.CardScale);
             if (!regenerateCard) return;
 
             _card = GenerateCardForCurrentSettings();
@@ -254,6 +255,8 @@ namespace FH_Bingo
                     ["Size"] = _settings.Size,
                     ["PreferLatin"] = _settings.PreferLatin,
                     ["HideImages"] = _settings.HideImages,
+                    ["SizeRequirements"] = _settings.SizeRequirements,
+                    ["HiddenFishImages"] = _settings.HiddenFishImages,
                     ["CardScale"] = _settings.CardScale,
                     ["Seed"] = _settings.Seed,
                     ["ToggleKey"] = _settings.ToggleKey.ToString(),
@@ -291,6 +294,8 @@ namespace FH_Bingo
                     Size = GetInt(obj, "Size", 5),
                     PreferLatin = GetBool(obj, "PreferLatin", false),
                     HideImages = GetBool(obj, "HideImages", false),
+                    SizeRequirements = GetBool(obj, "SizeRequirements", false),
+                    HiddenFishImages = GetBool(obj, "HiddenFishImages", false),
                     CardScale = GetFloat(obj, "CardScale", 1.0f),
                     Seed = GetStr(obj, "Seed", string.Empty),
                     ToggleKey = (KeyCode)Enum.Parse(typeof(KeyCode), GetStr(obj, "ToggleKey", "F1"), true),
@@ -383,8 +388,52 @@ namespace FH_Bingo
         private BingoCard GenerateCardForCurrentSettings()
         {
             var pool = ResolveFishPool();
+            bool useSizes = _settings.SizeRequirements;
+            if (useSizes)
+            {
+                int needed = RequiredFishForCard(_settings.Size);
+                var eligible = FishWithExistingSizeImages(pool);
+                if (eligible.Count < needed && !ReferenceEquals(pool, _fishAssets))
+                {
+                    var globalEligible = FishWithExistingSizeImages(_fishAssets);
+                    if (globalEligible.Count >= needed)
+                    {
+                        _activePoolLabel = "GLOBAL FALLBACK · SIZE IMAGES " + eligible.Count + "/" + needed;
+                        MelonLogger.Msg("[FH Bingo] The selected map has only " + eligible.Count +
+                            " fish with local size art; using the global size-qualified pool.");
+                        eligible = globalEligible;
+                    }
+                }
+                if (eligible.Count >= needed)
+                {
+                    pool = eligible;
+                    _activePoolLabel += " · SIZES";
+                }
+                else
+                {
+                    // Do not invent objectives without images or leave the card unusable.
+                    useSizes = false;
+                    _activePoolLabel += " · SIZES OFF " + eligible.Count + "/" + needed;
+                    MelonLogger.Msg("[FH Bingo] Not enough local size images for this card (" + eligible.Count +
+                        "/" + needed + "). Generating normal objectives instead.");
+                }
+            }
             MelonLogger.Msg("[FH Bingo] Card pool: " + _activePoolLabel + ".");
-            return CardGenerator.GenerateCard(_settings.Size, pool, _cardSeed);
+            return CardGenerator.GenerateCard(_settings.Size, pool, _cardSeed, useSizes);
+        }
+
+        private static List<FishAsset> FishWithExistingSizeImages(List<FishAsset> fish)
+        {
+            var result = new List<FishAsset>();
+            foreach (var asset in fish)
+            {
+                var available = new List<FishSizeVariant>();
+                foreach (var variant in asset.SizeVariants)
+                    if (File.Exists(variant.TexturePath)) available.Add(variant);
+                if (available.Count > 0)
+                    result.Add(new FishAsset(asset.GameId, asset.Name, asset.LatinName, asset.TexturePath, available));
+            }
+            return result;
         }
 
         private List<FishAsset> ResolveFishPool()

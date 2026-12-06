@@ -18,6 +18,8 @@ namespace FH_Bingo
         public Image Background;
         public RawImage Icon;
         public Image LabelShade;
+        public Image SizeShade;
+        public Text SizeLabel;
         public Text Label;
         public Text Mark;
         public string LoadedTexturePath;
@@ -67,6 +69,9 @@ namespace FH_Bingo
         // installation has a missing or incomplete asset.
         private bool _useLatin;
         private bool _hideImages;
+        private bool _hiddenFishImages;
+        private string _mysteryA = string.Empty;
+        private string _mysteryB = string.Empty;
         private float _cardScale = 1.0f;
         private string _poolLabel = string.Empty;
 
@@ -147,12 +152,19 @@ namespace FH_Bingo
         /// Applies appearance settings. A scale change rebuilds only the visual
         /// layout; it does not replace the card or erase marked squares.
         /// </summary>
-        public void SetSettings(bool useLatin, bool hideImages, float cardScale)
+        public void SetSettings(bool useLatin, bool hideImages, bool hiddenFishImages, float cardScale)
         {
             _useLatin = useLatin;
             _hideImages = hideImages;
+            _hiddenFishImages = hiddenFishImages;
             _cardScale = Mathf.Clamp(cardScale, MinCardScale, MaxCardScale);
             if (_created && _card != null) UpdateCard(_card);
+        }
+
+        public void SetMysteryImageDirectory(string directory)
+        {
+            _mysteryA = Path.Combine(directory, "-1.png");
+            _mysteryB = Path.Combine(directory, "0.png");
         }
 
         /// <summary>
@@ -651,6 +663,19 @@ namespace FH_Bingo
                 offsetMin: new Vector2(6f, 6f),
                 offsetMax: new Vector2(-6f, -8f));
 
+            var sizeShadeGo = NewUI("SizeShade", cell.transform);
+            var sizeShade = AddImage(sizeShadeGo, new Color(0.06f, 0.14f, 0.14f, 0.95f), false);
+            SetRect(sizeShadeGo, anchorMin: new Vector2(0f, 0.78f), anchorMax: Vector2.one,
+                offsetMin: Vector2.zero, offsetMax: Vector2.zero);
+            var sizeLabel = NewText("SizeRequirement", sizeShadeGo.transform, "", 10, HeaderText, TextAnchor.MiddleCenter);
+            sizeLabel.fontStyle = FontStyle.Bold;
+            sizeLabel.resizeTextForBestFit = true;
+            sizeLabel.resizeTextMinSize = 6;
+            sizeLabel.resizeTextMaxSize = 10;
+            SetRect(sizeLabel.gameObject, anchorMin: Vector2.zero, anchorMax: Vector2.one,
+                offsetMin: new Vector2(1f, 0f), offsetMax: new Vector2(-1f, 0f));
+            sizeShadeGo.SetActive(false);
+
             var mark = NewText("Mark", cell.transform, "", CellMarkFontSize(), HeaderText, TextAnchor.UpperRight);
             mark.fontStyle = FontStyle.Bold;
             SetRect(mark.gameObject,
@@ -664,6 +689,8 @@ namespace FH_Bingo
                 Background = background,
                 Icon = icon,
                 LabelShade = labelShade,
+                SizeShade = sizeShade,
+                SizeLabel = sizeLabel,
                 Label = label,
                 Mark = mark,
                 LoadedTexturePath = string.Empty
@@ -700,6 +727,9 @@ namespace FH_Bingo
                 bool isCompleted = completedIndices.Contains(i);
                 view.Background.color = isCompleted ? LineComplete : GetCellBaseColor(cell);
                 UpdateCellIcon(view, cell, isCompleted);
+                bool hasSizeRequirement = !cell.IsFree && !string.IsNullOrEmpty(cell.SizeRequirement);
+                view.SizeShade.gameObject.SetActive(hasSizeRequirement);
+                view.SizeLabel.text = hasSizeRequirement ? cell.SizeRequirement.ToUpperInvariant() : string.Empty;
                 view.Label.text = DisplayName(cell);
                 view.Label.color = cell.Marked && !cell.IsFree
                     ? new Color(0.92f, 0.96f, 0.92f, 1f)
@@ -725,30 +755,56 @@ namespace FH_Bingo
 
         private void UpdateCellIcon(CellView view, BingoCell cell, bool isCompleted)
         {
-            bool hasAssignedBaseArt = !string.IsNullOrWhiteSpace(cell.TexturePath);
-            bool shouldShow = !_hideImages && !cell.IsFree && hasAssignedBaseArt;
-
-            if (!_hideImages && !cell.IsFree && !hasAssignedBaseArt)
+            bool hasAssignedArt = !string.IsNullOrWhiteSpace(cell.TexturePath);
+            // Hidden mode explicitly requests mystery art, even if an older
+            // text-only preference is set in the settings file.
+            bool shouldShow = (!_hideImages || _hiddenFishImages) && !cell.IsFree;
+            if (shouldShow && !_hiddenFishImages && !hasAssignedArt)
                 LogUnavailableCardArt(cell);
 
-            if (shouldShow && !string.Equals(view.LoadedTexturePath, cell.TexturePath, StringComparison.OrdinalIgnoreCase))
+            string chosenPath = string.Empty;
+            if (shouldShow)
             {
-                // RawImage exposes a generic Texture wrapper on readback under
-                // IL2CPP. Keep our original Texture2D reference instead of
-                // casting that wrapper again on later card refreshes.
-                view.LoadedTexture = GetTexture(cell);
-                view.Icon.texture = view.LoadedTexture;
-                view.LoadedTexturePath = cell.TexturePath;
+                if (_hiddenFishImages)
+                {
+                    // Alternate the two mystery silhouettes deterministically by
+                    // fish id. If one is missing/broken, try the other; never
+                    // fall back to the real fish image while hidden.
+                    bool first = (cell.GameId.GetValueOrDefault(cell.Index) & 1) == 0;
+                    string preferred = first ? _mysteryA : _mysteryB;
+                    string alternate = first ? _mysteryB : _mysteryA;
+                    Texture2D mystery = GetTexture(preferred, cell, "mystery");
+                    chosenPath = preferred;
+                    if (mystery == null)
+                    {
+                        mystery = GetTexture(alternate, cell, "mystery");
+                        chosenPath = alternate;
+                    }
+                    view.LoadedTexture = mystery;
+                    view.LoadedTexturePath = chosenPath;
+                    view.Icon.texture = mystery;
+                }
+                else if (hasAssignedArt)
+                {
+                    chosenPath = cell.TexturePath;
+                    if (!string.Equals(view.LoadedTexturePath, chosenPath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        view.LoadedTexture = GetTexture(chosenPath, cell,
+                            string.IsNullOrEmpty(cell.SizeRequirement) ? "base" : "size-specific");
+                        view.Icon.texture = view.LoadedTexture;
+                        view.LoadedTexturePath = chosenPath;
+                    }
+                }
             }
-
-            bool hasTexture = shouldShow && view.LoadedTexture != null;
+            bool hasTexture = shouldShow && !string.IsNullOrEmpty(chosenPath) && view.LoadedTexture != null;
             view.Icon.gameObject.SetActive(hasTexture);
             if (hasTexture)
             {
                 // Image and label are separate regions, not an overlay across
                 // the picture. A dark band keeps the name readable on any art.
                 SetRect(view.Icon.gameObject,
-                    anchorMin: new Vector2(0f, LabelBandFraction), anchorMax: Vector2.one,
+                    anchorMin: new Vector2(0f, LabelBandFraction),
+                    anchorMax: new Vector2(1f, string.IsNullOrEmpty(cell.SizeRequirement) ? 1f : 0.78f),
                     offsetMin: new Vector2(3f, 2f), offsetMax: new Vector2(-3f, -3f));
                 SetRect(view.LabelShade.gameObject,
                     anchorMin: Vector2.zero, anchorMax: new Vector2(1f, LabelBandFraction),
@@ -762,17 +818,18 @@ namespace FH_Bingo
             }
             else
             {
-                // Missing art and FREE cells get the full square for text.
+                // Text-only cells use the square, reserving the size badge
+                // area when a size requirement is present.
                 SetRect(view.Label.gameObject,
-                    anchorMin: Vector2.zero, anchorMax: Vector2.one,
+                    anchorMin: Vector2.zero,
+                    anchorMax: new Vector2(1f, string.IsNullOrEmpty(cell.SizeRequirement) ? 1f : 0.78f),
                     offsetMin: new Vector2(3f, 3f), offsetMax: new Vector2(-3f, -3f));
                 view.LabelShade.color = Color.clear;
             }
         }
 
-        private Texture2D GetTexture(BingoCell cell)
+        private Texture2D GetTexture(string texturePath, BingoCell cell, string purpose)
         {
-            string texturePath = cell.TexturePath;
             if (string.IsNullOrWhiteSpace(texturePath)) return null;
             if (_textureCache.TryGetValue(texturePath, out var cached)) return cached;
             if (_failedTexturePaths.Contains(texturePath)) return null;
@@ -780,7 +837,7 @@ namespace FH_Bingo
             if (!File.Exists(texturePath))
             {
                 _failedTexturePaths.Add(texturePath);
-                MelonLogger.Msg("[FH Bingo] Base art file was unavailable when the card opened for " + DescribeFish(cell) + ": " + texturePath);
+                MelonLogger.Msg("[FH Bingo] " + purpose + " art file was unavailable when the card opened for " + DescribeFish(cell) + ": " + texturePath);
                 return null;
             }
 
@@ -795,19 +852,19 @@ namespace FH_Bingo
                 {
                     UnityEngine.Object.Destroy(texture);
                     _failedTexturePaths.Add(texturePath);
-                    MelonLogger.Msg("[FH Bingo] Could not decode base fish art for " + DescribeFish(cell) + ": " + Path.GetFileName(texturePath));
+                    MelonLogger.Msg("[FH Bingo] Could not decode " + purpose + " fish art for " + DescribeFish(cell) + ": " + Path.GetFileName(texturePath));
                     return null;
                 }
 
                 texture.name = "FH_Bingo_" + Path.GetFileNameWithoutExtension(texturePath);
                 _textureCache[texturePath] = texture;
-                MelonLogger.Msg("[FH Bingo] Loaded base fish art for " + DescribeFish(cell) + ": " + Path.GetFileName(texturePath));
+                MelonLogger.Msg("[FH Bingo] Loaded " + purpose + " fish art for " + DescribeFish(cell) + ": " + Path.GetFileName(texturePath));
                 return texture;
             }
             catch (Exception ex)
             {
                 _failedTexturePaths.Add(texturePath);
-                MelonLogger.Msg("[FH Bingo] Could not load base fish art for " + DescribeFish(cell) + ": " + ex.Message);
+                MelonLogger.Msg("[FH Bingo] Could not load " + purpose + " fish art for " + DescribeFish(cell) + ": " + ex.Message);
                 return null;
             }
         }

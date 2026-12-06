@@ -36,6 +36,8 @@ namespace FH_Bingo
         public int Size { get; set; } = 5;
         public bool PreferLatin { get; set; } = false;
         public bool HideImages { get; set; } = false;
+        public bool SizeRequirements { get; set; } = false;
+        public bool HiddenFishImages { get; set; } = false;
         public float CardScale { get; set; } = 1.0f;
         public string Seed { get; set; } = string.Empty;
         public KeyCode ToggleKey { get; set; } = KeyCode.F1;

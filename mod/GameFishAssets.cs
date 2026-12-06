@@ -6,6 +6,22 @@ using System.Text;
 
 namespace FH_Bingo
 {
+    /// <summary>A real local size-specific texture for one fish.</summary>
+    public sealed class FishSizeVariant
+    {
+        private static readonly string[] Names = { "Tiny", "Small", "Medium", "Large", "Trophy" };
+        public int Index { get; }
+        public string TexturePath { get; }
+        public string Name => Names[Index];
+
+        public FishSizeVariant(int index, string texturePath)
+        {
+            if (index < 0 || index >= Names.Length) throw new ArgumentOutOfRangeException(nameof(index));
+            Index = index;
+            TexturePath = texturePath ?? string.Empty;
+        }
+    }
+
     /// <summary>
     /// One fish as represented by the player's own installed game files.
     /// GameId is shared by fishLang.txt and Textures/Fish/&lt;id&gt;.png.
@@ -16,13 +32,15 @@ namespace FH_Bingo
         public string Name { get; }
         public string LatinName { get; }
         public string TexturePath { get; }
+        public List<FishSizeVariant> SizeVariants { get; }
 
-        public FishAsset(int gameId, string name, string latinName, string texturePath)
+        public FishAsset(int gameId, string name, string latinName, string texturePath, List<FishSizeVariant> sizeVariants = null)
         {
             GameId = gameId;
             Name = name ?? string.Empty;
             LatinName = latinName ?? string.Empty;
             TexturePath = texturePath ?? string.Empty;
+            SizeVariants = sizeVariants ?? new List<FishSizeVariant>();
         }
     }
 
@@ -77,9 +95,8 @@ namespace FH_Bingo
                 int missingThumbnailCount = 0;
                 foreach (var pair in names)
                 {
-                    // <id>.png is the game's normal fish art. The numbered
-                    // files are Tiny through Trophy variants and are reserved
-                    // for a future size-specific bingo objective.
+                    // Base art is only <id>.png. Numbered files are used
+                    // exclusively for explicit size objectives.
                     string texturePath = Path.Combine(fishTextureDirectory, pair.Key + ".png");
                     if (File.Exists(texturePath))
                     {
@@ -93,7 +110,13 @@ namespace FH_Bingo
                             missingPreview.Add(pair.Value.Name + " (" + pair.Key + ")");
                     }
 
-                    assets.Add(new FishAsset(pair.Key, pair.Value.Name, pair.Value.LatinName, texturePath));
+                    var variants = new List<FishSizeVariant>();
+                    for (int sizeIndex = 0; sizeIndex <= 4; sizeIndex++)
+                    {
+                        string variantPath = Path.Combine(fishTextureDirectory, pair.Key + "_" + sizeIndex + ".png");
+                        if (File.Exists(variantPath)) variants.Add(new FishSizeVariant(sizeIndex, variantPath));
+                    }
+                    assets.Add(new FishAsset(pair.Key, pair.Value.Name, pair.Value.LatinName, texturePath, variants));
                 }
                 assets.Sort((left, right) => left.GameId.CompareTo(right.GameId));
 
