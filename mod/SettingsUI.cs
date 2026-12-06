@@ -18,7 +18,7 @@ namespace FH_Bingo
         private static readonly float[] CardScales = { 0.80f, 1.00f, 1.20f };
 
         private const float PopupWidth = 300f;
-        private const float PopupHeight = 398f;
+        private const float PopupHeight = 438f;
         private GameObject _root;
         private GameObject _popup;
         private Rect _popupBounds;
@@ -37,6 +37,7 @@ namespace FH_Bingo
         private int _mapIndex;
         private bool _sizeRequirements;
         private bool _hiddenFishImages;
+        private bool _preferLatin;
         private InputField _seedInput;
         private Text _seedMessage;
         private uint _shownCardSeed;
@@ -235,6 +236,7 @@ namespace FH_Bingo
             _scopeKind = _settings.ScopeKind;
             _sizeRequirements = _settings.SizeRequirements;
             _hiddenFishImages = _settings.HiddenFishImages;
+            _preferLatin = _settings.PreferLatin;
 
             var maps = _mod.GetAvailableMaps();
             _mapIndex = 0;
@@ -256,6 +258,7 @@ namespace FH_Bingo
             _settings.CardScale = _pendingScale;
             _settings.SizeRequirements = _sizeRequirements;
             _settings.HiddenFishImages = _hiddenFishImages;
+            _settings.PreferLatin = _preferLatin;
 
             var maps = _mod.GetAvailableMaps();
             if (maps.Count == 0)
@@ -547,11 +550,13 @@ namespace FH_Bingo
                 () => _sizeRequirements, () => { _sizeRequirements = !_sizeRequirements; RefreshControls(); });
             CreateOptionCheckbox(panel.transform, "HiddenImages", "HIDDEN", -283f, 79f, 112f,
                 () => _hiddenFishImages, () => { _hiddenFishImages = !_hiddenFishImages; RefreshControls(); });
+            CreateOptionCheckbox(panel.transform, "LatinNames", "LATIN NAMES", -323f, -65f, 150f,
+                () => _preferLatin, () => { _preferLatin = !_preferLatin; RefreshControls(); });
             _seedMessage = NewText("Note", panel.transform, "Hidden replaces images, not names.",
                 10, TextMuted, TextAnchor.MiddleLeft);
             _seedMessage.horizontalOverflow = HorizontalWrapMode.Wrap;
             SetRect(_seedMessage.gameObject, anchorMin: new Vector2(0.5f, 1f), anchorMax: new Vector2(0.5f, 1f),
-                anchoredPos: new Vector2(0f, -326f), sizeDelta: new Vector2(270f, 34f));
+                anchoredPos: new Vector2(0f, -366f), sizeDelta: new Vector2(270f, 34f));
 
             var reset = CreateButton("Reset", panel.transform, "RESET", Secondary, ResetAppearance);
             SetRect(reset, anchorMin: new Vector2(0.5f, 0f), anchorMax: new Vector2(0.5f, 0f),
