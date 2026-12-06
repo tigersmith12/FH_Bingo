@@ -76,6 +76,7 @@ namespace FH_Bingo
         private Text _statusLabel;
         private Text _seedLabel;
         private uint _cardSeed;
+        private float _seedFeedbackUntil;
         private Image _clearButtonBackground;
 
         private static readonly Color PanelBackground = new Color(0.035f, 0.075f, 0.09f, 0.94f);
@@ -157,6 +158,7 @@ namespace FH_Bingo
         public void SetSeed(uint seed)
         {
             _cardSeed = seed;
+            _seedFeedbackUntil = 0f;
             if (_seedLabel != null) _seedLabel.text = "SEED  " + _cardSeed;
         }
 
@@ -225,6 +227,11 @@ namespace FH_Bingo
         public void CheckClicks()
         {
             if (!_visible || !_created) return;
+            if (_seedFeedbackUntil > 0f && Time.unscaledTime >= _seedFeedbackUntil)
+            {
+                _seedFeedbackUntil = 0f;
+                if (_seedLabel != null) _seedLabel.text = "SEED  " + _cardSeed;
+            }
             if (_dragging)
             {
                 if (!Input.GetMouseButton(0)) _dragging = false;
@@ -443,7 +450,14 @@ namespace FH_Bingo
             var settings = CreateActionButton("Settings", panel, "", PrimaryButton, () => _onSettingsClick?.Invoke());
             SetRect(settings, anchorMin: new Vector2(0.5f, 1f), anchorMax: new Vector2(0.5f, 1f),
                 anchoredPos: new Vector2(x, -HeaderAreaHeight - buttonHeight / 2f - 0f * step), sizeDelta: new Vector2(42f, buttonHeight));
-            DrawGear(settings.transform);
+            var settingsFont = GetFont();
+            if (settingsFont != null && settingsFont.HasCharacter('\u2699'))
+            {
+                var gear = NewText("Gear", settings.transform, "\u2699", 22, Color.white, TextAnchor.MiddleCenter);
+                SetRect(gear.gameObject, anchorMin: Vector2.zero, anchorMax: Vector2.one,
+                    offsetMin: Vector2.zero, offsetMax: Vector2.zero);
+            }
+            else DrawGear(settings.transform);
 
             var newCard = CreateActionButton("NewCard", panel, "NEW", PrimaryButton, () => _onNewCardClick?.Invoke());
             SetRect(newCard, anchorMin: new Vector2(0.5f, 1f), anchorMax: new Vector2(0.5f, 1f),
@@ -501,7 +515,41 @@ namespace FH_Bingo
             _seedLabel = NewText("Seed", panel, "SEED  " + _cardSeed, 10, MutedText, TextAnchor.MiddleLeft);
             SetRect(_seedLabel.gameObject,
                 anchorMin: new Vector2(0.5f, 0f), anchorMax: new Vector2(0.5f, 0f),
-                anchoredPos: new Vector2(0f, 14f), sizeDelta: new Vector2(metrics.PanelWidth - 24f, 18f));
+                anchoredPos: new Vector2(-18f, 14f), sizeDelta: new Vector2(metrics.PanelWidth - 60f, 18f));
+            _seedLabel.resizeTextForBestFit = true;
+            _seedLabel.resizeTextMinSize = 8;
+            _seedLabel.resizeTextMaxSize = 10;
+            var copy = CreateActionButton("CopySeed", panel, "", SecondaryButton, CopySeed);
+            SetRect(copy, anchorMin: new Vector2(1f, 0f), anchorMax: new Vector2(1f, 0f),
+                anchoredPos: new Vector2(-25f, 14f), sizeDelta: new Vector2(26f, 22f));
+            var font = GetFont();
+            if (font != null && font.HasCharacter('\u29c9'))
+            {
+                var icon = NewText("CopyIcon", copy.transform, "\u29c9", 17, Color.white, TextAnchor.MiddleCenter);
+                SetRect(icon.gameObject, anchorMin: Vector2.zero, anchorMax: Vector2.one,
+                    offsetMin: Vector2.zero, offsetMax: Vector2.zero);
+            }
+            else DrawCopyIcon(copy.transform);
+        }
+
+        private void CopySeed()
+        {
+            bool copied = SeedClipboard.TryCopy(_cardSeed);
+            if (_seedLabel != null) _seedLabel.text = copied ? "SEED COPIED" : "COPY FAILED";
+            _seedFeedbackUntil = Time.unscaledTime + 2f;
+            if (!copied) MelonLogger.Msg("[FH Bingo] Could not copy seed to the clipboard.");
+        }
+
+        private static void DrawCopyIcon(Transform parent)
+        {
+            Color ink = new Color(0.87f, 0.94f, 0.91f, 1f);
+            // Two overlapping outlined sheets, composed from built-in UI shapes.
+            IconPiece(parent, "BackTop", new Vector2(-2f, 6f), new Vector2(10f, 1.5f), ink);
+            IconPiece(parent, "BackLeft", new Vector2(-7f, 1f), new Vector2(1.5f, 10f), ink);
+            IconPiece(parent, "FrontTop", new Vector2(2f, 2f), new Vector2(10f, 1.5f), ink);
+            IconPiece(parent, "FrontBottom", new Vector2(2f, -7f), new Vector2(10f, 1.5f), ink);
+            IconPiece(parent, "FrontLeft", new Vector2(-3f, -2.5f), new Vector2(1.5f, 10f), ink);
+            IconPiece(parent, "FrontRight", new Vector2(7f, -2.5f), new Vector2(1.5f, 10f), ink);
         }
 
         private void CreateCell(Transform parent, int index)

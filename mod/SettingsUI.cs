@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -17,7 +18,7 @@ namespace FH_Bingo
         private static readonly float[] CardScales = { 0.80f, 1.00f, 1.20f };
 
         private const float PopupWidth = 300f;
-        private const float PopupHeight = 310f;
+        private const float PopupHeight = 354f;
         private GameObject _root;
         private GameObject _popup;
         private Rect _popupBounds;
@@ -32,6 +33,9 @@ namespace FH_Bingo
         private int _scaleIndex;
         private CardScope _scopeKind;
         private int _mapIndex;
+        private InputField _seedInput;
+        private Text _seedMessage;
+        private uint _shownCardSeed;
         private const int MenuPageSize = 7;
         private GameObject _menuOverlay;
         private Text _menuTitle;
@@ -91,10 +95,17 @@ namespace FH_Bingo
             {
                 SyncFromSettings();
                 EnsureCreated();
+                _shownCardSeed = _mod.CardSeed;
+                _seedInput.text = _shownCardSeed.ToString(CultureInfo.InvariantCulture);
+                _seedMessage.text = "Map count: catalog fish / required.";
                 RefreshControls();
             }
 
-            if (!visible) CloseMenu();
+            if (!visible)
+            {
+                CloseMenu();
+                if (_seedInput != null) _seedInput.DeactivateInputField();
+            }
             _visible = visible;
             if (_root != null) _root.SetActive(_visible);
         }
@@ -104,6 +115,8 @@ namespace FH_Bingo
             if (_root != null) UnityEngine.Object.Destroy(_root);
             _root = null;
             _popup = null;
+            _seedInput = null;
+            _seedMessage = null;
             _created = false;
             _visible = false;
             _clickables.Clear();
@@ -324,18 +337,33 @@ namespace FH_Bingo
             RefreshControls();
         }
 
+        /// <summary>Refresh the field for a new card unless the user has a pending edit.</summary>
+        public void NotifyCardSeed(uint seed)
+        {
+            if (!_visible || _seedInput == null) return;
+            if (_seedInput.text == _shownCardSeed.ToString(CultureInfo.InvariantCulture))
+                _seedInput.text = seed.ToString(CultureInfo.InvariantCulture);
+            _shownCardSeed = seed;
+        }
+
         private void Save()
         {
+            if (!uint.TryParse(_seedInput.text, NumberStyles.None, CultureInfo.InvariantCulture, out uint seed) || seed == 0)
+            {
+                _seedMessage.text = "Seed must be a whole number from 1 to 4294967295.";
+                return;
+            }
             int oldSize = _settings.Size;
             CardScope oldScope = _settings.ScopeKind;
             int oldMapId = _settings.MapId;
+            bool seedChanged = seed != _mod.CardSeed;
             SyncToSettings();
+            _mod.SetCardSeed(seed);
             _mod.SaveSettings();
 
-            // Changing only visual scale must not wipe progress. A changed grid
-            // size or fish pool needs a fresh card.
+            // Only card-affecting changes replace the card and its marks.
             bool poolChanged = oldScope != _settings.ScopeKind || oldMapId != _settings.MapId;
-            _mod.ApplySettings(oldSize != _settings.Size || poolChanged);
+            _mod.ApplySettings(oldSize != _settings.Size || poolChanged || seedChanged);
             SetVisible(false);
         }
 
@@ -388,10 +416,12 @@ namespace FH_Bingo
             CreateChoiceRow(panel.transform, "Fish pool", -153f, ScopeLabel, OpenScopeMenu);
             CreateChoiceRow(panel.transform, "Map", -197f, MapLabel, OpenMapMenu);
 
-            var note = NewText("Note", panel.transform, "Map count: catalog fish / required.\nSmall pools fall back to Global.",
+            CreateSeedRow(panel.transform, -241f);
+            _seedMessage = NewText("Note", panel.transform, "Map count: catalog fish / required.",
                 10, TextMuted, TextAnchor.MiddleLeft);
-            SetRect(note.gameObject, anchorMin: new Vector2(0.5f, 1f), anchorMax: new Vector2(0.5f, 1f),
-                anchoredPos: new Vector2(0f, -238f), sizeDelta: new Vector2(270f, 32f));
+            _seedMessage.horizontalOverflow = HorizontalWrapMode.Wrap;
+            SetRect(_seedMessage.gameObject, anchorMin: new Vector2(0.5f, 1f), anchorMax: new Vector2(0.5f, 1f),
+                anchoredPos: new Vector2(0f, -282f), sizeDelta: new Vector2(270f, 34f));
 
             var reset = CreateButton("Reset", panel.transform, "RESET", Secondary, ResetAppearance);
             SetRect(reset, anchorMin: new Vector2(0.5f, 0f), anchorMax: new Vector2(0.5f, 0f),
@@ -404,6 +434,35 @@ namespace FH_Bingo
                 anchoredPos: new Vector2(92f, 23f), sizeDelta: new Vector2(84f, 30f));
 
             CreateSelectionMenu();
+        }
+
+        private void CreateSeedRow(Transform parent, float y)
+        {
+            var row = NewUI("SeedRow", parent);
+            AddImage(row, Row, false);
+            SetRect(row, anchorMin: new Vector2(0.5f, 1f), anchorMax: new Vector2(0.5f, 1f),
+                anchoredPos: new Vector2(0f, y), sizeDelta: new Vector2(270f, 38f));
+            var label = NewText("Label", row.transform, "Seed", 12, Color.white, TextAnchor.MiddleLeft);
+            label.fontStyle = FontStyle.Bold;
+            SetRect(label.gameObject, anchorMin: new Vector2(0f, 0.5f), anchorMax: new Vector2(0f, 0.5f),
+                anchoredPos: new Vector2(57f, 0f), sizeDelta: new Vector2(100f, 24f));
+            var input = NewUI("SeedInput", row.transform);
+            var background = AddImage(input, Secondary, true);
+            SetRect(input, anchorMin: new Vector2(1f, 0.5f), anchorMax: new Vector2(1f, 0.5f),
+                anchoredPos: new Vector2(-74f, 0f), sizeDelta: new Vector2(136f, 30f));
+            var text = NewText("Text", input.transform, "", 12, Color.white, TextAnchor.MiddleLeft);
+            SetRect(text.gameObject, anchorMin: Vector2.zero, anchorMax: Vector2.one,
+                offsetMin: new Vector2(8f, 2f), offsetMax: new Vector2(-8f, -2f));
+            _seedInput = EnsureComponent<InputField>(input);
+            _seedInput.targetGraphic = background;
+            _seedInput.textComponent = text;
+            _seedInput.lineType = InputField.LineType.SingleLine;
+            _seedInput.characterLimit = 10;
+            _clickables.Add((input, () =>
+            {
+                if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(input);
+                _seedInput.ActivateInputField();
+            }));
         }
 
         private void CreateSelectionMenu()

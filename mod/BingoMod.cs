@@ -38,6 +38,9 @@ namespace FH_Bingo
                 // Load settings from disk, then keep old/bad values from a
                 // prior mod version from preventing the overlay from starting.
                 LoadSettings();
+                if (uint.TryParse(_settings.Seed, System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out uint savedSeed) && savedSeed != 0)
+                    _cardSeed = savedSeed;
                 _settings.Size = Mathf.Clamp(_settings.Size, 3, 7);
                 if (float.IsNaN(_settings.CardScale) || float.IsInfinity(_settings.CardScale))
                     _settings.CardScale = 1.0f;
@@ -169,12 +172,23 @@ namespace FH_Bingo
             uint nextSeed;
             do { nextSeed = (uint)_seedRandom.Next(1, int.MaxValue); }
             while (nextSeed == _cardSeed);
-            _cardSeed = nextSeed;
+            SetCardSeed(nextSeed);
             _card = GenerateCardForCurrentSettings();
-            _ui.SetSeed(_cardSeed);
+            SaveSettings();
             _ui.UpdateCard(_card);
             _ui.SetPoolLabel(_activePoolLabel);
+            if (_settingsUI != null) _settingsUI.NotifyCardSeed(_cardSeed);
             MelonLogger.Msg("[FH Bingo] New card generated from " + _activePoolLabel + ". Previous marks cleared.");
+        }
+
+        public uint CardSeed => _cardSeed;
+
+        // The settings UI validates the value before calling this method.
+        public void SetCardSeed(uint seed)
+        {
+            _cardSeed = seed;
+            _settings.Seed = seed.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (_ui != null) _ui.SetSeed(seed);
         }
 
         /// <summary>
