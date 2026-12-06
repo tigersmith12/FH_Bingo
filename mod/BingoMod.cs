@@ -49,13 +49,14 @@ namespace FH_Bingo
                 _fishAssets = LoadFishAssets();
                 _mapCatalog = LoadMapCatalog();
 
-                // Generate the card from the selected scope (deterministic seed).
+                // Generate the card from the selected scope and current seed.
                 _card = GenerateCardForCurrentSettings();
 
                 // Create UI instances (lazy — CreateRoot NOT called yet)
                 _ui = new BingoUI();
                 _ui.SetCard(_card);
                 _ui.SetPoolLabel(_activePoolLabel);
+                _ui.SetSeed(_cardSeed);
                 _ui.SetCellClickHandler(OnCellClicked);
                 _ui.SetClearMarksHandler(OnClearMarksClicked);
                 _ui.SetNewCardHandler(OnNewCardClicked);
@@ -103,12 +104,12 @@ namespace FH_Bingo
                 return;
             }
 
-            // A modal settings dialog consumes clicks on its own. This prevents
-            // a settings click from also marking a bingo square behind it.
+            // The settings popup consumes its own clicks but leaves the card
+            // interactive elsewhere, including the draggable header.
             if (_settingsUI != null && _settingsUI.IsVisible)
             {
-                _settingsUI.CheckClicks();
-                return;
+                _settingsUI.UpdatePosition(_ui.GetWidgetBounds());
+                if (_settingsUI.CheckClicks()) return;
             }
 
             _ui.CheckClicks();
@@ -170,6 +171,7 @@ namespace FH_Bingo
             while (nextSeed == _cardSeed);
             _cardSeed = nextSeed;
             _card = GenerateCardForCurrentSettings();
+            _ui.SetSeed(_cardSeed);
             _ui.UpdateCard(_card);
             _ui.SetPoolLabel(_activePoolLabel);
             MelonLogger.Msg("[FH Bingo] New card generated from " + _activePoolLabel + ". Previous marks cleared.");

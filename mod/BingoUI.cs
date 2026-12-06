@@ -34,7 +34,7 @@ namespace FH_Bingo
         private const float PanelPadding = 12f;
         private const float ControlRailWidth = 56f;
         private const float HeaderAreaHeight = 42f;
-        private const float PanelChromeHeight = 78f;
+        private const float PanelChromeHeight = 94f;
 
         private GameObject _root;
         private GameObject _content;
@@ -74,6 +74,8 @@ namespace FH_Bingo
 
         private Text _progressLabel;
         private Text _statusLabel;
+        private Text _seedLabel;
+        private uint _cardSeed;
         private Image _clearButtonBackground;
 
         private static readonly Color PanelBackground = new Color(0.035f, 0.075f, 0.09f, 0.94f);
@@ -150,6 +152,20 @@ namespace FH_Bingo
         {
             _poolLabel = poolLabel ?? string.Empty;
             if (_created && _card != null) RefreshCardVisuals();
+        }
+
+        public void SetSeed(uint seed)
+        {
+            _cardSeed = seed;
+            if (_seedLabel != null) _seedLabel.text = "SEED  " + _cardSeed;
+        }
+
+        public Rect GetWidgetBounds()
+        {
+            float width = Screen.width > 0 ? Screen.width : 1280f;
+            float height = Screen.height > 0 ? Screen.height : 720f;
+            return new Rect(width - 14f - _panelWidth + _widgetOffset.x,
+                height - 14f - _panelHeight + _widgetOffset.y, _panelWidth, _panelHeight);
         }
 
         public void ToggleVisible()
@@ -288,6 +304,7 @@ namespace FH_Bingo
             _clickables.Clear();
             _progressLabel = null;
             _statusLabel = null;
+            _seedLabel = null;
             _clearButtonBackground = null;
 
             var metrics = CalculateLayout(_card.Size);
@@ -480,7 +497,11 @@ namespace FH_Bingo
             _statusLabel.resizeTextMaxSize = 10;
             SetRect(_statusLabel.gameObject,
                 anchorMin: new Vector2(0.5f, 0f), anchorMax: new Vector2(0.5f, 0f),
-                anchoredPos: new Vector2(0f, 20f), sizeDelta: new Vector2(metrics.PanelWidth - 24f, 20f));
+                anchoredPos: new Vector2(0f, 32f), sizeDelta: new Vector2(metrics.PanelWidth - 24f, 20f));
+            _seedLabel = NewText("Seed", panel, "SEED  " + _cardSeed, 10, MutedText, TextAnchor.MiddleLeft);
+            SetRect(_seedLabel.gameObject,
+                anchorMin: new Vector2(0.5f, 0f), anchorMax: new Vector2(0.5f, 0f),
+                anchoredPos: new Vector2(0f, 14f), sizeDelta: new Vector2(metrics.PanelWidth - 24f, 18f));
         }
 
         private void CreateCell(Transform parent, int index)

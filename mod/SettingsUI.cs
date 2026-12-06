@@ -16,7 +16,11 @@ namespace FH_Bingo
         private static readonly int[] GridSizes = { 3, 4, 5, 6, 7 };
         private static readonly float[] CardScales = { 0.80f, 1.00f, 1.20f };
 
+        private const float PopupWidth = 300f;
+        private const float PopupHeight = 310f;
         private GameObject _root;
+        private GameObject _popup;
+        private Rect _popupBounds;
         private Canvas _canvas;
         private bool _visible;
         private bool _created;
@@ -40,12 +44,11 @@ namespace FH_Bingo
         private readonly List<(GameObject go, Action onClick)> _clickables = new();
         private readonly List<Action> _refreshLabels = new();
 
-        private static readonly Color Overlay = new Color(0f, 0f, 0f, 0.72f);
-        private static readonly Color Panel = new Color(0.07f, 0.09f, 0.12f, 0.99f);
-        private static readonly Color Border = new Color(0.86f, 0.69f, 0.20f, 1f);
-        private static readonly Color Primary = new Color(0.16f, 0.43f, 0.75f, 1f);
+        private static readonly Color Panel = new Color(0.035f, 0.075f, 0.09f, 0.97f);
+        private static readonly Color Border = new Color(0.26f, 0.48f, 0.48f, 0.85f);
+        private static readonly Color Primary = new Color(0.14f, 0.37f, 0.36f, 1f);
         private static readonly Color Secondary = new Color(0.19f, 0.25f, 0.32f, 1f);
-        private static readonly Color Row = new Color(0.12f, 0.16f, 0.21f, 1f);
+        private static readonly Color Row = new Color(0.10f, 0.17f, 0.19f, 1f);
         private static readonly Color TextMuted = new Color(0.68f, 0.74f, 0.80f, 1f);
 
         public SettingsUI(BingoMod mod, ModSettings settings)
@@ -100,6 +103,7 @@ namespace FH_Bingo
         {
             if (_root != null) UnityEngine.Object.Destroy(_root);
             _root = null;
+            _popup = null;
             _created = false;
             _visible = false;
             _clickables.Clear();
@@ -109,26 +113,48 @@ namespace FH_Bingo
             _menuOverlay = null;
         }
 
-        /// <summary>
-        /// Dispatches clicks to settings controls while the dialog is open.
-        /// BingoMod deliberately does not pass that click through to the card.
-        /// </summary>
-        public void CheckClicks()
+        /// <summary>Places the popup next to the current widget, clamped to the screen.</summary>
+        public void UpdatePosition(Rect widget)
         {
-            if (!_visible) return;
-            if (_menuOverlay != null && _menuOverlay.activeSelf)
+            if (!_visible || _popup == null) return;
+            float width = Screen.width > 0 ? Screen.width : 1280f;
+            float height = Screen.height > 0 ? Screen.height : 720f;
+            const float gap = 8f;
+            float leftSpace = widget.xMin;
+            float rightSpace = width - widget.xMax;
+            bool useLeft = leftSpace >= PopupWidth + gap || leftSpace >= rightSpace;
+            float left = useLeft ? widget.xMin - PopupWidth - gap : widget.xMax + gap;
+            left = Mathf.Clamp(left, 0f, Mathf.Max(0f, width - PopupWidth));
+            float bottom = Mathf.Clamp(widget.yMax - PopupHeight, 0f, Mathf.Max(0f, height - PopupHeight));
+            _popupBounds = new Rect(left, bottom, PopupWidth, PopupHeight);
+            SetRect(_popup, anchorMin: Vector2.zero, anchorMax: Vector2.zero,
+                anchoredPos: new Vector2(left + PopupWidth / 2f, bottom + PopupHeight / 2f));
+        }
+
+        /// <summary>Dispatch a popup click without blocking the rest of the card.</summary>
+        public bool CheckClicks()
+        {
+            if (!_visible) return false;
+            Vector2 mouse = Input.mousePosition;
+            bool inside = _popupBounds.Contains(mouse);
+            if (_menuOverlay != null && _menuOverlay.activeSelf && inside)
             {
                 float scroll = Input.mouseScrollDelta.y;
                 if (scroll > 0f) ChangeMenuPage(-1);
                 else if (scroll < 0f) ChangeMenuPage(1);
             }
-            if (!Input.GetMouseButtonDown(0) || EventSystem.current == null) return;
+            if (!Input.GetMouseButtonDown(0)) return false;
+            if (!inside)
+            {
+                CloseMenu();
+                return false;
+            }
+            if (EventSystem.current == null) return true;
 
             var pointerData = new PointerEventData(EventSystem.current);
             pointerData.position = Input.mousePosition;
             var results = new Il2CppSystem.Collections.Generic.List<RaycastResult>();
             EventSystem.current.RaycastAll(pointerData, results);
-
             foreach (var result in results)
             {
                 var current = result.gameObject;
@@ -139,12 +165,16 @@ namespace FH_Bingo
                         if (current == pair.go)
                         {
                             pair.onClick?.Invoke();
-                            return;
+                            return true;
                         }
                     }
+                    // The popup background consumes clicks, including the
+                    // selection menu background, before reaching controls beneath it.
+                    if (current == _menuOverlay || current == _popup) return true;
                     current = current.transform.parent?.gameObject;
                 }
             }
+            return true;
         }
 
         // ------------------------------------------------------------------
@@ -334,131 +364,71 @@ namespace FH_Bingo
 
         private void CreateContent()
         {
-            var dimmer = NewUI("Dimmer", _root.transform);
-            AddImage(dimmer, Overlay, true);
-            SetRect(dimmer,
-                anchorMin: Vector2.zero,
-                anchorMax: Vector2.one,
-                offsetMin: Vector2.zero,
-                offsetMax: Vector2.zero);
+            _popup = NewUI("SettingsPopup", _root.transform);
+            AddImage(_popup, Border, true);
+            SetRect(_popup, anchorMin: Vector2.zero, anchorMax: Vector2.zero,
+                sizeDelta: new Vector2(PopupWidth, PopupHeight));
 
-            var border = NewUI("Border", _root.transform);
-            AddImage(border, Border, false);
-            SetRect(border,
-                anchorMin: new Vector2(0.5f, 0.5f),
-                anchorMax: new Vector2(0.5f, 0.5f),
-                anchoredPos: Vector2.zero,
-                sizeDelta: new Vector2(506f, 576f));
+            var panel = NewUI("Panel", _popup.transform);
+            AddImage(panel, Panel, true);
+            SetRect(panel, anchorMin: Vector2.zero, anchorMax: Vector2.one,
+                offsetMin: new Vector2(1f, 1f), offsetMax: new Vector2(-1f, -1f));
 
-            var panel = NewUI("Panel", _root.transform);
-            AddImage(panel, Panel, false);
-            SetRect(panel,
-                anchorMin: new Vector2(0.5f, 0.5f),
-                anchorMax: new Vector2(0.5f, 0.5f),
-                anchoredPos: Vector2.zero,
-                sizeDelta: new Vector2(500f, 570f));
-
-            var title = NewText("Title", panel.transform, "CARD SETTINGS", 21, new Color(1f, 0.88f, 0.52f, 1f), TextAnchor.MiddleCenter);
+            var title = NewText("Title", panel.transform, "CARD SETTINGS", 15, new Color(0.87f, 0.83f, 0.62f, 1f), TextAnchor.MiddleLeft);
             title.fontStyle = FontStyle.Bold;
-            SetRect(title.gameObject,
-                anchorMin: new Vector2(0.5f, 1f),
-                anchorMax: new Vector2(0.5f, 1f),
-                anchoredPos: new Vector2(0f, -30f),
-                sizeDelta: new Vector2(340f, 28f));
-
-            var subtitle = NewText("Subtitle", panel.transform, "Choose card size, display scale, and your fish pool.", 12, TextMuted, TextAnchor.MiddleCenter);
-            SetRect(subtitle.gameObject,
-                anchorMin: new Vector2(0.5f, 1f),
-                anchorMax: new Vector2(0.5f, 1f),
-                anchoredPos: new Vector2(0f, -56f),
-                sizeDelta: new Vector2(430f, 18f));
-
+            SetRect(title.gameObject, anchorMin: new Vector2(0f, 1f), anchorMax: new Vector2(0f, 1f),
+                anchoredPos: new Vector2(91f, -22f), sizeDelta: new Vector2(158f, 24f));
             var close = CreateButton("Close", panel.transform, "X", Secondary, () => SetVisible(false));
-            SetRect(close,
-                anchorMin: new Vector2(1f, 1f),
-                anchorMax: new Vector2(1f, 1f),
-                anchoredPos: new Vector2(-18f, -18f),
-                sizeDelta: new Vector2(32f, 26f));
+            SetRect(close, anchorMin: new Vector2(1f, 1f), anchorMax: new Vector2(1f, 1f),
+                anchoredPos: new Vector2(-21f, -21f), sizeDelta: new Vector2(26f, 26f));
 
-            CreateChoiceRow(panel.transform, "Grid size", "How many fish squares appear on each side.", 152f,
+            CreateChoiceRow(panel.transform, "Grid size", -65f,
                 () => GridSizes[_sizeIndex] + " x " + GridSizes[_sizeIndex], OpenGridMenu);
-            CreateChoiceRow(panel.transform, "Card scale", "Choose compact, standard, or large.", 94f,
-                ScaleLabel, OpenScaleMenu);
-            CreateChoiceRow(panel.transform, "Fish pool", "Global uses all local fish; Map uses one catalog map.", 36f,
-                ScopeLabel, OpenScopeMenu);
-            CreateChoiceRow(panel.transform, "Map", "Choose a map from your local FisherHUB cache.", -22f,
-                MapLabel, OpenMapMenu);
+            CreateChoiceRow(panel.transform, "Card scale", -109f, ScaleLabel, OpenScaleMenu);
+            CreateChoiceRow(panel.transform, "Fish pool", -153f, ScopeLabel, OpenScopeMenu);
+            CreateChoiceRow(panel.transform, "Map", -197f, MapLabel, OpenMapMenu);
 
-            var note = NewUI("DataNote", panel.transform);
-            AddImage(note, new Color(0.10f, 0.13f, 0.17f, 1f), false);
-            SetRect(note,
-                anchorMin: new Vector2(0.5f, 0.5f),
-                anchorMax: new Vector2(0.5f, 0.5f),
-                anchoredPos: new Vector2(0f, -105f),
-                sizeDelta: new Vector2(442f, 64f));
+            var note = NewText("Note", panel.transform, "Map count: catalog fish / required.\nSmall pools fall back to Global.",
+                10, TextMuted, TextAnchor.MiddleLeft);
+            SetRect(note.gameObject, anchorMin: new Vector2(0.5f, 1f), anchorMax: new Vector2(0.5f, 1f),
+                anchoredPos: new Vector2(0f, -238f), sizeDelta: new Vector2(270f, 32f));
 
-            var noteText = NewText("Text", note.transform,
-                "Fish names and thumbnails come from your installed game. Map pools use only the local FisherHUB catalog cache; nothing is uploaded or downloaded by FH Bingo.",
-                11, TextMuted, TextAnchor.MiddleCenter);
-            noteText.horizontalOverflow = HorizontalWrapMode.Wrap;
-            noteText.verticalOverflow = VerticalWrapMode.Overflow;
-            SetRect(noteText.gameObject,
-                anchorMin: Vector2.zero,
-                anchorMax: Vector2.one,
-                offsetMin: new Vector2(12f, 6f),
-                offsetMax: new Vector2(-12f, -6f));
-
-            var buttons = NewUI("Buttons", panel.transform);
-            var layout = EnsureComponent<HorizontalLayoutGroup>(buttons);
-            layout.childAlignment = TextAnchor.MiddleCenter;
-            layout.childForceExpandWidth = true;
-            layout.childForceExpandHeight = true;
-            layout.spacing = 8f;
-            SetRect(buttons,
-                anchorMin: new Vector2(0.5f, 0.5f),
-                anchorMax: new Vector2(0.5f, 0.5f),
-                anchoredPos: new Vector2(0f, -183f),
-                sizeDelta: new Vector2(442f, 36f));
-
-            var reset = CreateButton("Reset", buttons.transform, "RESET", Secondary, ResetAppearance);
-            EnsureComponent<LayoutElement>(reset).flexibleWidth = 1f;
-            var cancel = CreateButton("Cancel", buttons.transform, "CANCEL", Secondary, () => SetVisible(false));
-            EnsureComponent<LayoutElement>(cancel).flexibleWidth = 1f;
-            var save = CreateButton("Save", buttons.transform, "SAVE", Primary, Save);
-            EnsureComponent<LayoutElement>(save).flexibleWidth = 1f;
-
-            var hint = NewText("Hint", panel.transform, "Tip: use F1 any time to close the card or this window.", 11, TextMuted, TextAnchor.MiddleCenter);
-            SetRect(hint.gameObject,
-                anchorMin: new Vector2(0.5f, 0.5f),
-                anchorMax: new Vector2(0.5f, 0.5f),
-                anchoredPos: new Vector2(0f, -220f),
-                sizeDelta: new Vector2(442f, 18f));
+            var reset = CreateButton("Reset", panel.transform, "RESET", Secondary, ResetAppearance);
+            SetRect(reset, anchorMin: new Vector2(0.5f, 0f), anchorMax: new Vector2(0.5f, 0f),
+                anchoredPos: new Vector2(-92f, 23f), sizeDelta: new Vector2(84f, 30f));
+            var cancel = CreateButton("Cancel", panel.transform, "CANCEL", Secondary, () => SetVisible(false));
+            SetRect(cancel, anchorMin: new Vector2(0.5f, 0f), anchorMax: new Vector2(0.5f, 0f),
+                anchoredPos: new Vector2(0f, 23f), sizeDelta: new Vector2(84f, 30f));
+            var save = CreateButton("Save", panel.transform, "SAVE", Primary, Save);
+            SetRect(save, anchorMin: new Vector2(0.5f, 0f), anchorMax: new Vector2(0.5f, 0f),
+                anchoredPos: new Vector2(92f, 23f), sizeDelta: new Vector2(84f, 30f));
 
             CreateSelectionMenu();
         }
 
         private void CreateSelectionMenu()
         {
-            // A full-screen click catcher closes the menu when clicking outside it.
-            // All choices use the same manually dispatched clicks as the existing UI.
-            _menuOverlay = CreateButton("MenuOverlay", _root.transform, "", new Color(0f, 0f, 0f, 0.5f), CloseMenu);
+            // The choices replace only the popup contents, never the whole screen.
+            _menuOverlay = NewUI("SelectionMenu", _popup.transform);
+            AddImage(_menuOverlay, Panel, true);
             SetRect(_menuOverlay, anchorMin: Vector2.zero, anchorMax: Vector2.one,
-                offsetMin: Vector2.zero, offsetMax: Vector2.zero);
-
-            var panel = NewUI("SelectionMenu", _menuOverlay.transform);
-            AddImage(panel, Panel, true);
-            SetRect(panel, anchorMin: new Vector2(0.5f, 0.5f), anchorMax: new Vector2(0.5f, 0.5f),
-                anchoredPos: Vector2.zero, sizeDelta: new Vector2(450f, 362f));
-            _menuTitle = NewText("Title", panel.transform, "", 13, Color.white, TextAnchor.MiddleCenter);
-            SetRect(_menuTitle.gameObject, anchorMin: new Vector2(0.5f, 1f), anchorMax: new Vector2(0.5f, 1f),
-                anchoredPos: new Vector2(0f, -20f), sizeDelta: new Vector2(420f, 24f));
+                offsetMin: new Vector2(1f, 1f), offsetMax: new Vector2(-1f, -1f));
+            _menuTitle = NewText("Title", _menuOverlay.transform, "", 12, Color.white, TextAnchor.MiddleLeft);
+            _menuTitle.resizeTextForBestFit = true;
+            _menuTitle.resizeTextMinSize = 8;
+            _menuTitle.resizeTextMaxSize = 12;
+            SetRect(_menuTitle.gameObject, anchorMin: new Vector2(0f, 1f), anchorMax: new Vector2(0f, 1f),
+                anchoredPos: new Vector2(112f, -20f), sizeDelta: new Vector2(200f, 24f));
+            var back = CreateButton("Back", _menuOverlay.transform, "X", Secondary, CloseMenu);
+            SetRect(back, anchorMin: new Vector2(1f, 1f), anchorMax: new Vector2(1f, 1f),
+                anchoredPos: new Vector2(-20f, -20f), sizeDelta: new Vector2(26f, 26f));
 
             for (int i = 0; i < MenuPageSize; i++)
             {
                 int row = i;
-                var option = CreateButton("Option" + i, panel.transform, "", Secondary, () => SelectMenuOption(row));
+                var option = CreateButton("Option" + i, _menuOverlay.transform, "", Secondary, () => SelectMenuOption(row));
                 SetRect(option, anchorMin: new Vector2(0.5f, 1f), anchorMax: new Vector2(0.5f, 1f),
-                    anchoredPos: new Vector2(0f, -52f - i * 36f), sizeDelta: new Vector2(420f, 32f));
+                    anchoredPos: new Vector2(0f, -54f - i * 30f), sizeDelta: new Vector2(270f, 27f));
                 var text = option.GetComponentInChildren<Text>(true);
                 text.resizeTextForBestFit = true;
                 text.resizeTextMinSize = 8;
@@ -466,59 +436,31 @@ namespace FH_Bingo
                 _menuButtons.Add(option);
                 _menuButtonLabels.Add(text);
             }
-
-            var previous = CreateButton("PreviousPage", panel.transform, "<", Primary, () => ChangeMenuPage(-1));
+            var previous = CreateButton("PreviousPage", _menuOverlay.transform, "<", Primary, () => ChangeMenuPage(-1));
             SetRect(previous, anchorMin: new Vector2(0.5f, 0f), anchorMax: new Vector2(0.5f, 0f),
-                anchoredPos: new Vector2(-180f, 25f), sizeDelta: new Vector2(50f, 32f));
-            var next = CreateButton("NextPage", panel.transform, ">", Primary, () => ChangeMenuPage(1));
+                anchoredPos: new Vector2(-113f, 18f), sizeDelta: new Vector2(44f, 28f));
+            var next = CreateButton("NextPage", _menuOverlay.transform, ">", Primary, () => ChangeMenuPage(1));
             SetRect(next, anchorMin: new Vector2(0.5f, 0f), anchorMax: new Vector2(0.5f, 0f),
-                anchoredPos: new Vector2(180f, 25f), sizeDelta: new Vector2(50f, 32f));
-            _menuPageLabel = NewText("Page", panel.transform, "", 10, TextMuted, TextAnchor.MiddleCenter);
+                anchoredPos: new Vector2(113f, 18f), sizeDelta: new Vector2(44f, 28f));
+            _menuPageLabel = NewText("Page", _menuOverlay.transform, "", 9, TextMuted, TextAnchor.MiddleCenter);
             SetRect(_menuPageLabel.gameObject, anchorMin: new Vector2(0.5f, 0f), anchorMax: new Vector2(0.5f, 0f),
-                anchoredPos: new Vector2(0f, 25f), sizeDelta: new Vector2(300f, 24f));
+                anchoredPos: new Vector2(0f, 18f), sizeDelta: new Vector2(176f, 20f));
             _menuOverlay.SetActive(false);
         }
 
-        private void CreateChoiceRow(Transform parent, string label, string description, float y, Func<string> value, Action onClick)
+        private void CreateChoiceRow(Transform parent, string label, float y, Func<string> value, Action onClick)
         {
             var row = NewUI(label.Replace(" ", "") + "Row", parent);
             AddImage(row, Row, false);
-            SetRect(row,
-                anchorMin: new Vector2(0.5f, 0.5f),
-                anchorMax: new Vector2(0.5f, 0.5f),
-                anchoredPos: new Vector2(0f, y),
-                sizeDelta: new Vector2(442f, 50f));
-
-            // These controls are edge-anchored, so their pivots must be on the
-            // matching edge too. Unity defaults RectTransforms to a centre pivot,
-            // which would otherwise push text and the choice button outside row.
-            var labelText = NewText("Label", row.transform, label, 14, Color.white, TextAnchor.MiddleLeft);
+            SetRect(row, anchorMin: new Vector2(0.5f, 1f), anchorMax: new Vector2(0.5f, 1f),
+                anchoredPos: new Vector2(0f, y), sizeDelta: new Vector2(270f, 38f));
+            var labelText = NewText("Label", row.transform, label, 12, Color.white, TextAnchor.MiddleLeft);
             labelText.fontStyle = FontStyle.Bold;
-            labelText.rectTransform.pivot = new Vector2(0f, 1f);
-            SetRect(labelText.gameObject,
-                anchorMin: new Vector2(0f, 1f),
-                anchorMax: new Vector2(0f, 1f),
-                anchoredPos: new Vector2(14f, -7f),
-                sizeDelta: new Vector2(250f, 20f));
-
-            var descriptionText = NewText("Description", row.transform, description, 10, TextMuted, TextAnchor.MiddleLeft);
-            descriptionText.rectTransform.pivot = new Vector2(0f, 0f);
-            SetRect(descriptionText.gameObject,
-                anchorMin: new Vector2(0f, 0f),
-                anchorMax: new Vector2(0f, 0f),
-                anchoredPos: new Vector2(14f, 5f),
-                sizeDelta: new Vector2(250f, 18f));
-
+            SetRect(labelText.gameObject, anchorMin: new Vector2(0f, 0.5f), anchorMax: new Vector2(0f, 0.5f),
+                anchoredPos: new Vector2(57f, 0f), sizeDelta: new Vector2(100f, 24f));
             var choice = CreateButton("Choice", row.transform, value() + "  v", Primary, onClick);
-            choice.GetComponent<RectTransform>().pivot = new Vector2(1f, 0.5f);
-            SetRect(choice,
-                anchorMin: new Vector2(1f, 0.5f),
-                anchorMax: new Vector2(1f, 0.5f),
-                anchoredPos: new Vector2(-12f, 0f),
-                sizeDelta: new Vector2(142f, 32f));
-
-            // The settings canvas is built while its root is inactive, so ask
-            // Unity to search inactive children as well.
+            SetRect(choice, anchorMin: new Vector2(1f, 0.5f), anchorMax: new Vector2(1f, 0.5f),
+                anchoredPos: new Vector2(-74f, 0f), sizeDelta: new Vector2(136f, 30f));
             var choiceText = choice.GetComponentInChildren<Text>(true);
             if (choiceText != null)
             {
@@ -526,10 +468,7 @@ namespace FH_Bingo
                 choiceText.resizeTextMinSize = 8;
                 choiceText.resizeTextMaxSize = 11;
             }
-            _refreshLabels.Add(() =>
-            {
-                if (choiceText != null) choiceText.text = value() + "  v";
-            });
+            _refreshLabels.Add(() => { if (choiceText != null) choiceText.text = value() + "  v"; });
         }
 
         private string ScaleLabel()
