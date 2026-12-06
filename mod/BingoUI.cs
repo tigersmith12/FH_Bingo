@@ -54,6 +54,7 @@ namespace FH_Bingo
         private bool _useLatin;
         private bool _hideImages;
         private float _cardScale = 1.0f;
+        private string _poolLabel = string.Empty;
 
         private int _renderedSize = -1;
         private float _renderedScale = -1f;
@@ -131,6 +132,16 @@ namespace FH_Bingo
             _hideImages = hideImages;
             _cardScale = Mathf.Clamp(cardScale, 0.75f, 1.25f);
             if (_created && _card != null) UpdateCard(_card);
+        }
+
+        /// <summary>
+        /// Briefly identifies whether the current card came from the global
+        /// pool or a selected local-map pool.
+        /// </summary>
+        public void SetPoolLabel(string poolLabel)
+        {
+            _poolLabel = poolLabel ?? string.Empty;
+            if (_created && _card != null) RefreshCardVisuals();
         }
 
         public void ToggleVisible()
@@ -409,6 +420,9 @@ namespace FH_Bingo
         private void CreateFooter(Transform panel, LayoutMetrics metrics)
         {
             _statusLabel = NewText("Status", panel, "", 11, MutedText, TextAnchor.MiddleCenter);
+            _statusLabel.resizeTextForBestFit = true;
+            _statusLabel.resizeTextMinSize = 8;
+            _statusLabel.resizeTextMaxSize = 11;
             SetRect(_statusLabel.gameObject,
                 anchorMin: new Vector2(0.5f, 1f),
                 anchorMax: new Vector2(0.5f, 1f),
@@ -516,9 +530,10 @@ namespace FH_Bingo
 
             if (_statusLabel != null)
             {
+                string poolPrefix = string.IsNullOrWhiteSpace(_poolLabel) ? string.Empty : _poolLabel + "  |  ";
                 _statusLabel.text = lines.Count > 0
-                    ? "BINGO! " + lines.Count + " completed " + (lines.Count == 1 ? "line" : "lines")
-                    : "Click a fish after you catch it. F1 closes the card.";
+                    ? poolPrefix + "BINGO! " + lines.Count + " completed " + (lines.Count == 1 ? "line" : "lines")
+                    : poolPrefix + "Click a fish after you catch it. F1 closes the card.";
             }
 
             if (_clearButtonBackground != null)

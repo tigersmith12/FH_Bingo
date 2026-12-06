@@ -21,7 +21,10 @@ namespace FH_Bingo
         private SettingsUI _settingsUI;
         private BingoCard _card;
         private List<FishAsset> _fishAssets = new List<FishAsset>();
+        private MapCatalog _mapCatalog;
         private ModSettings _settings = new ModSettings();
+        private bool _usingFallbackFishAssets;
+        private string _activePoolLabel = "GLOBAL";
         private bool _uiCreated = false;
 
         public override void OnInitializeMelon()
@@ -42,13 +45,15 @@ namespace FH_Bingo
                 // The fallback keeps the overlay usable if a game update moves
                 // or temporarily removes those assets.
                 _fishAssets = LoadFishAssets();
+                _mapCatalog = LoadMapCatalog();
 
-                // Generate the card (deterministic seed)
-                _card = CardGenerator.GenerateCard(_settings.Size, _fishAssets, 12345);
+                // Generate the card from the selected scope (deterministic seed).
+                _card = GenerateCardForCurrentSettings();
 
                 // Create UI instances (lazy — CreateRoot NOT called yet)
                 _ui = new BingoUI();
                 _ui.SetCard(_card);
+                _ui.SetPoolLabel(_activePoolLabel);
                 _ui.SetCellClickHandler(OnCellClicked);
                 _ui.SetClearMarksHandler(OnClearMarksClicked);
                 _ui.SetSettings(_settings.PreferLatin, _settings.HideImages, _settings.CardScale);
@@ -151,8 +156,19 @@ namespace FH_Bingo
         }
 
         /// <summary>
-        /// Applies visual settings without losing progress. A grid-size change
-        /// requires a fresh card because it has a different cell count.
+        /// Exposes the maps that could be matched from the player's local
+        /// FisherHUB cache. SettingsUI only reads this list.
+        /// </summary>
+        public IList<MapCatalogEntry> GetAvailableMaps()
+        {
+            return _mapCatalog != null ? _mapCatalog.Maps : new List<MapCatalogEntry>();
+        }
+
+        public bool HasMapCatalog => _mapCatalog != null && _mapCatalog.Maps.Count > 0;
+
+        /// <summary>
+        /// Applies visual settings without losing progress. A grid-size or pool
+        /// change requires a fresh card because its available fish change.
         /// </summary>
         public void ApplySettings(bool regenerateCard)
         {
@@ -161,9 +177,10 @@ namespace FH_Bingo
             _ui.SetSettings(_settings.PreferLatin, _settings.HideImages, _settings.CardScale);
             if (!regenerateCard) return;
 
-            _card = CardGenerator.GenerateCard(_settings.Size, _fishAssets, 12345);
+            _card = GenerateCardForCurrentSettings();
             _ui.UpdateCard(_card);
-            MelonLogger.Msg("[FH Bingo] New " + _settings.Size + "×" + _settings.Size + " card generated.");
+            _ui.SetPoolLabel(_activePoolLabel);
+            MelonLogger.Msg("[FH Bingo] New " + _settings.Size + "×" + _settings.Size + " card generated from " + _activePoolLabel + ".");
         }
 
         /// <summary>
@@ -287,19 +304,104 @@ namespace FH_Bingo
         /// any names or art with this mod. A small fallback list protects the
         /// card from a missing or changed local game installation.
         /// </summary>
-        private static List<FishAsset> LoadFishAssets()
+        private List<FishAsset> LoadFishAssets()
         {
             var assets = GameFishAssets.LoadFromStreamingAssets(Application.streamingAssetsPath, string.Empty, out string status);
             if (assets.Count > 0) WriteFishAssetReport(assets);
 
             if (assets.Count >= GameFishAssets.MinimumFishForLargestCard)
             {
+                _usingFallbackFishAssets = false;
                 MelonLogger.Msg("[FH Bingo] " + status);
                 return assets;
             }
 
+            _usingFallbackFishAssets = true;
             MelonLogger.Msg("[FH Bingo] " + status + " Using fallback fish names.");
             return GameFishAssets.CreateFallback(50);
+        }
+
+        private static MapCatalog LoadMapCatalog()
+        {
+            var catalog = LocalMapCatalog.LoadLatest(out string status);
+            MelonLogger.Msg("[FH Bingo] " + status);
+            if (catalog == null) return null;
+
+            var mapNames = GameFishAssets.LoadMapNamesFromStreamingAssets(
+                Application.streamingAssetsPath,
+                string.Empty,
+                out string mapNameStatus);
+            int appliedNames = catalog.ApplyLocalizedNames(mapNames);
+            MelonLogger.Msg("[FH Bingo] " + mapNameStatus + " Applied " + appliedNames + " local map names to the catalog.");
+            return catalog;
+        }
+
+        private BingoCard GenerateCardForCurrentSettings()
+        {
+            var pool = ResolveFishPool();
+            MelonLogger.Msg("[FH Bingo] Card pool: " + _activePoolLabel + ".");
+            return CardGenerator.GenerateCard(_settings.Size, pool, 12345);
+        }
+
+        private List<FishAsset> ResolveFishPool()
+        {
+            if (_usingFallbackFishAssets)
+            {
+                _activePoolLabel = "GLOBAL FALLBACK";
+                return _fishAssets;
+            }
+
+            if (_settings.ScopeKind != CardScope.Map)
+            {
+                _activePoolLabel = "GLOBAL · " + _fishAssets.Count + " fish";
+                return _fishAssets;
+            }
+
+            if (_mapCatalog == null)
+            {
+                _activePoolLabel = "GLOBAL FALLBACK · MAP CATALOG UNAVAILABLE";
+                MelonLogger.Msg("[FH Bingo] Map mode was selected, but no usable local catalog is available. Using the global pool.");
+                return _fishAssets;
+            }
+
+            var map = _mapCatalog.FindMap(_settings.MapId);
+            if (map == null)
+            {
+                _activePoolLabel = "GLOBAL FALLBACK · MAP NOT FOUND";
+                MelonLogger.Msg("[FH Bingo] Saved map id " + _settings.MapId + " was not found in the local catalog. Using the global pool.");
+                return _fishAssets;
+            }
+
+            var assetsByGameId = new Dictionary<int, FishAsset>();
+            foreach (var asset in _fishAssets)
+            {
+                if (!assetsByGameId.ContainsKey(asset.GameId)) assetsByGameId.Add(asset.GameId, asset);
+            }
+
+            var mapPool = new List<FishAsset>();
+            foreach (int gameFishId in map.GameFishIds)
+            {
+                if (assetsByGameId.TryGetValue(gameFishId, out FishAsset asset)) mapPool.Add(asset);
+            }
+
+            int needed = RequiredFishForCard(_settings.Size);
+            if (mapPool.Count < needed)
+            {
+                _activePoolLabel = "GLOBAL FALLBACK · " + map.Name + " " + mapPool.Count + "/" + needed;
+                MelonLogger.Msg("[FH Bingo] Map \"" + map.Name + "\" resolved " + mapPool.Count + " local fish, but " + needed +
+                    " are required for a " + _settings.Size + "×" + _settings.Size + " card. Using the global pool.");
+                return _fishAssets;
+            }
+
+            _activePoolLabel = "MAP · " + map.Name + " · " + mapPool.Count + " fish";
+            MelonLogger.Msg("[FH Bingo] Map \"" + map.Name + "\" resolved " + mapPool.Count + " local fish for this card.");
+            return mapPool;
+        }
+
+        private static int RequiredFishForCard(int size)
+        {
+            int total = size * size;
+            return size % 2 == 1 ? total - 1 : total;
         }
 
         private static void WriteFishAssetReport(List<FishAsset> assets)

@@ -7,9 +7,9 @@ using UnityEngine.UI;
 namespace FH_Bingo
 {
     /// <summary>
-    /// Compact in-game settings dialog. It exposes only settings that currently
-    /// affect the overlay, instead of presenting unfinished data-source options
-    /// as if they already worked.
+    /// Compact in-game settings dialog. It includes global and locally cached
+    /// map pools, while keeping the card usable if the optional catalog is not
+    /// installed or cannot be read.
     /// </summary>
     public class SettingsUI
     {
@@ -26,6 +26,8 @@ namespace FH_Bingo
 
         private int _sizeIndex;
         private int _scaleIndex;
+        private CardScope _scopeKind;
+        private int _mapIndex;
         private readonly List<(GameObject go, Action onClick)> _clickables = new();
         private readonly List<Action> _refreshLabels = new();
 
@@ -135,12 +137,37 @@ namespace FH_Bingo
             _sizeIndex = Array.IndexOf(GridSizes, _settings.Size);
             if (_sizeIndex < 0) _sizeIndex = Array.IndexOf(GridSizes, 5);
             _scaleIndex = ClosestScaleIndex(_settings.CardScale);
+            _scopeKind = _settings.ScopeKind;
+
+            var maps = _mod.GetAvailableMaps();
+            _mapIndex = 0;
+            for (int i = 0; i < maps.Count; i++)
+            {
+                if (maps[i].SiteMapId == _settings.MapId)
+                {
+                    _mapIndex = i;
+                    break;
+                }
+            }
+
+            if (maps.Count == 0) _scopeKind = CardScope.Global;
         }
 
         private void SyncToSettings()
         {
             _settings.Size = GridSizes[Mathf.Clamp(_sizeIndex, 0, GridSizes.Length - 1)];
             _settings.CardScale = CardScales[Mathf.Clamp(_scaleIndex, 0, CardScales.Length - 1)];
+
+            var maps = _mod.GetAvailableMaps();
+            if (maps.Count == 0)
+            {
+                _settings.ScopeKind = CardScope.Global;
+                return;
+            }
+
+            _settings.ScopeKind = _scopeKind;
+            _mapIndex = Mathf.Clamp(_mapIndex, 0, maps.Count - 1);
+            _settings.MapId = maps[_mapIndex].SiteMapId;
         }
 
         private static int ClosestScaleIndex(float scale)
@@ -171,6 +198,23 @@ namespace FH_Bingo
             RefreshControls();
         }
 
+        private void CycleScope()
+        {
+            if (!_mod.HasMapCatalog) return;
+            _scopeKind = _scopeKind == CardScope.Map ? CardScope.Global : CardScope.Map;
+            RefreshControls();
+        }
+
+        private void CycleMap()
+        {
+            var maps = _mod.GetAvailableMaps();
+            if (maps.Count == 0) return;
+
+            _mapIndex = (_mapIndex + 1) % maps.Count;
+            _scopeKind = CardScope.Map;
+            RefreshControls();
+        }
+
         private void ResetAppearance()
         {
             _sizeIndex = Array.IndexOf(GridSizes, 5);
@@ -181,12 +225,15 @@ namespace FH_Bingo
         private void Save()
         {
             int oldSize = _settings.Size;
+            CardScope oldScope = _settings.ScopeKind;
+            int oldMapId = _settings.MapId;
             SyncToSettings();
             _mod.SaveSettings();
 
             // Changing only visual scale must not wipe progress. A changed grid
-            // size needs a fresh card because its number of cells changed.
-            _mod.ApplySettings(oldSize != _settings.Size);
+            // size or fish pool needs a fresh card.
+            bool poolChanged = oldScope != _settings.ScopeKind || oldMapId != _settings.MapId;
+            _mod.ApplySettings(oldSize != _settings.Size || poolChanged);
             SetVisible(false);
         }
 
@@ -229,7 +276,7 @@ namespace FH_Bingo
                 anchorMin: new Vector2(0.5f, 0.5f),
                 anchorMax: new Vector2(0.5f, 0.5f),
                 anchoredPos: Vector2.zero,
-                sizeDelta: new Vector2(506f, 426f));
+                sizeDelta: new Vector2(506f, 576f));
 
             var panel = NewUI("Panel", _root.transform);
             AddImage(panel, Panel, false);
@@ -237,7 +284,7 @@ namespace FH_Bingo
                 anchorMin: new Vector2(0.5f, 0.5f),
                 anchorMax: new Vector2(0.5f, 0.5f),
                 anchoredPos: Vector2.zero,
-                sizeDelta: new Vector2(500f, 420f));
+                sizeDelta: new Vector2(500f, 570f));
 
             var title = NewText("Title", panel.transform, "CARD SETTINGS", 21, new Color(1f, 0.88f, 0.52f, 1f), TextAnchor.MiddleCenter);
             title.fontStyle = FontStyle.Bold;
@@ -247,7 +294,7 @@ namespace FH_Bingo
                 anchoredPos: new Vector2(0f, -30f),
                 sizeDelta: new Vector2(340f, 28f));
 
-            var subtitle = NewText("Subtitle", panel.transform, "Choose a size and a comfortable on-screen scale.", 12, TextMuted, TextAnchor.MiddleCenter);
+            var subtitle = NewText("Subtitle", panel.transform, "Choose card size, display scale, and your fish pool.", 12, TextMuted, TextAnchor.MiddleCenter);
             SetRect(subtitle.gameObject,
                 anchorMin: new Vector2(0.5f, 1f),
                 anchorMax: new Vector2(0.5f, 1f),
@@ -261,21 +308,25 @@ namespace FH_Bingo
                 anchoredPos: new Vector2(-18f, -18f),
                 sizeDelta: new Vector2(32f, 26f));
 
-            CreateChoiceRow(panel.transform, "Grid size", "How many fish squares appear on each side.", 76f,
+            CreateChoiceRow(panel.transform, "Grid size", "How many fish squares appear on each side.", 152f,
                 () => GridSizes[_sizeIndex] + " x " + GridSizes[_sizeIndex], CycleGridSize);
-            CreateChoiceRow(panel.transform, "Card scale", "Cycles between compact, standard, and large.", 18f,
+            CreateChoiceRow(panel.transform, "Card scale", "Cycles between compact, standard, and large.", 94f,
                 ScaleLabel, CycleCardScale);
+            CreateChoiceRow(panel.transform, "Fish pool", "Global uses all local fish; Map uses one catalog map.", 36f,
+                ScopeLabel, CycleScope);
+            CreateChoiceRow(panel.transform, "Map", "Cycles maps from your local FisherHUB catalog cache.", -22f,
+                MapLabel, CycleMap);
 
             var note = NewUI("DataNote", panel.transform);
             AddImage(note, new Color(0.10f, 0.13f, 0.17f, 1f), false);
             SetRect(note,
                 anchorMin: new Vector2(0.5f, 0.5f),
                 anchorMax: new Vector2(0.5f, 0.5f),
-                anchoredPos: new Vector2(0f, -68f),
-                sizeDelta: new Vector2(442f, 62f));
+                anchoredPos: new Vector2(0f, -105f),
+                sizeDelta: new Vector2(442f, 64f));
 
             var noteText = NewText("Text", note.transform,
-                "Fish names and thumbnails are read directly from your installed game files. Nothing is uploaded or copied into FH Bingo.",
+                "Fish names and thumbnails come from your installed game. Map pools use only the local FisherHUB catalog cache; nothing is uploaded or downloaded by FH Bingo.",
                 11, TextMuted, TextAnchor.MiddleCenter);
             noteText.horizontalOverflow = HorizontalWrapMode.Wrap;
             noteText.verticalOverflow = VerticalWrapMode.Overflow;
@@ -294,7 +345,7 @@ namespace FH_Bingo
             SetRect(buttons,
                 anchorMin: new Vector2(0.5f, 0.5f),
                 anchorMax: new Vector2(0.5f, 0.5f),
-                anchoredPos: new Vector2(0f, -143f),
+                anchoredPos: new Vector2(0f, -183f),
                 sizeDelta: new Vector2(442f, 36f));
 
             var reset = CreateButton("Reset", buttons.transform, "RESET", Secondary, ResetAppearance);
@@ -308,7 +359,7 @@ namespace FH_Bingo
             SetRect(hint.gameObject,
                 anchorMin: new Vector2(0.5f, 0.5f),
                 anchorMax: new Vector2(0.5f, 0.5f),
-                anchoredPos: new Vector2(0f, -177f),
+                anchoredPos: new Vector2(0f, -220f),
                 sizeDelta: new Vector2(442f, 18f));
         }
 
@@ -353,6 +404,12 @@ namespace FH_Bingo
             // The settings canvas is built while its root is inactive, so ask
             // Unity to search inactive children as well.
             var choiceText = choice.GetComponentInChildren<Text>(true);
+            if (choiceText != null)
+            {
+                choiceText.resizeTextForBestFit = true;
+                choiceText.resizeTextMinSize = 8;
+                choiceText.resizeTextMaxSize = 11;
+            }
             _refreshLabels.Add(() =>
             {
                 if (choiceText != null) choiceText.text = value();
@@ -367,6 +424,27 @@ namespace FH_Bingo
                 case 2: return "120%  LARGE";
                 default: return "100%  STANDARD";
             }
+        }
+
+        private string ScopeLabel()
+        {
+            if (!_mod.HasMapCatalog) return "GLOBAL ONLY";
+            return _scopeKind == CardScope.Map ? "MAP" : "GLOBAL";
+        }
+
+        private string MapLabel()
+        {
+            var maps = _mod.GetAvailableMaps();
+            if (maps.Count == 0) return "NO LOCAL CATALOG";
+
+            _mapIndex = Mathf.Clamp(_mapIndex, 0, maps.Count - 1);
+            var map = maps[_mapIndex];
+            string name = map.Name;
+            if (name.Length > 18) name = name.Substring(0, 17) + "…";
+
+            int size = GridSizes[Mathf.Clamp(_sizeIndex, 0, GridSizes.Length - 1)];
+            int needed = size % 2 == 1 ? size * size - 1 : size * size;
+            return name + " " + map.GameFishIds.Count + "/" + needed;
         }
 
         // ------------------------------------------------------------------

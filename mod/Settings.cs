@@ -43,9 +43,10 @@ namespace FH_Bingo
     }
 
     /// <summary>
-    /// Tiny hand-rolled JSON encoder/decoder for flat
-    /// Dictionary<string, object> settings (string / int / double / bool).
-    /// Avoids any external JSON dependency.
+    /// Tiny hand-rolled JSON encoder/decoder. Settings use a flat dictionary,
+    /// while the optional local map catalog also needs nested arrays/objects.
+    /// Keeping this dependency-free avoids shipping another JSON library with
+    /// the MelonLoader mod.
     /// </summary>
     public static class MiniJson
     {
@@ -120,6 +121,7 @@ namespace FH_Bingo
                 if (_i >= _s.Length) return null;
                 char c = _s[_i];
                 if (c == '{') return ReadObject();
+                if (c == '[') return ReadArray();
                 if (c == '"') return ReadString();
                 if (c == 't') return ReadTrue();
                 if (c == 'f') return ReadFalse();
@@ -147,6 +149,32 @@ namespace FH_Bingo
                     break;
                 }
                 return dict;
+            }
+
+            private List<object> ReadArray()
+            {
+                var values = new List<object>();
+                _i++; // '['
+                SkipWhitespace();
+                if (_i < _s.Length && _s[_i] == ']') { _i++; return values; }
+
+                while (true)
+                {
+                    values.Add(ReadValue());
+                    SkipWhitespace();
+                    if (_i < _s.Length && _s[_i] == ',')
+                    {
+                        _i++;
+                        continue;
+                    }
+                    if (_i < _s.Length && _s[_i] == ']')
+                    {
+                        _i++;
+                        break;
+                    }
+                    throw new FormatException("Expected ',' or ']' in JSON array.");
+                }
+                return values;
             }
 
             private string ReadString()

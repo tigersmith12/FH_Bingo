@@ -169,6 +169,95 @@ namespace FH_Bingo
         }
 
         /// <summary>
+        /// Reads local map names from Localization/&lt;language&gt;/maps.txt. Map
+        /// names are optional for bingo generation, but make the manual map
+        /// selector understandable in the player's game language.
+        /// </summary>
+        public static Dictionary<int, string> LoadMapNamesFromStreamingAssets(
+            string streamingAssetsPath,
+            string requestedLanguage,
+            out string status)
+        {
+            status = string.Empty;
+            if (string.IsNullOrWhiteSpace(streamingAssetsPath) || !Directory.Exists(streamingAssetsPath))
+            {
+                status = "StreamingAssets folder was not available for map names.";
+                return new Dictionary<int, string>();
+            }
+
+            try
+            {
+                string localizationRoot = Path.Combine(streamingAssetsPath, "Localization");
+                string languageDirectory = FindLanguageDirectory(localizationRoot, requestedLanguage);
+                if (string.IsNullOrEmpty(languageDirectory))
+                {
+                    status = "No Localization language folder with fishLang.txt was found for map names.";
+                    return new Dictionary<int, string>();
+                }
+
+                string mapsPath = Path.Combine(languageDirectory, "maps.txt");
+                if (!File.Exists(mapsPath))
+                {
+                    status = "No maps.txt was found in " + Path.GetFileName(languageDirectory) + ".";
+                    return new Dictionary<int, string>();
+                }
+
+                var names = ParseMapLanguage(File.ReadAllText(mapsPath, new UTF8Encoding(false, false)));
+                status = "Loaded " + names.Count + " map names from " + Path.GetFileName(languageDirectory) + ".";
+                return names;
+            }
+            catch (Exception ex)
+            {
+                status = "Could not read local game map names: " + ex.Message;
+                return new Dictionary<int, string>();
+            }
+        }
+
+        /// <summary>
+        /// Parses `[MAP_NAMES]` entries in maps.txt: `<positive id>_Name`.
+        /// As with the fish localization parser, the last non-empty value wins.
+        /// </summary>
+        public static Dictionary<int, string> ParseMapLanguage(string text)
+        {
+            var result = new Dictionary<int, string>();
+            bool inMapNamesSection = false;
+            if (string.IsNullOrEmpty(text)) return result;
+
+            var lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+            foreach (var rawLine in lines)
+            {
+                string line = rawLine.Trim();
+                if (line.Length == 0 || line.StartsWith("//") || line.StartsWith(";") || line.StartsWith("#"))
+                    continue;
+
+                if (line.StartsWith("[") && line.EndsWith("]") && line.Length >= 3)
+                {
+                    string section = line.Substring(1, line.Length - 2).Trim();
+                    inMapNamesSection = string.Equals(section, "MAP_NAMES", StringComparison.OrdinalIgnoreCase);
+                    continue;
+                }
+                if (!inMapNamesSection) continue;
+
+                int equalsIndex = line.IndexOf('=');
+                if (equalsIndex <= 0) continue;
+
+                string key = line.Substring(0, equalsIndex).Trim();
+                string value = line.Substring(equalsIndex + 1).Trim();
+                if (value.Length == 0) continue;
+
+                int underscoreIndex = key.IndexOf('_');
+                if (underscoreIndex <= 0 || underscoreIndex >= key.Length - 1) continue;
+                if (!int.TryParse(key.Substring(0, underscoreIndex), NumberStyles.Integer, CultureInfo.InvariantCulture, out int gameMapId) || gameMapId <= 0)
+                    continue;
+
+                string suffix = key.Substring(underscoreIndex + 1);
+                if (string.Equals(suffix, "Name", StringComparison.OrdinalIgnoreCase))
+                    result[gameMapId] = value;
+            }
+            return result;
+        }
+
+        /// <summary>
         /// Writes a text-only audit of the local names and base-image files.
         /// It records paths and metadata only; no Fisher Online images are
         /// copied out of StreamingAssets.
