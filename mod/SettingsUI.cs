@@ -31,6 +31,8 @@ namespace FH_Bingo
 
         private int _sizeIndex;
         private int _scaleIndex;
+        private float _pendingScale;
+        private float _shownCardScale;
         private CardScope _scopeKind;
         private int _mapIndex;
         private InputField _seedInput;
@@ -133,15 +135,22 @@ namespace FH_Bingo
             float width = Screen.width > 0 ? Screen.width : 1280f;
             float height = Screen.height > 0 ? Screen.height : 720f;
             const float gap = 8f;
+            // Settings stay smaller than before and do not scale with the card.
+            // On small displays, scale down further to keep the whole popup visible.
+            float scale = Mathf.Min(0.85f, Mathf.Min((width - 8f) / PopupWidth, (height - 8f) / PopupHeight));
+            scale = Mathf.Max(0.1f, scale);
+            float popupWidth = PopupWidth * scale;
+            float popupHeight = PopupHeight * scale;
             float leftSpace = widget.xMin;
             float rightSpace = width - widget.xMax;
-            bool useLeft = leftSpace >= PopupWidth + gap || leftSpace >= rightSpace;
-            float left = useLeft ? widget.xMin - PopupWidth - gap : widget.xMax + gap;
-            left = Mathf.Clamp(left, 0f, Mathf.Max(0f, width - PopupWidth));
-            float bottom = Mathf.Clamp(widget.yMax - PopupHeight, 0f, Mathf.Max(0f, height - PopupHeight));
-            _popupBounds = new Rect(left, bottom, PopupWidth, PopupHeight);
+            bool useLeft = leftSpace >= popupWidth + gap || leftSpace >= rightSpace;
+            float left = useLeft ? widget.xMin - popupWidth - gap : widget.xMax + gap;
+            left = Mathf.Clamp(left, 0f, Mathf.Max(0f, width - popupWidth));
+            float bottom = Mathf.Clamp(widget.yMax - popupHeight, 0f, Mathf.Max(0f, height - popupHeight));
+            _popupBounds = new Rect(left, bottom, popupWidth, popupHeight);
+            _popup.GetComponent<RectTransform>().localScale = new Vector3(scale, scale, 1f);
             SetRect(_popup, anchorMin: Vector2.zero, anchorMax: Vector2.zero,
-                anchoredPos: new Vector2(left + PopupWidth / 2f, bottom + PopupHeight / 2f));
+                anchoredPos: new Vector2(left + popupWidth / 2f, bottom + popupHeight / 2f));
         }
 
         /// <summary>Dispatch a popup click without blocking the rest of the card.</summary>
@@ -199,6 +208,8 @@ namespace FH_Bingo
             _sizeIndex = Array.IndexOf(GridSizes, _settings.Size);
             if (_sizeIndex < 0) _sizeIndex = Array.IndexOf(GridSizes, 5);
             _scaleIndex = ClosestScaleIndex(_settings.CardScale);
+            _pendingScale = _settings.CardScale;
+            _shownCardScale = _settings.CardScale;
             _scopeKind = _settings.ScopeKind;
 
             var maps = _mod.GetAvailableMaps();
@@ -218,7 +229,7 @@ namespace FH_Bingo
         private void SyncToSettings()
         {
             _settings.Size = GridSizes[Mathf.Clamp(_sizeIndex, 0, GridSizes.Length - 1)];
-            _settings.CardScale = CardScales[Mathf.Clamp(_scaleIndex, 0, CardScales.Length - 1)];
+            _settings.CardScale = _pendingScale;
 
             var maps = _mod.GetAvailableMaps();
             if (maps.Count == 0)
@@ -258,7 +269,7 @@ namespace FH_Bingo
         private void OpenScaleMenu()
         {
             OpenMenu("CARD SCALE", new List<string> { "80%  COMPACT", "100%  STANDARD", "120%  LARGE" },
-                _scaleIndex, index => { _scaleIndex = index; });
+                _scaleIndex, index => { _scaleIndex = index; _pendingScale = CardScales[index]; });
         }
 
         private void OpenScopeMenu()
@@ -334,7 +345,21 @@ namespace FH_Bingo
         {
             _sizeIndex = Array.IndexOf(GridSizes, 5);
             _scaleIndex = Array.IndexOf(CardScales, 1.00f);
+            _pendingScale = 1.00f;
             RefreshControls();
+        }
+
+        /// <summary>Keep a custom dragged size unless a different size is pending in settings.</summary>
+        public void NotifyCardScale(float scale)
+        {
+            if (!_visible) return;
+            if (Mathf.Approximately(_pendingScale, _shownCardScale))
+            {
+                _pendingScale = scale;
+                _scaleIndex = ClosestScaleIndex(scale);
+                RefreshControls();
+            }
+            _shownCardScale = scale;
         }
 
         /// <summary>Refresh the field for a new card unless the user has a pending edit.</summary>
@@ -532,12 +557,11 @@ namespace FH_Bingo
 
         private string ScaleLabel()
         {
-            switch (_scaleIndex)
-            {
-                case 0: return "80%  COMPACT";
-                case 2: return "120%  LARGE";
-                default: return "100%  STANDARD";
-            }
+            int percent = Mathf.RoundToInt(_pendingScale * 100f);
+            if (Mathf.Approximately(_pendingScale, 0.8f)) return "80%  COMPACT";
+            if (Mathf.Approximately(_pendingScale, 1.0f)) return "100%  STANDARD";
+            if (Mathf.Approximately(_pendingScale, 1.2f)) return "120%  LARGE";
+            return percent + "%  CUSTOM";
         }
 
         private string ScopeLabel()

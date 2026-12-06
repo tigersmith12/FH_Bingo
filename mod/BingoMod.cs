@@ -63,6 +63,7 @@ namespace FH_Bingo
                 _ui.SetCellClickHandler(OnCellClicked);
                 _ui.SetClearMarksHandler(OnClearMarksClicked);
                 _ui.SetNewCardHandler(OnNewCardClicked);
+                _ui.SetScaleChangedHandler(OnCardScaleChanged);
                 _ui.SetSettings(_settings.PreferLatin, _settings.HideImages, _settings.CardScale);
 
                 _settingsUI = new SettingsUI(this, _settings);
@@ -179,6 +180,13 @@ namespace FH_Bingo
             _ui.SetPoolLabel(_activePoolLabel);
             if (_settingsUI != null) _settingsUI.NotifyCardSeed(_cardSeed);
             MelonLogger.Msg("[FH Bingo] New card generated from " + _activePoolLabel + ". Previous marks cleared.");
+        }
+
+        private void OnCardScaleChanged(float scale)
+        {
+            _settings.CardScale = scale;
+            SaveSettings();
+            if (_settingsUI != null) _settingsUI.NotifyCardScale(scale);
         }
 
         public uint CardSeed => _cardSeed;

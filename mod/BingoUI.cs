@@ -47,12 +47,17 @@ namespace FH_Bingo
         private Action _onClearMarksClick;
         private Action _onNewCardClick;
         private Action _onSettingsClick;
+        private Action<float> _onScaleChanged;
         private Vector2 _widgetOffset = Vector2.zero;
         private Vector2 _dragStartMouse;
         private Vector2 _dragStartOffset;
         private float _panelWidth;
         private float _panelHeight;
         private bool _dragging;
+        private bool _resizing;
+        private Vector2 _resizeStartMouse;
+        private float _resizeStartScale;
+        private float _resizeStartGridWidth;
 
         // Appearance settings. Localized names and local game thumbnails are
         // optional per-cell data, so these controls still work when a game
@@ -133,6 +138,8 @@ namespace FH_Bingo
 
         public void SetSettingsClickHandler(Action onSettingsClick) => _onSettingsClick = onSettingsClick;
 
+        public void SetScaleChangedHandler(Action<float> onScaleChanged) => _onScaleChanged = onScaleChanged;
+
         /// <summary>
         /// Applies appearance settings. A scale change rebuilds only the visual
         /// layout; it does not replace the card or erase marked squares.
@@ -181,7 +188,11 @@ namespace FH_Bingo
             if (_visible == visible) return;
 
             _visible = visible;
-            if (!visible) _dragging = false;
+            if (!visible)
+            {
+                _dragging = false;
+                FinishResize();
+            }
             if (_root != null) _root.SetActive(_visible);
         }
 
@@ -231,6 +242,23 @@ namespace FH_Bingo
             {
                 _seedFeedbackUntil = 0f;
                 if (_seedLabel != null) _seedLabel.text = "SEED  " + _cardSeed;
+            }
+            if (_resizing)
+            {
+                if (!Input.GetMouseButton(0)) FinishResize();
+                else
+                {
+                    Vector2 mouse = Input.mousePosition;
+                    float outward = ((_resizeStartMouse.x - mouse.x) + (_resizeStartMouse.y - mouse.y)) / 2f;
+                    float scale = _resizeStartScale + outward * _resizeStartScale / Mathf.Max(1f, _resizeStartGridWidth);
+                    scale = Mathf.Clamp(Mathf.Round(scale * 20f) / 20f, 0.75f, 1.20f);
+                    if (!Mathf.Approximately(scale, _cardScale))
+                    {
+                        _cardScale = scale;
+                        UpdateCard(_card);
+                    }
+                }
+                return;
             }
             if (_dragging)
             {
@@ -346,6 +374,33 @@ namespace FH_Bingo
             CreateGrid(panel.transform, metrics);
             CreateControlRail(panel.transform, metrics);
             CreateFooter(panel.transform, metrics);
+            CreateResizeHandle(panel.transform);
+        }
+
+        private void BeginResize()
+        {
+            _resizeStartMouse = Input.mousePosition;
+            _resizeStartScale = _cardScale;
+            _resizeStartGridWidth = Mathf.Max(1f, _panelWidth - PanelPadding * 2f - ControlRailWidth);
+            _resizing = true;
+        }
+
+        private void FinishResize()
+        {
+            if (!_resizing) return;
+            _resizing = false;
+            if (!Mathf.Approximately(_cardScale, _resizeStartScale)) _onScaleChanged?.Invoke(_cardScale);
+        }
+
+        private void CreateResizeHandle(Transform panel)
+        {
+            var handle = NewUI("ResizeHandle", panel);
+            AddImage(handle, new Color(0f, 0f, 0f, 0.01f), true);
+            SetRect(handle, anchorMin: Vector2.zero, anchorMax: Vector2.zero,
+                anchoredPos: new Vector2(11f, 11f), sizeDelta: new Vector2(22f, 22f));
+            IconPiece(handle.transform, "GripLong", new Vector2(0f, -1f), new Vector2(13f, 1.5f), MutedText, 45f);
+            IconPiece(handle.transform, "GripShort", new Vector2(-2f, -4f), new Vector2(7f, 1.5f), MutedText, 45f);
+            RegisterClickable(handle, BeginResize);
         }
 
         private void BeginDrag()
@@ -498,9 +553,15 @@ namespace FH_Bingo
 
         private static void DrawFloppy(Transform parent)
         {
-            IconPiece(parent, "DiskBody", Vector2.zero, new Vector2(17f, 19f), MutedText);
-            IconPiece(parent, "DiskSlot", new Vector2(0f, 5f), new Vector2(10f, 5f), DisabledButton);
-            IconPiece(parent, "DiskLabel", new Vector2(0f, -5f), new Vector2(11f, 6f), DisabledButton);
+            // Draw a recognizable floppy instead of relying on emoji glyphs.
+            IconPiece(parent, "DiskTop", new Vector2(0f, 8f), new Vector2(16f, 2f), MutedText);
+            IconPiece(parent, "DiskBottom", new Vector2(0f, -8f), new Vector2(16f, 2f), MutedText);
+            IconPiece(parent, "DiskLeft", new Vector2(-7f, 0f), new Vector2(2f, 16f), MutedText);
+            IconPiece(parent, "DiskRight", new Vector2(7f, 0f), new Vector2(2f, 16f), MutedText);
+            IconPiece(parent, "DiskSlot", new Vector2(0f, 4f), new Vector2(8f, 3f), MutedText);
+            IconPiece(parent, "DiskLabelTop", new Vector2(0f, -2f), new Vector2(10f, 1.5f), MutedText);
+            IconPiece(parent, "DiskLabelLeft", new Vector2(-5f, -5f), new Vector2(1.5f, 6f), MutedText);
+            IconPiece(parent, "DiskLabelRight", new Vector2(5f, -5f), new Vector2(1.5f, 6f), MutedText);
         }
 
         private void CreateFooter(Transform panel, LayoutMetrics metrics)
@@ -515,7 +576,7 @@ namespace FH_Bingo
             _seedLabel = NewText("Seed", panel, "SEED  " + _cardSeed, 10, MutedText, TextAnchor.MiddleLeft);
             SetRect(_seedLabel.gameObject,
                 anchorMin: new Vector2(0.5f, 0f), anchorMax: new Vector2(0.5f, 0f),
-                anchoredPos: new Vector2(-18f, 14f), sizeDelta: new Vector2(metrics.PanelWidth - 60f, 18f));
+                anchoredPos: new Vector2(-9f, 14f), sizeDelta: new Vector2(metrics.PanelWidth - 78f, 18f));
             _seedLabel.resizeTextForBestFit = true;
             _seedLabel.resizeTextMinSize = 8;
             _seedLabel.resizeTextMaxSize = 10;
