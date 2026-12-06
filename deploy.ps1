@@ -1,7 +1,7 @@
 #!/usr/bin/env pwsh
 param(
     [Parameter(Mandatory=$false)]
-    [string]$GameInstallPath = "E:\SteamLibrary\steamapps\steamapps\common\theFisher Online",
+    [string]$GameInstallPath = "",
 
     [Parameter(Mandatory=$false)]
     [string]$Branch = "arena/815c6e5f-fh-bingo"
@@ -11,8 +11,72 @@ $ErrorActionPreference = "Stop"
 
 Write-Host "=== FH Bingo Build & Deploy ===" -ForegroundColor Cyan
 Write-Host "Branch: $Branch" -ForegroundColor Gray
-Write-Host "Game path: $GameInstallPath" -ForegroundColor Gray
 Write-Host ""
+
+# Always run Git and the build from this checkout, even when the script was
+# launched by its full path from another working directory.
+Set-Location -LiteralPath $PSScriptRoot
+
+function Find-FisherOnlinePaths {
+    $steamRoots = New-Object 'System.Collections.Generic.List[string]'
+    $libraryRoots = New-Object 'System.Collections.Generic.List[string]'
+    $found = New-Object 'System.Collections.Generic.List[string]'
+    $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+
+    # Steam's per-user registry value normally points at the actual Steam
+    # installation, regardless of which drive or folder the player chose.
+    foreach ($key in @('HKCU:\Software\Valve\Steam', 'HKLM:\SOFTWARE\WOW6432Node\Valve\Steam', 'HKLM:\SOFTWARE\Valve\Steam')) {
+        $entry = Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue
+        if ($null -ne $entry) {
+            foreach ($value in @($entry.SteamPath, $entry.InstallPath)) {
+                if (-not [string]::IsNullOrWhiteSpace($value)) { $steamRoots.Add($value) }
+            }
+        }
+    }
+    foreach ($base in @(${env:ProgramFiles(x86)}, $env:ProgramFiles)) {
+        if (-not [string]::IsNullOrWhiteSpace $base) { $steamRoots.Add((Join-Path $base 'Steam')) }
+    }
+
+    foreach ($steamRoot in $steamRoots) {
+        $libraryRoots.Add($steamRoot)
+        $vdf = Join-Path $steamRoot 'steamapps\libraryfolders.vdf'
+        if (-not (Test-Path -LiteralPath $vdf -PathType Leaf)) { continue }
+        try {
+            foreach ($line in [System.IO.File]::ReadAllLines($vdf)) {
+                # Modern VDF uses "path"; older Steam versions use numeric
+                # keys directly. Quoted Windows paths escape backslashes.
+                if ($line -match '^\s*"(?:path|\d+)"\s+"((?:\\.|[^"\\])*)"\s*$') {
+                    $library = $Matches[1].Replace('\\', '\').Replace('\"', '"')
+                    if (-not [string]::IsNullOrWhiteSpace($library) -and [System.IO.Path]::IsPathRooted($library)) {
+                        $libraryRoots.Add($library)
+                    }
+                }
+            }
+        }
+        catch {
+            Write-Warning "Could not read Steam library list '$vdf': $($_.Exception.Message)"
+        }
+    }
+
+    # Retain the previously configured location as a fallback, including its
+    # intentional double steamapps, even if Steam's registry is unavailable.
+    $candidates = New-Object 'System.Collections.Generic.List[string]'
+    foreach ($library in $libraryRoots) {
+        foreach ($relative in @('steamapps\common\theFisher Online', 'steamapps\steamapps\common\theFisher Online')) {
+            $candidates.Add((Join-Path $library $relative))
+        }
+    }
+    $candidates.Add('E:\SteamLibrary\steamapps\steamapps\common\theFisher Online')
+    $candidates.Add('E:\SteamLibrary\steamapps\common\theFisher Online')
+
+    foreach ($candidate in $candidates) {
+        if (Test-Path -LiteralPath $candidate -PathType Container) {
+            $resolved = (Resolve-Path -LiteralPath $candidate).Path
+            if ($seen.Add($resolved)) { $found.Add($resolved) }
+        }
+    }
+    return $found.ToArray()
+}
 
 # 1. Pull latest from the intended branch without creating a merge commit.
 # --ff-only either updates cleanly or stops with an explanation; it never opens
@@ -33,6 +97,24 @@ if ($LASTEXITCODE -ne 0) {
 # assemblies otherwise create a long, misleading stream of C# "type not found"
 # errors even though the bingo source itself is not the problem.
 Write-Host "`n[2/4] Checking Fisher Online and MelonLoader files ..." -ForegroundColor Yellow
+if ([string]::IsNullOrWhiteSpace($GameInstallPath)) {
+    if (-not [string]::IsNullOrWhiteSpace($env:FH_Bingo_GamePath)) {
+        $GameInstallPath = $env:FH_Bingo_GamePath
+        Write-Host "Using FH_Bingo_GamePath environment variable." -ForegroundColor Gray
+    }
+    else {
+        $matches = @(Find-FisherOnlinePaths)
+        if ($matches.Count -eq 0) {
+            throw "Could not find Fisher Online in the configured Steam libraries.`nPass the game folder explicitly: .\deploy.ps1 -GameInstallPath 'C:\path\to\theFisher Online'"
+        }
+        if ($matches.Count -gt 1) {
+            $choices = $matches -join "`n - "
+            throw "Found more than one Fisher Online folder:`n - $choices`nChoose the correct installation with: .\deploy.ps1 -GameInstallPath 'C:\path\to\theFisher Online'"
+        }
+        $GameInstallPath = $matches[0]
+    }
+}
+Write-Host "Game path: $GameInstallPath" -ForegroundColor Gray
 if (-not (Test-Path -LiteralPath $GameInstallPath -PathType Container)) {
     throw "Fisher Online folder not found: $GameInstallPath`nPass its real location with: .\deploy.ps1 -GameInstallPath 'C:\path\to\theFisher Online'"
 }
