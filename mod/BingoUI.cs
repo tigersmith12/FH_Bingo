@@ -30,12 +30,11 @@ namespace FH_Bingo
     /// </summary>
     public class BingoUI
     {
-        private const float RequestedCellSize = 100f;
-        private const float PanelPadding = 24f;
-        private const float HeaderAreaHeight = 96f;
-        private const float ActionRowHeight = 36f;
-        private const float FooterHeight = 18f;
-        private const float PanelChromeHeight = 190f;
+        private const float RequestedCellSize = 58f;
+        private const float PanelPadding = 12f;
+        private const float ControlRailWidth = 56f;
+        private const float HeaderAreaHeight = 42f;
+        private const float PanelChromeHeight = 78f;
 
         private GameObject _root;
         private GameObject _content;
@@ -70,15 +69,15 @@ namespace FH_Bingo
         private Text _statusLabel;
         private Image _clearButtonBackground;
 
-        private static readonly Color PanelBackground = new Color(0.055f, 0.075f, 0.10f, 0.98f);
-        private static readonly Color PanelBorder = new Color(0.86f, 0.69f, 0.20f, 1f);
-        private static readonly Color HeaderText = new Color(1f, 0.88f, 0.52f, 1f);
+        private static readonly Color PanelBackground = new Color(0.035f, 0.075f, 0.09f, 0.94f);
+        private static readonly Color PanelBorder = new Color(0.26f, 0.48f, 0.48f, 0.85f);
+        private static readonly Color HeaderText = new Color(0.87f, 0.83f, 0.62f, 1f);
         private static readonly Color MutedText = new Color(0.66f, 0.73f, 0.80f, 1f);
-        private static readonly Color CellEmpty = new Color(0.12f, 0.16f, 0.21f, 1f);
-        private static readonly Color CellFree = new Color(0.13f, 0.36f, 0.65f, 1f);
+        private static readonly Color CellEmpty = new Color(0.10f, 0.17f, 0.19f, 1f);
+        private static readonly Color CellFree = new Color(0.10f, 0.36f, 0.34f, 1f);
         private static readonly Color CellMarked = new Color(0.12f, 0.52f, 0.28f, 1f);
         private static readonly Color LineComplete = new Color(0.82f, 0.59f, 0.10f, 1f);
-        private static readonly Color PrimaryButton = new Color(0.16f, 0.43f, 0.75f, 1f);
+        private static readonly Color PrimaryButton = new Color(0.14f, 0.37f, 0.36f, 1f);
         private static readonly Color SecondaryButton = new Color(0.19f, 0.25f, 0.32f, 1f);
         private static readonly Color DisabledButton = new Color(0.13f, 0.17f, 0.21f, 1f);
 
@@ -277,101 +276,68 @@ namespace FH_Bingo
             var borderImage = AddImage(border, PanelBorder, false);
             borderImage.raycastTarget = false;
             SetRect(border,
-                anchorMin: new Vector2(0.5f, 0.5f),
-                anchorMax: new Vector2(0.5f, 0.5f),
-                anchoredPos: Vector2.zero,
-                sizeDelta: new Vector2(metrics.PanelWidth + 6f, metrics.PanelHeight + 6f));
+                anchorMin: new Vector2(1f, 1f),
+                anchorMax: new Vector2(1f, 1f),
+                anchoredPos: new Vector2(-14f - metrics.PanelWidth / 2f, -14f - metrics.PanelHeight / 2f),
+                sizeDelta: new Vector2(metrics.PanelWidth + 2f, metrics.PanelHeight + 2f));
 
             var panel = NewUI("Panel", _content.transform);
             var panelImage = AddImage(panel, PanelBackground, false);
             panelImage.raycastTarget = false;
             SetRect(panel,
-                anchorMin: new Vector2(0.5f, 0.5f),
-                anchorMax: new Vector2(0.5f, 0.5f),
-                anchoredPos: Vector2.zero,
+                anchorMin: new Vector2(1f, 1f),
+                anchorMax: new Vector2(1f, 1f),
+                anchoredPos: new Vector2(-14f - metrics.PanelWidth / 2f, -14f - metrics.PanelHeight / 2f),
                 sizeDelta: new Vector2(metrics.PanelWidth, metrics.PanelHeight));
 
             CreateHeader(panel.transform, metrics);
-            CreateColumnHeaders(panel.transform, metrics);
             CreateGrid(panel.transform, metrics);
-            CreateActionRow(panel.transform, metrics);
+            CreateControlRail(panel.transform, metrics);
             CreateFooter(panel.transform, metrics);
         }
 
         private LayoutMetrics CalculateLayout(int size)
         {
-            // Respect the requested setting, but never let a large card run off
-            // a normal game resolution. The card remains legible at 7x7.
             float screenWidth = Screen.width > 0 ? Screen.width : 1280f;
             float screenHeight = Screen.height > 0 ? Screen.height : 720f;
-            float spacing = Mathf.Clamp(4f * _cardScale, 3f, 6f);
-            float requestedCell = RequestedCellSize * _cardScale;
-            float availableGridWidth = Mathf.Max(180f, screenWidth - 96f);
-            float availableGridHeight = Mathf.Max(180f, screenHeight - 220f);
+            float spacing = Mathf.Clamp(3f * _cardScale, 2f, 4f);
+            // The standard widget uses a modest part of the screen, while the
+            // existing scale setting still makes it smaller or larger.
+            float maxPanelWidth = Mathf.Min(screenWidth - 32f, screenWidth * 0.36f * _cardScale);
+            float maxPanelHeight = Mathf.Min(screenHeight - 32f, screenHeight * 0.70f);
+            float availableGridWidth = Mathf.Max(1f, maxPanelWidth - PanelPadding * 2f - ControlRailWidth);
+            float availableGridHeight = Mathf.Max(1f, maxPanelHeight - PanelChromeHeight);
             float cellByWidth = (availableGridWidth - spacing * (size - 1)) / size;
             float cellByHeight = (availableGridHeight - spacing * (size - 1)) / size;
-            float cellSize = Mathf.Min(requestedCell, Mathf.Min(cellByWidth, cellByHeight));
-            cellSize = Mathf.Max(40f, cellSize);
-
+            float cellSize = Mathf.Max(1f, Mathf.Min(RequestedCellSize * _cardScale, Mathf.Min(cellByWidth, cellByHeight)));
             float gridWidth = size * cellSize + (size - 1) * spacing;
-            float gridHeight = gridWidth;
             return new LayoutMetrics
             {
                 CellSize = cellSize,
                 Spacing = spacing,
                 GridWidth = gridWidth,
-                GridHeight = gridHeight,
-                PanelWidth = gridWidth + PanelPadding * 2f,
-                PanelHeight = gridHeight + PanelChromeHeight,
+                GridHeight = gridWidth,
+                PanelWidth = gridWidth + PanelPadding * 2f + ControlRailWidth,
+                PanelHeight = gridWidth + PanelChromeHeight,
             };
         }
 
         private void CreateHeader(Transform panel, LayoutMetrics metrics)
         {
-            var title = NewText("Title", panel, "FH BINGO", 22, HeaderText, TextAnchor.MiddleCenter);
+            var title = NewText("Title", panel, "FH BINGO", 15, HeaderText, TextAnchor.MiddleLeft);
             title.fontStyle = FontStyle.Bold;
             SetRect(title.gameObject,
-                anchorMin: new Vector2(0.5f, 1f),
-                anchorMax: new Vector2(0.5f, 1f),
-                anchoredPos: new Vector2(0f, -26f),
-                sizeDelta: new Vector2(metrics.PanelWidth - 120f, 28f));
+                anchorMin: new Vector2(0f, 1f), anchorMax: new Vector2(0f, 1f),
+                anchoredPos: new Vector2(PanelPadding + 52f, -20f), sizeDelta: new Vector2(104f, 24f));
 
-            _progressLabel = NewText("Progress", panel, "", 13, MutedText, TextAnchor.MiddleCenter);
+            _progressLabel = NewText("Progress", panel, "", 10, MutedText, TextAnchor.MiddleRight);
             SetRect(_progressLabel.gameObject,
-                anchorMin: new Vector2(0.5f, 1f),
-                anchorMax: new Vector2(0.5f, 1f),
-                anchoredPos: new Vector2(0f, -52f),
-                sizeDelta: new Vector2(metrics.PanelWidth - 120f, 20f));
+                anchorMin: new Vector2(1f, 1f), anchorMax: new Vector2(1f, 1f),
+                anchoredPos: new Vector2(-76f, -20f), sizeDelta: new Vector2(128f, 22f));
 
-            var closeButton = CreateActionButton("CloseButton", panel, "F1 / X", SecondaryButton, () => SetVisible(false));
-            SetRect(closeButton,
-                anchorMin: new Vector2(1f, 1f),
-                anchorMax: new Vector2(1f, 1f),
-                anchoredPos: new Vector2(-16f, -18f),
-                sizeDelta: new Vector2(64f, 26f));
-        }
-
-        private void CreateColumnHeaders(Transform panel, LayoutMetrics metrics)
-        {
-            var headerRow = NewUI("ColumnHeaders", panel);
-            var layout = EnsureComponent<HorizontalLayoutGroup>(headerRow);
-            layout.childAlignment = TextAnchor.MiddleCenter;
-            layout.childForceExpandWidth = false;
-            layout.childForceExpandHeight = true;
-            layout.spacing = metrics.Spacing;
-            SetRect(headerRow,
-                anchorMin: new Vector2(0.5f, 1f),
-                anchorMax: new Vector2(0.5f, 1f),
-                anchoredPos: new Vector2(0f, -78f),
-                sizeDelta: new Vector2(metrics.GridWidth, 20f));
-
-            for (int column = 0; column < _card.Size; column++)
-            {
-                var header = NewText("Column_" + column, headerRow.transform, HeaderLabel(column, _card.Size), 15, HeaderText, TextAnchor.MiddleCenter);
-                header.fontStyle = FontStyle.Bold;
-                var element = EnsureComponent<LayoutElement>(header.gameObject);
-                element.preferredWidth = metrics.CellSize;
-            }
+            var close = CreateActionButton("CloseButton", panel, "X", SecondaryButton, () => SetVisible(false));
+            SetRect(close, anchorMin: new Vector2(1f, 1f), anchorMax: new Vector2(1f, 1f),
+                anchoredPos: new Vector2(-20f, -20f), sizeDelta: new Vector2(24f, 24f));
         }
 
         private void CreateGrid(Transform panel, LayoutMetrics metrics)
@@ -388,46 +354,80 @@ namespace FH_Bingo
             SetRect(grid,
                 anchorMin: new Vector2(0.5f, 1f),
                 anchorMax: new Vector2(0.5f, 1f),
-                anchoredPos: new Vector2(0f, -(HeaderAreaHeight + metrics.GridHeight / 2f)),
+                anchoredPos: new Vector2(-ControlRailWidth / 2f, -(HeaderAreaHeight + metrics.GridHeight / 2f)),
                 sizeDelta: new Vector2(metrics.GridWidth, metrics.GridHeight));
 
             for (int index = 0; index < _card.Cells.Count; index++)
                 CreateCell(grid.transform, index);
         }
 
-        private void CreateActionRow(Transform panel, LayoutMetrics metrics)
+        private void CreateControlRail(Transform panel, LayoutMetrics metrics)
         {
-            var row = NewUI("ActionRow", panel);
-            var layout = EnsureComponent<HorizontalLayoutGroup>(row);
-            layout.childAlignment = TextAnchor.MiddleCenter;
-            layout.childForceExpandWidth = true;
-            layout.childForceExpandHeight = true;
-            layout.spacing = 8f;
-            SetRect(row,
-                anchorMin: new Vector2(0.5f, 1f),
-                anchorMax: new Vector2(0.5f, 1f),
-                anchoredPos: new Vector2(0f, -(HeaderAreaHeight + metrics.GridHeight + 14f + ActionRowHeight / 2f)),
-                sizeDelta: new Vector2(metrics.GridWidth, ActionRowHeight));
+            float x = metrics.PanelWidth / 2f - PanelPadding - ControlRailWidth / 2f;
+            float step = Mathf.Min(40f, metrics.GridHeight / 4f);
+            float buttonHeight = Mathf.Max(1f, step - 4f);
+            var settings = CreateActionButton("Settings", panel, "", PrimaryButton, () => _onSettingsClick?.Invoke());
+            SetRect(settings, anchorMin: new Vector2(0.5f, 1f), anchorMax: new Vector2(0.5f, 1f),
+                anchoredPos: new Vector2(x, -HeaderAreaHeight - buttonHeight / 2f - 0f * step), sizeDelta: new Vector2(42f, buttonHeight));
+            DrawGear(settings.transform);
 
-            var clearButton = CreateActionButton("ClearMarks", row.transform, "CLEAR MARKS", SecondaryButton, () => _onClearMarksClick?.Invoke());
-            _clearButtonBackground = clearButton.GetComponent<Image>();
-            EnsureComponent<LayoutElement>(clearButton).flexibleWidth = 1f;
+            // Placeholders are visibly dim and cannot be clicked: card saving
+            // and generating a new random card will be implemented later.
+            var newCard = NewUI("NewCardComingSoon", panel);
+            AddImage(newCard, DisabledButton, false);
+            var newLabel = NewText("Label", newCard.transform, "NEW", 10, MutedText, TextAnchor.MiddleCenter);
+            SetRect(newLabel.gameObject, anchorMin: Vector2.zero, anchorMax: Vector2.one,
+                offsetMin: Vector2.zero, offsetMax: Vector2.zero);
+            SetRect(newCard, anchorMin: new Vector2(0.5f, 1f), anchorMax: new Vector2(0.5f, 1f),
+                anchoredPos: new Vector2(x, -HeaderAreaHeight - buttonHeight / 2f - 1f * step), sizeDelta: new Vector2(42f, buttonHeight));
 
-            var settingsButton = CreateActionButton("Settings", row.transform, "SETTINGS", PrimaryButton, () => _onSettingsClick?.Invoke());
-            EnsureComponent<LayoutElement>(settingsButton).flexibleWidth = 1f;
+            var save = NewUI("SaveCardComingSoon", panel);
+            AddImage(save, DisabledButton, false);
+            SetRect(save, anchorMin: new Vector2(0.5f, 1f), anchorMax: new Vector2(0.5f, 1f),
+                anchoredPos: new Vector2(x, -HeaderAreaHeight - buttonHeight / 2f - 2f * step), sizeDelta: new Vector2(42f, buttonHeight));
+            DrawFloppy(save.transform);
+
+            var clear = CreateActionButton("ClearMarks", panel, "CLEAR", SecondaryButton, () => _onClearMarksClick?.Invoke());
+            _clearButtonBackground = clear.GetComponent<Image>();
+            SetRect(clear, anchorMin: new Vector2(0.5f, 1f), anchorMax: new Vector2(0.5f, 1f),
+                anchoredPos: new Vector2(x, -HeaderAreaHeight - buttonHeight / 2f - 3f * step), sizeDelta: new Vector2(42f, buttonHeight));
+        }
+
+        private static void IconPiece(Transform parent, string name, Vector2 position, Vector2 size, Color colour, float angle = 0f)
+        {
+            var piece = NewUI(name, parent);
+            AddImage(piece, colour, false);
+            SetRect(piece, anchorMin: new Vector2(0.5f, 0.5f), anchorMax: new Vector2(0.5f, 0.5f),
+                anchoredPos: position, sizeDelta: size);
+            if (angle != 0f) piece.GetComponent<RectTransform>().localRotation = Quaternion.Euler(0f, 0f, angle);
+        }
+
+        private static void DrawGear(Transform parent)
+        {
+            Color ink = new Color(0.87f, 0.94f, 0.91f, 1f);
+            IconPiece(parent, "GearHorizontal", Vector2.zero, new Vector2(19f, 7f), ink);
+            IconPiece(parent, "GearVertical", Vector2.zero, new Vector2(19f, 7f), ink, 90f);
+            IconPiece(parent, "GearDiagonal1", Vector2.zero, new Vector2(19f, 7f), ink, 45f);
+            IconPiece(parent, "GearDiagonal2", Vector2.zero, new Vector2(19f, 7f), ink, -45f);
+            IconPiece(parent, "GearCenter", Vector2.zero, new Vector2(6f, 6f), PrimaryButton);
+        }
+
+        private static void DrawFloppy(Transform parent)
+        {
+            IconPiece(parent, "DiskBody", Vector2.zero, new Vector2(17f, 19f), MutedText);
+            IconPiece(parent, "DiskSlot", new Vector2(0f, 5f), new Vector2(10f, 5f), DisabledButton);
+            IconPiece(parent, "DiskLabel", new Vector2(0f, -5f), new Vector2(11f, 6f), DisabledButton);
         }
 
         private void CreateFooter(Transform panel, LayoutMetrics metrics)
         {
-            _statusLabel = NewText("Status", panel, "", 11, MutedText, TextAnchor.MiddleCenter);
+            _statusLabel = NewText("Status", panel, "", 10, MutedText, TextAnchor.MiddleLeft);
             _statusLabel.resizeTextForBestFit = true;
             _statusLabel.resizeTextMinSize = 8;
-            _statusLabel.resizeTextMaxSize = 11;
+            _statusLabel.resizeTextMaxSize = 10;
             SetRect(_statusLabel.gameObject,
-                anchorMin: new Vector2(0.5f, 1f),
-                anchorMax: new Vector2(0.5f, 1f),
-                anchoredPos: new Vector2(0f, -(HeaderAreaHeight + metrics.GridHeight + 14f + ActionRowHeight + 10f + FooterHeight / 2f)),
-                sizeDelta: new Vector2(metrics.GridWidth, FooterHeight));
+                anchorMin: new Vector2(0.5f, 0f), anchorMax: new Vector2(0.5f, 0f),
+                anchoredPos: new Vector2(0f, 20f), sizeDelta: new Vector2(metrics.PanelWidth - 24f, 20f));
         }
 
         private void CreateCell(Transform parent, int index)
@@ -521,7 +521,7 @@ namespace FH_Bingo
                 view.Label.color = cell.Marked && !cell.IsFree
                     ? new Color(0.92f, 0.96f, 0.92f, 1f)
                     : Color.white;
-                view.Mark.text = cell.IsFree ? "FREE" : cell.Marked ? "X" : "";
+                view.Mark.text = !cell.IsFree && cell.Marked ? "X" : "";
                 view.Mark.color = cell.IsFree ? HeaderText : Color.white;
             }
 
@@ -532,8 +532,8 @@ namespace FH_Bingo
             {
                 string poolPrefix = string.IsNullOrWhiteSpace(_poolLabel) ? string.Empty : _poolLabel + "  |  ";
                 _statusLabel.text = lines.Count > 0
-                    ? poolPrefix + "BINGO! " + lines.Count + " completed " + (lines.Count == 1 ? "line" : "lines")
-                    : poolPrefix + "Click a fish after you catch it. F1 closes the card.";
+                    ? poolPrefix + "BINGO! " + lines.Count + " " + (lines.Count == 1 ? "line" : "lines")
+                    : poolPrefix + "NEW / SAVE COMING SOON";
             }
 
             if (_clearButtonBackground != null)
@@ -648,22 +648,12 @@ namespace FH_Bingo
 
         private int CellFontSize()
         {
-            return Mathf.RoundToInt(Mathf.Clamp(_cellSize / 7f, 10f, 16f));
+            return Mathf.RoundToInt(Mathf.Clamp(_cellSize / 7f, 8f, 13f));
         }
 
         private int CellMarkFontSize()
         {
-            return Mathf.RoundToInt(Mathf.Clamp(_cellSize / 4.5f, 12f, 22f));
-        }
-
-        private static string HeaderLabel(int column, int size)
-        {
-            if (size == 5)
-            {
-                var bingo = new[] { "B", "I", "N", "G", "O" };
-                return bingo[column];
-            }
-            return (column + 1).ToString();
+            return Mathf.RoundToInt(Mathf.Clamp(_cellSize / 4.5f, 9f, 16f));
         }
 
         // ------------------------------------------------------------------
