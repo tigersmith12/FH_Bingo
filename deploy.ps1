@@ -99,10 +99,15 @@ if ($LASTEXITCODE -ne 0) {
 Write-Host "`n[2/4] Checking Fisher Online and MelonLoader files ..." -ForegroundColor Yellow
 if ([string]::IsNullOrWhiteSpace($GameInstallPath)) {
     if (-not [string]::IsNullOrWhiteSpace($env:FH_Bingo_GamePath)) {
-        $GameInstallPath = $env:FH_Bingo_GamePath
-        Write-Host "Using FH_Bingo_GamePath environment variable." -ForegroundColor Gray
+        if (Test-Path -LiteralPath $env:FH_Bingo_GamePath -PathType Container) {
+            $GameInstallPath = $env:FH_Bingo_GamePath
+            Write-Host "Using FH_Bingo_GamePath environment variable." -ForegroundColor Gray
+        }
+        else {
+            Write-Warning "FH_Bingo_GamePath points to a missing folder: $env:FH_Bingo_GamePath. Searching Steam libraries instead."
+        }
     }
-    else {
+    if ([string]::IsNullOrWhiteSpace($GameInstallPath)) {
         $matches = @(Find-FisherOnlinePaths)
         if ($matches.Count -eq 0) {
             throw "Could not find Fisher Online in the configured Steam libraries.`nPass the game folder explicitly: .\deploy.ps1 -GameInstallPath 'C:\path\to\theFisher Online'"
