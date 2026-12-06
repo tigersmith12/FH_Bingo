@@ -28,6 +28,15 @@ namespace FH_Bingo
         private int _scaleIndex;
         private CardScope _scopeKind;
         private int _mapIndex;
+        private const int MenuPageSize = 7;
+        private GameObject _menuOverlay;
+        private Text _menuTitle;
+        private Text _menuPageLabel;
+        private readonly List<GameObject> _menuButtons = new List<GameObject>();
+        private readonly List<Text> _menuButtonLabels = new List<Text>();
+        private readonly List<string> _menuOptions = new List<string>();
+        private Action<int> _menuSelect;
+        private int _menuPage;
         private readonly List<(GameObject go, Action onClick)> _clickables = new();
         private readonly List<Action> _refreshLabels = new();
 
@@ -82,6 +91,7 @@ namespace FH_Bingo
                 RefreshControls();
             }
 
+            if (!visible) CloseMenu();
             _visible = visible;
             if (_root != null) _root.SetActive(_visible);
         }
@@ -94,6 +104,9 @@ namespace FH_Bingo
             _visible = false;
             _clickables.Clear();
             _refreshLabels.Clear();
+            _menuButtons.Clear();
+            _menuButtonLabels.Clear();
+            _menuOverlay = null;
         }
 
         /// <summary>
@@ -102,8 +115,14 @@ namespace FH_Bingo
         /// </summary>
         public void CheckClicks()
         {
-            if (!_visible || !Input.GetMouseButtonDown(0)) return;
-            if (EventSystem.current == null) return;
+            if (!_visible) return;
+            if (_menuOverlay != null && _menuOverlay.activeSelf)
+            {
+                float scroll = Input.mouseScrollDelta.y;
+                if (scroll > 0f) ChangeMenuPage(-1);
+                else if (scroll < 0f) ChangeMenuPage(1);
+            }
+            if (!Input.GetMouseButtonDown(0) || EventSystem.current == null) return;
 
             var pointerData = new PointerEventData(EventSystem.current);
             pointerData.position = Input.mousePosition;
@@ -186,32 +205,85 @@ namespace FH_Bingo
             return closest;
         }
 
-        private void CycleGridSize()
+        private void OpenGridMenu()
         {
-            _sizeIndex = (_sizeIndex + 1) % GridSizes.Length;
-            RefreshControls();
+            var options = new List<string>();
+            foreach (int size in GridSizes) options.Add(size + " x " + size);
+            OpenMenu("GRID SIZE", options, _sizeIndex, index => { _sizeIndex = index; });
         }
 
-        private void CycleCardScale()
+        private void OpenScaleMenu()
         {
-            _scaleIndex = (_scaleIndex + 1) % CardScales.Length;
-            RefreshControls();
+            OpenMenu("CARD SCALE", new List<string> { "80%  COMPACT", "100%  STANDARD", "120%  LARGE" },
+                _scaleIndex, index => { _scaleIndex = index; });
         }
 
-        private void CycleScope()
+        private void OpenScopeMenu()
         {
             if (!_mod.HasMapCatalog) return;
-            _scopeKind = _scopeKind == CardScope.Map ? CardScope.Global : CardScope.Map;
-            RefreshControls();
+            OpenMenu("FISH POOL", new List<string> { "GLOBAL", "MAP" },
+                _scopeKind == CardScope.Map ? 1 : 0,
+                index => { _scopeKind = index == 1 ? CardScope.Map : CardScope.Global; });
         }
 
-        private void CycleMap()
+        private void OpenMapMenu()
         {
             var maps = _mod.GetAvailableMaps();
             if (maps.Count == 0) return;
+            int size = GridSizes[Mathf.Clamp(_sizeIndex, 0, GridSizes.Length - 1)];
+            int needed = size % 2 == 1 ? size * size - 1 : size * size;
+            var options = new List<string>();
+            foreach (var map in maps) options.Add(map.Name + "  (" + map.GameFishIds.Count + "/" + needed + ")");
+            OpenMenu("SELECT MAP  (catalog fish / required)", options, _mapIndex,
+                index => { _mapIndex = index; _scopeKind = CardScope.Map; });
+        }
 
-            _mapIndex = (_mapIndex + 1) % maps.Count;
-            _scopeKind = CardScope.Map;
+        private void OpenMenu(string title, List<string> options, int selected, Action<int> onSelect)
+        {
+            if (options.Count == 0) return;
+            _menuTitle.text = title;
+            _menuOptions.Clear();
+            _menuOptions.AddRange(options);
+            _menuSelect = onSelect;
+            _menuPage = Mathf.Clamp(selected, 0, options.Count - 1) / MenuPageSize;
+            _menuOverlay.SetActive(true);
+            RefreshMenu();
+        }
+
+        private void CloseMenu()
+        {
+            if (_menuOverlay != null) _menuOverlay.SetActive(false);
+            _menuSelect = null;
+        }
+
+        private void ChangeMenuPage(int direction)
+        {
+            if (_menuOptions.Count == 0) return;
+            int lastPage = (_menuOptions.Count - 1) / MenuPageSize;
+            _menuPage = Mathf.Clamp(_menuPage + direction, 0, lastPage);
+            RefreshMenu();
+        }
+
+        private void RefreshMenu()
+        {
+            int pages = Math.Max(1, (_menuOptions.Count + MenuPageSize - 1) / MenuPageSize);
+            _menuPageLabel.text = "PAGE " + (_menuPage + 1) + " / " + pages + "  |  SCROLL OR USE ARROWS";
+            for (int i = 0; i < _menuButtons.Count; i++)
+            {
+                int optionIndex = _menuPage * MenuPageSize + i;
+                bool exists = optionIndex < _menuOptions.Count;
+                _menuButtons[i].SetActive(exists);
+                if (exists) _menuButtonLabels[i].text = _menuOptions[optionIndex];
+            }
+        }
+
+        private void SelectMenuOption(int row)
+        {
+            int index = _menuPage * MenuPageSize + row;
+            if (index < 0 || index >= _menuOptions.Count) return;
+            var select = _menuSelect;
+            CloseMenu();
+            select?.Invoke(index);
             RefreshControls();
         }
 
@@ -309,13 +381,13 @@ namespace FH_Bingo
                 sizeDelta: new Vector2(32f, 26f));
 
             CreateChoiceRow(panel.transform, "Grid size", "How many fish squares appear on each side.", 152f,
-                () => GridSizes[_sizeIndex] + " x " + GridSizes[_sizeIndex], CycleGridSize);
-            CreateChoiceRow(panel.transform, "Card scale", "Cycles between compact, standard, and large.", 94f,
-                ScaleLabel, CycleCardScale);
+                () => GridSizes[_sizeIndex] + " x " + GridSizes[_sizeIndex], OpenGridMenu);
+            CreateChoiceRow(panel.transform, "Card scale", "Choose compact, standard, or large.", 94f,
+                ScaleLabel, OpenScaleMenu);
             CreateChoiceRow(panel.transform, "Fish pool", "Global uses all local fish; Map uses one catalog map.", 36f,
-                ScopeLabel, CycleScope);
-            CreateChoiceRow(panel.transform, "Map", "Cycles maps from your local FisherHUB catalog cache.", -22f,
-                MapLabel, CycleMap);
+                ScopeLabel, OpenScopeMenu);
+            CreateChoiceRow(panel.transform, "Map", "Choose a map from your local FisherHUB cache.", -22f,
+                MapLabel, OpenMapMenu);
 
             var note = NewUI("DataNote", panel.transform);
             AddImage(note, new Color(0.10f, 0.13f, 0.17f, 1f), false);
@@ -361,6 +433,50 @@ namespace FH_Bingo
                 anchorMax: new Vector2(0.5f, 0.5f),
                 anchoredPos: new Vector2(0f, -220f),
                 sizeDelta: new Vector2(442f, 18f));
+
+            CreateSelectionMenu();
+        }
+
+        private void CreateSelectionMenu()
+        {
+            // A full-screen click catcher closes the menu when clicking outside it.
+            // All choices use the same manually dispatched clicks as the existing UI.
+            _menuOverlay = CreateButton("MenuOverlay", _root.transform, "", new Color(0f, 0f, 0f, 0.5f), CloseMenu);
+            SetRect(_menuOverlay, anchorMin: Vector2.zero, anchorMax: Vector2.one,
+                offsetMin: Vector2.zero, offsetMax: Vector2.zero);
+
+            var panel = NewUI("SelectionMenu", _menuOverlay.transform);
+            AddImage(panel, Panel, true);
+            SetRect(panel, anchorMin: new Vector2(0.5f, 0.5f), anchorMax: new Vector2(0.5f, 0.5f),
+                anchoredPos: Vector2.zero, sizeDelta: new Vector2(450f, 362f));
+            _menuTitle = NewText("Title", panel.transform, "", 13, Color.white, TextAnchor.MiddleCenter);
+            SetRect(_menuTitle.gameObject, anchorMin: new Vector2(0.5f, 1f), anchorMax: new Vector2(0.5f, 1f),
+                anchoredPos: new Vector2(0f, -20f), sizeDelta: new Vector2(420f, 24f));
+
+            for (int i = 0; i < MenuPageSize; i++)
+            {
+                int row = i;
+                var option = CreateButton("Option" + i, panel.transform, "", Secondary, () => SelectMenuOption(row));
+                SetRect(option, anchorMin: new Vector2(0.5f, 1f), anchorMax: new Vector2(0.5f, 1f),
+                    anchoredPos: new Vector2(0f, -52f - i * 36f), sizeDelta: new Vector2(420f, 32f));
+                var text = option.GetComponentInChildren<Text>(true);
+                text.resizeTextForBestFit = true;
+                text.resizeTextMinSize = 8;
+                text.resizeTextMaxSize = 11;
+                _menuButtons.Add(option);
+                _menuButtonLabels.Add(text);
+            }
+
+            var previous = CreateButton("PreviousPage", panel.transform, "<", Primary, () => ChangeMenuPage(-1));
+            SetRect(previous, anchorMin: new Vector2(0.5f, 0f), anchorMax: new Vector2(0.5f, 0f),
+                anchoredPos: new Vector2(-180f, 25f), sizeDelta: new Vector2(50f, 32f));
+            var next = CreateButton("NextPage", panel.transform, ">", Primary, () => ChangeMenuPage(1));
+            SetRect(next, anchorMin: new Vector2(0.5f, 0f), anchorMax: new Vector2(0.5f, 0f),
+                anchoredPos: new Vector2(180f, 25f), sizeDelta: new Vector2(50f, 32f));
+            _menuPageLabel = NewText("Page", panel.transform, "", 10, TextMuted, TextAnchor.MiddleCenter);
+            SetRect(_menuPageLabel.gameObject, anchorMin: new Vector2(0.5f, 0f), anchorMax: new Vector2(0.5f, 0f),
+                anchoredPos: new Vector2(0f, 25f), sizeDelta: new Vector2(300f, 24f));
+            _menuOverlay.SetActive(false);
         }
 
         private void CreateChoiceRow(Transform parent, string label, string description, float y, Func<string> value, Action onClick)
@@ -393,7 +509,7 @@ namespace FH_Bingo
                 anchoredPos: new Vector2(14f, 5f),
                 sizeDelta: new Vector2(250f, 18f));
 
-            var choice = CreateButton("Choice", row.transform, value(), Primary, onClick);
+            var choice = CreateButton("Choice", row.transform, value() + "  v", Primary, onClick);
             choice.GetComponent<RectTransform>().pivot = new Vector2(1f, 0.5f);
             SetRect(choice,
                 anchorMin: new Vector2(1f, 0.5f),
@@ -412,7 +528,7 @@ namespace FH_Bingo
             }
             _refreshLabels.Add(() =>
             {
-                if (choiceText != null) choiceText.text = value();
+                if (choiceText != null) choiceText.text = value() + "  v";
             });
         }
 
