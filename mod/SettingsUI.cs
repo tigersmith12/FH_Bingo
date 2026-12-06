@@ -52,6 +52,7 @@ namespace FH_Bingo
         private readonly List<GameObject> _menuButtons = new List<GameObject>();
         private readonly List<Text> _menuButtonLabels = new List<Text>();
         private readonly List<string> _menuOptions = new List<string>();
+        private readonly List<bool> _menuEnabled = new List<bool>();
         private Action<int> _menuSelect;
         private int _menuOffset;
         private int _menuSelected;
@@ -284,11 +285,33 @@ namespace FH_Bingo
             return closest;
         }
 
+        private static int RequiredObjectives(int size)
+        {
+            int total = size * size;
+            return size % 2 == 1 ? total - 1 : total;
+        }
+
+        private int PendingMapObjectiveCount()
+        {
+            var maps = _mod.GetAvailableMaps();
+            if (maps.Count == 0) return 0;
+            var map = maps[Mathf.Clamp(_mapIndex, 0, maps.Count - 1)];
+            return _mod.GetMapObjectiveCount(map.SiteMapId, _sizeRequirements);
+        }
+
         private void OpenGridMenu()
         {
             var options = new List<string>();
-            foreach (int size in GridSizes) options.Add(size + " x " + size);
-            OpenMenu("Grid size", options, _sizeIndex, index => { _sizeIndex = index; });
+            var enabled = new List<bool>();
+            int count = _scopeKind == CardScope.Map ? PendingMapObjectiveCount() : 0;
+            foreach (int size in GridSizes)
+            {
+                int needed = RequiredObjectives(size);
+                bool available = _scopeKind != CardScope.Map || count >= needed;
+                options.Add(size + " x " + size + (available ? "" : "  (" + count + "/" + needed + ")"));
+                enabled.Add(available);
+            }
+            OpenMenu("Grid size", options, _sizeIndex, index => { _sizeIndex = index; }, enabled);
         }
 
         private void OpenScaleMenu()
@@ -313,12 +336,12 @@ namespace FH_Bingo
             int size = GridSizes[Mathf.Clamp(_sizeIndex, 0, GridSizes.Length - 1)];
             int needed = size % 2 == 1 ? size * size - 1 : size * size;
             var options = new List<string>();
-            foreach (var map in maps) options.Add(map.Name + "  (" + map.GameFishIds.Count + "/" + needed + ")");
+            foreach (var map in maps) options.Add(map.Name + "  (" + _mod.GetMapObjectiveCount(map.SiteMapId, _sizeRequirements) + "/" + needed + ")");
             OpenMenu("Map", options, _mapIndex,
                 index => { _mapIndex = index; _scopeKind = CardScope.Map; });
         }
 
-        private void OpenMenu(string choiceName, List<string> options, int selected, Action<int> onSelect)
+        private void OpenMenu(string choiceName, List<string> options, int selected, Action<int> onSelect, List<bool> enabled = null)
         {
             if (options.Count == 0 || !_choiceButtons.TryGetValue(choiceName, out GameObject anchor)) return;
             if (_menuOverlay.activeSelf && _menuAnchor == anchor)
@@ -330,6 +353,8 @@ namespace FH_Bingo
             _menuAnchor = anchor;
             _menuOptions.Clear();
             _menuOptions.AddRange(options);
+            _menuEnabled.Clear();
+            for (int i = 0; i < options.Count; i++) _menuEnabled.Add(enabled == null || enabled[i]);
             _menuSelect = onSelect;
             _menuSelected = selected < 0 ? -1 : Mathf.Clamp(selected, 0, options.Count - 1);
             _menuOffset = _menuSelected < 0 ? 0 : Mathf.Min((_menuSelected / MenuPageSize) * MenuPageSize,
@@ -390,14 +415,16 @@ namespace FH_Bingo
                 _menuButtons[i].SetActive(exists);
                 if (!exists) continue;
                 _menuButtonLabels[i].text = _menuOptions[optionIndex];
-                _menuButtons[i].GetComponent<Image>().color = optionIndex == _menuSelected ? Primary : Secondary;
+                bool enabled = _menuEnabled[optionIndex];
+                _menuButtons[i].GetComponent<Image>().color = !enabled ? Row : optionIndex == _menuSelected ? Primary : Secondary;
+                _menuButtonLabels[i].color = enabled ? Color.white : TextMuted;
             }
         }
 
         private void SelectMenuOption(int row)
         {
             int index = _menuOffset + row;
-            if (index < 0 || index >= _menuOptions.Count) return;
+            if (index < 0 || index >= _menuOptions.Count || !_menuEnabled[index]) return;
             var select = _menuSelect;
             CloseMenu();
             select?.Invoke(index);
@@ -440,6 +467,16 @@ namespace FH_Bingo
             {
                 _seedMessage.text = "Seed must be a whole number from 1 to 4294967295.";
                 return;
+            }
+            if (_scopeKind == CardScope.Map)
+            {
+                int needed = RequiredObjectives(GridSizes[Mathf.Clamp(_sizeIndex, 0, GridSizes.Length - 1)]);
+                int available = PendingMapObjectiveCount();
+                if (available < needed)
+                {
+                    _seedMessage.text = "Map has " + available + "/" + needed + " objectives. Pick a smaller grid, another map, or Global.";
+                    return;
+                }
             }
             int oldSize = _settings.Size;
             CardScope oldScope = _settings.ScopeKind;
@@ -666,7 +703,7 @@ namespace FH_Bingo
 
             int size = GridSizes[Mathf.Clamp(_sizeIndex, 0, GridSizes.Length - 1)];
             int needed = size % 2 == 1 ? size * size - 1 : size * size;
-            return name + " " + map.GameFishIds.Count + "/" + needed;
+            return name + " " + _mod.GetMapObjectiveCount(map.SiteMapId, _sizeRequirements) + "/" + needed;
         }
 
         // ------------------------------------------------------------------

@@ -60,19 +60,33 @@ namespace FH_Bingo
             bool hasFree = (size % 2 == 1);
             int needed = hasFree ? total - 1 : total;
 
-            if (fish.Count < needed)
-                throw new ArgumentException($"Need at least {needed} fish for a {size}×{size} card.", nameof(fish));
+            // In size mode the objective is the pair (game fish id, size),
+            // so different sizes of the same fish can share a card.
+            var objectives = new List<(FishAsset fish, FishSizeVariant variant)>();
+            var seen = new HashSet<string>();
+            foreach (var entry in fish)
+            {
+                if (requireSize)
+                {
+                    foreach (var variant in entry.SizeVariants)
+                    {
+                        string key = entry.GameId + ":" + variant.Index;
+                        if (seen.Add(key)) objectives.Add((entry, variant));
+                    }
+                }
+                else if (seen.Add(entry.GameId.ToString())) objectives.Add((entry, null));
+            }
+            if (objectives.Count < needed)
+                throw new ArgumentException($"Need at least {needed} unique objectives for a {size}×{size} card.", nameof(fish));
 
             var rng = new SeededRng(seed);
-            var shuffled = new List<FishAsset>(fish);
-
-            // Fisher-Yates shuffle
-            for (int i = shuffled.Count - 1; i > 0; i--)
+            // Fisher-Yates over unique objectives keeps seeded cards repeatable.
+            for (int i = objectives.Count - 1; i > 0; i--)
             {
                 int j = rng.Next(0, i + 1);
-                var tmp = shuffled[i];
-                shuffled[i] = shuffled[j];
-                shuffled[j] = tmp;
+                var tmp = objectives[i];
+                objectives[i] = objectives[j];
+                objectives[j] = tmp;
             }
 
             var cells = new List<BingoCell>();
@@ -93,14 +107,9 @@ namespace FH_Bingo
                 }
                 else
                 {
-                    var entry = shuffled[fishIndex++];
-                    FishSizeVariant variant = null;
-                    if (requireSize)
-                    {
-                        if (entry.SizeVariants.Count == 0)
-                            throw new ArgumentException("Size requirements need a local size image for each fish.", nameof(fish));
-                        variant = entry.SizeVariants[rng.Next(0, entry.SizeVariants.Count)];
-                    }
+                    var objective = objectives[fishIndex++];
+                    var entry = objective.fish;
+                    var variant = objective.variant;
                     cells.Add(new BingoCell
                     {
                         Index = i,

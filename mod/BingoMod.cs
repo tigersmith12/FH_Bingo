@@ -393,18 +393,20 @@ namespace FH_Bingo
             {
                 int needed = RequiredFishForCard(_settings.Size);
                 var eligible = FishWithExistingSizeImages(pool);
-                if (eligible.Count < needed && !ReferenceEquals(pool, _fishAssets))
+                int eligibleCount = CountObjectives(eligible, true);
+                if (eligibleCount < needed && !ReferenceEquals(pool, _fishAssets))
                 {
                     var globalEligible = FishWithExistingSizeImages(_fishAssets);
-                    if (globalEligible.Count >= needed)
+                    if (CountObjectives(globalEligible, true) >= needed)
                     {
-                        _activePoolLabel = "GLOBAL FALLBACK · SIZE IMAGES " + eligible.Count + "/" + needed;
-                        MelonLogger.Msg("[FH Bingo] The selected map has only " + eligible.Count +
-                            " fish with local size art; using the global size-qualified pool.");
+                        _activePoolLabel = "GLOBAL FALLBACK · SIZE IMAGES " + eligibleCount + "/" + needed;
+                        MelonLogger.Msg("[FH Bingo] The selected map has only " + eligibleCount +
+                            " unique fish-size objectives with local art; using the global size-qualified pool.");
                         eligible = globalEligible;
+                        eligibleCount = CountObjectives(eligible, true);
                     }
                 }
-                if (eligible.Count >= needed)
+                if (eligibleCount >= needed)
                 {
                     pool = eligible;
                     _activePoolLabel += " · SIZES";
@@ -413,8 +415,8 @@ namespace FH_Bingo
                 {
                     // Do not invent objectives without images or leave the card unusable.
                     useSizes = false;
-                    _activePoolLabel += " · SIZES OFF " + eligible.Count + "/" + needed;
-                    MelonLogger.Msg("[FH Bingo] Not enough local size images for this card (" + eligible.Count +
+                    _activePoolLabel += " · SIZES OFF " + eligibleCount + "/" + needed;
+                    MelonLogger.Msg("[FH Bingo] Not enough local size images for this card (" + eligibleCount +
                         "/" + needed + "). Generating normal objectives instead.");
                 }
             }
@@ -465,23 +467,14 @@ namespace FH_Bingo
                 return _fishAssets;
             }
 
-            var assetsByGameId = new Dictionary<int, FishAsset>();
-            foreach (var asset in _fishAssets)
-            {
-                if (!assetsByGameId.ContainsKey(asset.GameId)) assetsByGameId.Add(asset.GameId, asset);
-            }
-
-            var mapPool = new List<FishAsset>();
-            foreach (int gameFishId in map.GameFishIds)
-            {
-                if (assetsByGameId.TryGetValue(gameFishId, out FishAsset asset)) mapPool.Add(asset);
-            }
+            var mapPool = GetMapFishPool(map);
+            int objectiveCount = CountObjectives(mapPool, _settings.SizeRequirements);
 
             int needed = RequiredFishForCard(_settings.Size);
-            if (mapPool.Count < needed)
+            if (objectiveCount < needed)
             {
-                _activePoolLabel = "GLOBAL FALLBACK · " + map.Name + " " + mapPool.Count + "/" + needed;
-                MelonLogger.Msg("[FH Bingo] Map \"" + map.Name + "\" resolved " + mapPool.Count + " local fish, but " + needed +
+                _activePoolLabel = "GLOBAL FALLBACK · " + map.Name + " " + objectiveCount + "/" + needed;
+                MelonLogger.Msg("[FH Bingo] Map \"" + map.Name + "\" resolved " + objectiveCount + " local objectives, but " + needed +
                     " are required for a " + _settings.Size + "×" + _settings.Size + " card. Using the global pool.");
                 return _fishAssets;
             }
@@ -489,6 +482,37 @@ namespace FH_Bingo
             _activePoolLabel = "MAP · " + map.Name + " · " + mapPool.Count + " fish";
             MelonLogger.Msg("[FH Bingo] Map \"" + map.Name + "\" resolved " + mapPool.Count + " local fish for this card.");
             return mapPool;
+        }
+
+        private List<FishAsset> GetMapFishPool(MapCatalogEntry map)
+        {
+            var assetsByGameId = new Dictionary<int, FishAsset>();
+            foreach (var asset in _fishAssets)
+                if (!assetsByGameId.ContainsKey(asset.GameId)) assetsByGameId.Add(asset.GameId, asset);
+            var result = new List<FishAsset>();
+            var seen = new HashSet<int>();
+            foreach (int id in map.GameFishIds)
+                if (seen.Add(id) && assetsByGameId.TryGetValue(id, out FishAsset asset)) result.Add(asset);
+            return result;
+        }
+
+        // Counts exactly the objectives that can be generated with local data.
+        public int GetMapObjectiveCount(int mapId, bool requireSize)
+        {
+            var map = _mapCatalog?.FindMap(mapId);
+            return map == null || _usingFallbackFishAssets ? 0 : CountObjectives(GetMapFishPool(map), requireSize);
+        }
+
+        private static int CountObjectives(List<FishAsset> fish, bool requireSize)
+        {
+            var seen = new HashSet<string>();
+            foreach (var asset in fish)
+            {
+                if (!requireSize) seen.Add(asset.GameId.ToString());
+                else foreach (var variant in asset.SizeVariants)
+                    if (File.Exists(variant.TexturePath)) seen.Add(asset.GameId + ":" + variant.Index);
+            }
+            return seen.Count;
         }
 
         private static int RequiredFishForCard(int size)
