@@ -36,6 +36,8 @@ namespace FH_Bingo
         private const float MinCardScale = 0.75f;
         private const float MaxCardScale = 3.00f;
         private const float LabelBandFraction = 0.34f;
+        private const float SizedLabelBandFraction = 0.52f;
+        private const float SizeTagFraction = 0.20f;
         private const float PanelPadding = 12f;
         private const float ControlRailWidth = 56f;
         private const float HeaderAreaHeight = 42f;
@@ -665,7 +667,7 @@ namespace FH_Bingo
 
             var sizeShadeGo = NewUI("SizeShade", cell.transform);
             var sizeShade = AddImage(sizeShadeGo, new Color(0.06f, 0.14f, 0.14f, 0.95f), false);
-            SetRect(sizeShadeGo, anchorMin: new Vector2(0f, 0.78f), anchorMax: Vector2.one,
+            SetRect(sizeShadeGo, anchorMin: Vector2.zero, anchorMax: new Vector2(1f, SizeTagFraction),
                 offsetMin: Vector2.zero, offsetMax: Vector2.zero);
             var sizeLabel = NewText("SizeRequirement", sizeShadeGo.transform, "", 10, HeaderText, TextAnchor.MiddleCenter);
             sizeLabel.fontStyle = FontStyle.Bold;
@@ -729,7 +731,7 @@ namespace FH_Bingo
                 UpdateCellIcon(view, cell, isCompleted);
                 bool hasSizeRequirement = !cell.IsFree && !string.IsNullOrEmpty(cell.SizeRequirement);
                 view.SizeShade.gameObject.SetActive(hasSizeRequirement);
-                view.SizeLabel.text = hasSizeRequirement ? cell.SizeRequirement.ToUpperInvariant() : string.Empty;
+                view.SizeLabel.text = hasSizeRequirement ? "[" + cell.SizeRequirement + "]" : string.Empty;
                 view.Label.text = DisplayName(cell);
                 view.Label.color = cell.Marked && !cell.IsFree
                     ? new Color(0.92f, 0.96f, 0.92f, 1f)
@@ -798,19 +800,20 @@ namespace FH_Bingo
             }
             bool hasTexture = shouldShow && !string.IsNullOrEmpty(chosenPath) && view.LoadedTexture != null;
             view.Icon.gameObject.SetActive(hasTexture);
+            bool hasSize = !cell.IsFree && !string.IsNullOrEmpty(cell.SizeRequirement);
+            float bandTop = hasSize ? SizedLabelBandFraction : LabelBandFraction;
             if (hasTexture)
             {
-                // Image and label are separate regions, not an overlay across
-                // the picture. A dark band keeps the name readable on any art.
+                // The size tag sits immediately below the name in the same
+                // bottom band, never over the fish picture.
                 SetRect(view.Icon.gameObject,
-                    anchorMin: new Vector2(0f, LabelBandFraction),
-                    anchorMax: new Vector2(1f, string.IsNullOrEmpty(cell.SizeRequirement) ? 1f : 0.78f),
+                    anchorMin: new Vector2(0f, bandTop), anchorMax: Vector2.one,
                     offsetMin: new Vector2(3f, 2f), offsetMax: new Vector2(-3f, -3f));
                 SetRect(view.LabelShade.gameObject,
-                    anchorMin: Vector2.zero, anchorMax: new Vector2(1f, LabelBandFraction),
+                    anchorMin: Vector2.zero, anchorMax: new Vector2(1f, bandTop),
                     offsetMin: Vector2.zero, offsetMax: Vector2.zero);
                 SetRect(view.Label.gameObject,
-                    anchorMin: Vector2.zero, anchorMax: new Vector2(1f, LabelBandFraction),
+                    anchorMin: new Vector2(0f, hasSize ? SizeTagFraction : 0f), anchorMax: new Vector2(1f, bandTop),
                     offsetMin: new Vector2(2f, 1f), offsetMax: new Vector2(-2f, -1f));
                 view.LabelShade.color = isCompleted
                     ? new Color(0.28f, 0.17f, 0.02f, 0.94f)
@@ -818,13 +821,15 @@ namespace FH_Bingo
             }
             else
             {
-                // Text-only cells use the square, reserving the size badge
-                // area when a size requirement is present.
+                // Text-only cards also keep the tag immediately by the name.
                 SetRect(view.Label.gameObject,
-                    anchorMin: Vector2.zero,
-                    anchorMax: new Vector2(1f, string.IsNullOrEmpty(cell.SizeRequirement) ? 1f : 0.78f),
+                    anchorMin: new Vector2(0f, hasSize ? SizeTagFraction : 0f), anchorMax: Vector2.one,
                     offsetMin: new Vector2(3f, 3f), offsetMax: new Vector2(-3f, -3f));
                 view.LabelShade.color = Color.clear;
+                if (hasSize)
+                    SetRect(view.Label.gameObject,
+                        anchorMin: new Vector2(0f, SizeTagFraction), anchorMax: new Vector2(1f, bandTop),
+                        offsetMin: new Vector2(2f, 1f), offsetMax: new Vector2(-2f, -1f));
             }
         }
 
