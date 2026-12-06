@@ -31,6 +31,9 @@ namespace FH_Bingo
     public class BingoUI
     {
         private const float RequestedCellSize = 58f;
+        private const float MinCardScale = 0.75f;
+        private const float MaxCardScale = 3.00f;
+        private const float LabelBandFraction = 0.34f;
         private const float PanelPadding = 12f;
         private const float ControlRailWidth = 56f;
         private const float HeaderAreaHeight = 42f;
@@ -148,7 +151,7 @@ namespace FH_Bingo
         {
             _useLatin = useLatin;
             _hideImages = hideImages;
-            _cardScale = Mathf.Clamp(cardScale, 0.75f, 1.25f);
+            _cardScale = Mathf.Clamp(cardScale, MinCardScale, MaxCardScale);
             if (_created && _card != null) UpdateCard(_card);
         }
 
@@ -251,7 +254,7 @@ namespace FH_Bingo
                     Vector2 mouse = Input.mousePosition;
                     float outward = ((_resizeStartMouse.x - mouse.x) + (_resizeStartMouse.y - mouse.y)) / 2f;
                     float scale = _resizeStartScale + outward * _resizeStartScale / Mathf.Max(1f, _resizeStartGridWidth);
-                    scale = Mathf.Clamp(Mathf.Round(scale * 20f) / 20f, 0.75f, 1.20f);
+                    scale = Mathf.Clamp(Mathf.Round(scale * 20f) / 20f, MinCardScale, MaxCardScale);
                     if (!Mathf.Approximately(scale, _cardScale))
                     {
                         _cardScale = scale;
@@ -432,7 +435,7 @@ namespace FH_Bingo
             // The standard widget uses a modest part of the screen, while the
             // existing scale setting still makes it smaller or larger.
             float maxPanelWidth = Mathf.Min(screenWidth - 32f, screenWidth * 0.36f * _cardScale);
-            float maxPanelHeight = Mathf.Min(screenHeight - 32f, screenHeight * 0.70f);
+            float maxPanelHeight = Mathf.Min(screenHeight - 32f, screenHeight * 0.90f);
             float availableGridWidth = Mathf.Max(1f, maxPanelWidth - PanelPadding * 2f - ControlRailWidth);
             float availableGridHeight = Mathf.Max(1f, maxPanelHeight - PanelChromeHeight);
             float cellByWidth = (availableGridWidth - spacing * (size - 1)) / size;
@@ -615,8 +618,8 @@ namespace FH_Bingo
             var cell = NewUI("Cell_" + index, parent);
             var background = AddImage(cell, CellEmpty, true);
 
-            // The image is loaded only when the cell has a matching local PNG.
-            // It lives behind a light shade so the fish name stays readable.
+            // Loaded only for local base art. The label has its own bottom
+            // band, leaving the picture visible above it.
             var iconGo = NewUI("Icon", cell.transform);
             var icon = EnsureComponent<RawImage>(iconGo);
             icon.color = Color.white;
@@ -638,10 +641,10 @@ namespace FH_Bingo
 
             var label = NewText("Label", cell.transform, "", CellFontSize(), Color.white, TextAnchor.MiddleCenter);
             label.resizeTextForBestFit = true;
-            label.resizeTextMinSize = 8;
+            label.resizeTextMinSize = 7;
             label.resizeTextMaxSize = CellFontSize();
             label.horizontalOverflow = HorizontalWrapMode.Wrap;
-            label.verticalOverflow = VerticalWrapMode.Overflow;
+            label.verticalOverflow = VerticalWrapMode.Truncate;
             SetRect(label.gameObject,
                 anchorMin: Vector2.zero,
                 anchorMax: Vector2.one,
@@ -740,9 +743,31 @@ namespace FH_Bingo
 
             bool hasTexture = shouldShow && view.LoadedTexture != null;
             view.Icon.gameObject.SetActive(hasTexture);
-            view.LabelShade.color = hasTexture
-                ? (isCompleted ? new Color(0.45f, 0.27f, 0.02f, 0.62f) : new Color(0.01f, 0.02f, 0.03f, 0.44f))
-                : Color.clear;
+            if (hasTexture)
+            {
+                // Image and label are separate regions, not an overlay across
+                // the picture. A dark band keeps the name readable on any art.
+                SetRect(view.Icon.gameObject,
+                    anchorMin: new Vector2(0f, LabelBandFraction), anchorMax: Vector2.one,
+                    offsetMin: new Vector2(3f, 2f), offsetMax: new Vector2(-3f, -3f));
+                SetRect(view.LabelShade.gameObject,
+                    anchorMin: Vector2.zero, anchorMax: new Vector2(1f, LabelBandFraction),
+                    offsetMin: Vector2.zero, offsetMax: Vector2.zero);
+                SetRect(view.Label.gameObject,
+                    anchorMin: Vector2.zero, anchorMax: new Vector2(1f, LabelBandFraction),
+                    offsetMin: new Vector2(2f, 1f), offsetMax: new Vector2(-2f, -1f));
+                view.LabelShade.color = isCompleted
+                    ? new Color(0.28f, 0.17f, 0.02f, 0.94f)
+                    : new Color(0.02f, 0.06f, 0.07f, 0.94f);
+            }
+            else
+            {
+                // Missing art and FREE cells get the full square for text.
+                SetRect(view.Label.gameObject,
+                    anchorMin: Vector2.zero, anchorMax: Vector2.one,
+                    offsetMin: new Vector2(3f, 3f), offsetMax: new Vector2(-3f, -3f));
+                view.LabelShade.color = Color.clear;
+            }
         }
 
         private Texture2D GetTexture(BingoCell cell)
@@ -828,7 +853,7 @@ namespace FH_Bingo
 
         private int CellFontSize()
         {
-            return Mathf.RoundToInt(Mathf.Clamp(_cellSize / 7f, 8f, 13f));
+            return Mathf.RoundToInt(Mathf.Clamp(_cellSize / 7f, 8f, 18f));
         }
 
         private int CellMarkFontSize()

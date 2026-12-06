@@ -44,7 +44,7 @@ namespace FH_Bingo
                 _settings.Size = Mathf.Clamp(_settings.Size, 3, 7);
                 if (float.IsNaN(_settings.CardScale) || float.IsInfinity(_settings.CardScale))
                     _settings.CardScale = 1.0f;
-                _settings.CardScale = Mathf.Clamp(_settings.CardScale, 0.75f, 1.25f);
+                _settings.CardScale = Mathf.Clamp(_settings.CardScale, 0.75f, 3.00f);
 
                 // Read the player's own local fish names and texture paths.
                 // The fallback keeps the overlay usable if a game update moves
