@@ -45,7 +45,14 @@ namespace FH_Bingo
         private BingoCard _card;
         private Action<int> _onCellClick;
         private Action _onClearMarksClick;
+        private Action _onNewCardClick;
         private Action _onSettingsClick;
+        private Vector2 _widgetOffset = Vector2.zero;
+        private Vector2 _dragStartMouse;
+        private Vector2 _dragStartOffset;
+        private float _panelWidth;
+        private float _panelHeight;
+        private bool _dragging;
 
         // Appearance settings. Localized names and local game thumbnails are
         // optional per-cell data, so these controls still work when a game
@@ -119,6 +126,8 @@ namespace FH_Bingo
 
         public void SetClearMarksHandler(Action onClearMarksClick) => _onClearMarksClick = onClearMarksClick;
 
+        public void SetNewCardHandler(Action onNewCardClick) => _onNewCardClick = onNewCardClick;
+
         public void SetSettingsClickHandler(Action onSettingsClick) => _onSettingsClick = onSettingsClick;
 
         /// <summary>
@@ -154,6 +163,7 @@ namespace FH_Bingo
             if (_visible == visible) return;
 
             _visible = visible;
+            if (!visible) _dragging = false;
             if (_root != null) _root.SetActive(_visible);
         }
 
@@ -198,8 +208,19 @@ namespace FH_Bingo
         /// </summary>
         public void CheckClicks()
         {
-            if (!_visible || !_created || !Input.GetMouseButtonDown(0)) return;
-            if (EventSystem.current == null) return;
+            if (!_visible || !_created) return;
+            if (_dragging)
+            {
+                if (!Input.GetMouseButton(0)) _dragging = false;
+                else
+                {
+                    Vector2 mouse = Input.mousePosition;
+                    _widgetOffset = _dragStartOffset + (mouse - _dragStartMouse);
+                    ApplyWidgetOffset();
+                }
+                return;
+            }
+            if (!Input.GetMouseButtonDown(0) || EventSystem.current == null) return;
 
             var pointerData = new PointerEventData(EventSystem.current);
             pointerData.position = Input.mousePosition;
@@ -259,6 +280,10 @@ namespace FH_Bingo
 
             if (_content != null) UnityEngine.Object.Destroy(_content);
             _content = NewUI("CardContent", _root.transform);
+            // Child anchors must refer to the full screen, not the default
+            // 100-by-100 RectTransform created for a new UI object.
+            SetRect(_content, anchorMin: Vector2.zero, anchorMax: Vector2.one,
+                offsetMin: Vector2.zero, offsetMax: Vector2.zero);
             _cellViews.Clear();
             _clickables.Clear();
             _progressLabel = null;
@@ -267,6 +292,9 @@ namespace FH_Bingo
 
             var metrics = CalculateLayout(_card.Size);
             _cellSize = metrics.CellSize;
+            _panelWidth = metrics.PanelWidth;
+            _panelHeight = metrics.PanelHeight;
+            ApplyWidgetOffset();
             _renderedSize = _card.Size;
             _renderedScale = _cardScale;
 
@@ -294,6 +322,27 @@ namespace FH_Bingo
             CreateGrid(panel.transform, metrics);
             CreateControlRail(panel.transform, metrics);
             CreateFooter(panel.transform, metrics);
+        }
+
+        private void BeginDrag()
+        {
+            _dragStartMouse = Input.mousePosition;
+            _dragStartOffset = _widgetOffset;
+            _dragging = true;
+        }
+
+        private void ApplyWidgetOffset()
+        {
+            if (_content == null) return;
+            float width = Screen.width > 0 ? Screen.width : 1280f;
+            float height = Screen.height > 0 ? Screen.height : 720f;
+            // The widget starts 14 pixels from the top and right edges. Keep
+            // its complete panel visible as it is dragged or rebuilt.
+            float minX = Mathf.Min(14f, _panelWidth + 14f - width);
+            float minY = Mathf.Min(14f, _panelHeight + 14f - height);
+            _widgetOffset.x = Mathf.Clamp(_widgetOffset.x, minX, 14f);
+            _widgetOffset.y = Mathf.Clamp(_widgetOffset.y, minY, 14f);
+            _content.GetComponent<RectTransform>().anchoredPosition = _widgetOffset;
         }
 
         private LayoutMetrics CalculateLayout(int size)
@@ -324,6 +373,14 @@ namespace FH_Bingo
 
         private void CreateHeader(Transform panel, LayoutMetrics metrics)
         {
+            // Dragging is restricted to the header, away from card cells and
+            // buttons, so marking fish remains a normal click.
+            var dragHandle = NewUI("DragHandle", panel);
+            AddImage(dragHandle, new Color(0f, 0f, 0f, 0.01f), true);
+            SetRect(dragHandle, anchorMin: new Vector2(0f, 1f), anchorMax: new Vector2(1f, 1f),
+                offsetMin: new Vector2(0f, -40f), offsetMax: new Vector2(-40f, 0f));
+            RegisterClickable(dragHandle, BeginDrag);
+
             var title = NewText("Title", panel, "FH BINGO", 15, HeaderText, TextAnchor.MiddleLeft);
             title.fontStyle = FontStyle.Bold;
             SetRect(title.gameObject,
@@ -371,16 +428,12 @@ namespace FH_Bingo
                 anchoredPos: new Vector2(x, -HeaderAreaHeight - buttonHeight / 2f - 0f * step), sizeDelta: new Vector2(42f, buttonHeight));
             DrawGear(settings.transform);
 
-            // Placeholders are visibly dim and cannot be clicked: card saving
-            // and generating a new random card will be implemented later.
-            var newCard = NewUI("NewCardComingSoon", panel);
-            AddImage(newCard, DisabledButton, false);
-            var newLabel = NewText("Label", newCard.transform, "NEW", 10, MutedText, TextAnchor.MiddleCenter);
-            SetRect(newLabel.gameObject, anchorMin: Vector2.zero, anchorMax: Vector2.one,
-                offsetMin: Vector2.zero, offsetMax: Vector2.zero);
+            var newCard = CreateActionButton("NewCard", panel, "NEW", PrimaryButton, () => _onNewCardClick?.Invoke());
             SetRect(newCard, anchorMin: new Vector2(0.5f, 1f), anchorMax: new Vector2(0.5f, 1f),
                 anchoredPos: new Vector2(x, -HeaderAreaHeight - buttonHeight / 2f - 1f * step), sizeDelta: new Vector2(42f, buttonHeight));
 
+            // Saving is intentionally a disabled placeholder until card files
+            // and a loading menu are implemented.
             var save = NewUI("SaveCardComingSoon", panel);
             AddImage(save, DisabledButton, false);
             SetRect(save, anchorMin: new Vector2(0.5f, 1f), anchorMax: new Vector2(0.5f, 1f),
@@ -533,7 +586,7 @@ namespace FH_Bingo
                 string poolPrefix = string.IsNullOrWhiteSpace(_poolLabel) ? string.Empty : _poolLabel + "  |  ";
                 _statusLabel.text = lines.Count > 0
                     ? poolPrefix + "BINGO! " + lines.Count + " " + (lines.Count == 1 ? "line" : "lines")
-                    : poolPrefix + "NEW / SAVE COMING SOON";
+                    : poolPrefix + "SAVE COMING SOON";
             }
 
             if (_clearButtonBackground != null)

@@ -20,6 +20,8 @@ namespace FH_Bingo
         private BingoUI _ui;
         private SettingsUI _settingsUI;
         private BingoCard _card;
+        private uint _cardSeed = 12345;
+        private readonly System.Random _seedRandom = new System.Random();
         private List<FishAsset> _fishAssets = new List<FishAsset>();
         private MapCatalog _mapCatalog;
         private ModSettings _settings = new ModSettings();
@@ -56,6 +58,7 @@ namespace FH_Bingo
                 _ui.SetPoolLabel(_activePoolLabel);
                 _ui.SetCellClickHandler(OnCellClicked);
                 _ui.SetClearMarksHandler(OnClearMarksClicked);
+                _ui.SetNewCardHandler(OnNewCardClicked);
                 _ui.SetSettings(_settings.PreferLatin, _settings.HideImages, _settings.CardScale);
 
                 _settingsUI = new SettingsUI(this, _settings);
@@ -153,6 +156,23 @@ namespace FH_Bingo
             _card = CardGenerator.ClearMarks(_card);
             _ui.UpdateCard(_card);
             MelonLogger.Msg("[FH Bingo] Cleared marked squares.");
+        }
+
+        /// <summary>
+        /// Make a fresh card from the currently resolved pool. Existing marks
+        /// belong to the old card and are intentionally not carried over.
+        /// </summary>
+        private void OnNewCardClicked()
+        {
+            if (_card == null || _ui == null) return;
+            uint nextSeed;
+            do { nextSeed = (uint)_seedRandom.Next(1, int.MaxValue); }
+            while (nextSeed == _cardSeed);
+            _cardSeed = nextSeed;
+            _card = GenerateCardForCurrentSettings();
+            _ui.UpdateCard(_card);
+            _ui.SetPoolLabel(_activePoolLabel);
+            MelonLogger.Msg("[FH Bingo] New card generated from " + _activePoolLabel + ". Previous marks cleared.");
         }
 
         /// <summary>
@@ -340,7 +360,7 @@ namespace FH_Bingo
         {
             var pool = ResolveFishPool();
             MelonLogger.Msg("[FH Bingo] Card pool: " + _activePoolLabel + ".");
-            return CardGenerator.GenerateCard(_settings.Size, pool, 12345);
+            return CardGenerator.GenerateCard(_settings.Size, pool, _cardSeed);
         }
 
         private List<FishAsset> ResolveFishPool()
