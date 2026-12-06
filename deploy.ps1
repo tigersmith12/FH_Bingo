@@ -34,7 +34,7 @@ function Find-FisherOnlinePaths {
         }
     }
     foreach ($base in @(${env:ProgramFiles(x86)}, $env:ProgramFiles)) {
-        if (-not [string]::IsNullOrWhiteSpace $base) { $steamRoots.Add((Join-Path $base 'Steam')) }
+        if (-not [string]::IsNullOrWhiteSpace($base)) { $steamRoots.Add((Join-Path $base 'Steam')) }
     }
 
     foreach ($steamRoot in $steamRoots) {
